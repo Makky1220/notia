@@ -19,27 +19,33 @@ const Header = ({ isOpen, onMenuClick, viewMode, onViewModeChange }: Props) => {
     }
   }, []);
 
-  const paddingClass = !isOpen && isMac ? 'ml-20' : '';
+  const paddingClass = !isOpen && isMac ? 'ml-20 flex-1 max-w-[40px]' : 'w-10';
 
   return (
     <header
-      // 💡 isOpen が true のときのクラスに「md:bg-white md:backdrop-blur-none」を追加しました
+      style={{ WebkitAppRegion: 'drag' } as any}
       className={`flex h-12 items-center justify-between border-b py-2 shadow-sm transition-all select-none ${
         isOpen
           ? 'bg-black/30 backdrop-blur-md md:bg-white md:backdrop-blur-none'
           : 'bg-white'
       }`}
     >
-      <div data-tauri-drag-region className="w-10 shrink-0">
+      <div
+        style={{ WebkitAppRegion: 'no-drag' } as any}
+        className={`shrink-0 flex items-center ${paddingClass}`}
+      >
         <button
           onClick={onMenuClick}
-          className={`rounded p-1.5 hover:bg-gray-100 focus:outline-none ${paddingClass}`}
+          className="rounded p-1.5 hover:bg-gray-100 focus:outline-none"
         >
           <Menu size={20} />
         </button>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div
+        style={{ WebkitAppRegion: 'no-drag' } as any}
+        className="flex items-center gap-2"
+      >
         <button
           onClick={() => onViewModeChange('editor')}
           className={`rounded p-1.5 transition-colors ${

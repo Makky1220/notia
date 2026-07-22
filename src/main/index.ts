@@ -8,6 +8,8 @@ function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 720,
+    minWidth: 600,
+    minHeight: 450,
     titleBarStyle: 'hidden',
     trafficLightPosition: { x: 12, y: 12 },
     show: false,
