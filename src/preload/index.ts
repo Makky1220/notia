@@ -1,16 +1,28 @@
-import { contextBridge } from "electron";
-import { electronAPI } from "@electron-toolkit/preload";
+import { contextBridge, ipcRenderer } from 'electron';
+import { electronAPI } from '@electron-toolkit/preload';
 
 // Custom APIs for renderer
-const api = {};
+const api = {
+  selectFolder: () => ipcRenderer.invoke('select-folder'),
+  readNote: (path: string) => ipcRenderer.invoke('read-note', path),
+  createNote: (folderPath: string, title: string) =>
+    ipcRenderer.invoke('create-note', folderPath, title),
+  saveNote: (path: string, content: string) =>
+    ipcRenderer.invoke('save-note', path, content),
+  deleteNote: (path: string) => ipcRenderer.invoke('delete-note', path),
+  renameNote: (oldPath: string, newPath: string) =>
+    ipcRenderer.invoke('rename-note', oldPath, newPath),
+  resizeWindow: (width: number, height: number) =>
+    ipcRenderer.invoke('resize-window', width, height),
+};
 
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise
 // just add to the DOM global.
 if (process.contextIsolated) {
   try {
-    contextBridge.exposeInMainWorld("electron", electronAPI);
-    contextBridge.exposeInMainWorld("api", api);
+    contextBridge.exposeInMainWorld('electron', electronAPI);
+    contextBridge.exposeInMainWorld('api', api);
   } catch (error) {
     console.error(error);
   }

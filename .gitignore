@@ -19,3 +19,8 @@ out
 *.njsproj
 *.sln
 *.sw?
+
+# TypeScript build output
+*.js
+*.d.ts
+*.tsbuildinfo

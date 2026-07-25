@@ -1,19 +1,21 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron';
+import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron';
 import { join } from 'path';
+import * as fs from 'fs/promises';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
 
 function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 720,
+    width: 900,
+    height: 600,
     minWidth: 600,
-    minHeight: 450,
+    minHeight: 400,
     titleBarStyle: 'hidden',
     trafficLightPosition: { x: 12, y: 12 },
     show: false,
     autoHideMenuBar: true,
+    resizable: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.mjs'),
@@ -30,10 +32,79 @@ function createWindow(): void {
     return { action: 'deny' };
   });
 
+  // select Folder
+  ipcMain.handle('select-folder', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog({
+      properties: ['openDirectory'],
+    });
+    if (canceled) return null;
+
+    const folderPath = filePaths[0];
+    const files = await fs.readdir(folderPath);
+
+    const markdownFiles = files
+      .filter((file) => file.endsWith('.md'))
+      .map((file) => ({
+        name: file.replace('.md', ''),
+        path: join(folderPath, file),
+      }));
+
+    return { folderPath, files: markdownFiles };
+  });
+
+  // select read notes
+  ipcMain.handle('read-note', async (_, filePath: string) => {
+    return await fs.readFile(filePath, 'utf-8');
+  });
+
+  // create note
+  ipcMain.handle(
+    'create-note',
+    async (_, folderPath: string, title: string) => {
+      const filePath = join(folderPath, `${title}.md`);
+      await fs.writeFile(filePath, '', 'utf-8');
+      return { name: title, path: filePath };
+    },
+  );
+
+  // save note
+  ipcMain.handle('save-note', async (_, filePath: string, content: string) => {
+    await fs.writeFile(filePath, content, 'utf-8');
+    return true;
+  });
+
+  // delete note
+  ipcMain.handle('delete-note', async (_, filePath: string) => {
+    await fs.unlink(filePath);
+    return true;
+  });
+
+  // rename note
+  ipcMain.handle(
+    'rename-note',
+    async (_, oldPath: string, newPath: string) => {
+      await fs.rename(oldPath, newPath);
+      return { name: newPath.split('/').pop()?.replace('.md', '') ?? '', path: newPath };
+    },
+  );
+
+  // resize window
+  ipcMain.handle(
+    'resize-window',
+    async (_, width: number, height: number) => {
+      const win = BrowserWindow.getAllWindows()[0];
+      if (win) {
+        win.setSize(width, height);
+        win.center();
+      }
+    },
+  );
+
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
+    mainWindow.webContents.openDevTools();
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
   }
@@ -52,9 +123,6 @@ app.whenReady().then(() => {
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window);
   });
-
-  // IPC test
-  ipcMain.on('ping', () => console.log('pong'));
 
   createWindow();
 
