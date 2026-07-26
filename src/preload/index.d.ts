@@ -29,6 +29,8 @@ declare global {
       readDirectoryTree: (dirPath: string) => Promise<TreeNode[]>;
       createFolder: (parentPath: string, folderName: string) => Promise<TreeNode>;
       createDailyNote: (folderPath: string) => Promise<NoteFile>;
+      deleteFolder: (folderPath: string) => Promise<boolean>;
+      renameFolder: (oldPath: string, newName: string) => Promise<TreeNode>;
     };
   }
 }

@@ -95,7 +95,7 @@ const MarkdownEditor = ({
           onBlur={handleTitleBlur}
           onKeyDown={handleTitleKeyDown}
           className="flex-1 bg-transparent text-lg font-semibold text-[#cdd6f4] outline-none placeholder:text-[#5c6370] focus:ring-0"
-          placeholder="ノートタイトル"
+          placeholder="Note title"
         />
       </div>
 

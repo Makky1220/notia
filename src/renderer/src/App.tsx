@@ -66,11 +66,34 @@ function App() {
 
   const handleDeleteNode = useCallback(
     async (node: TreeNode) => {
-      await window.api.deleteNote(node.path);
+      if (node.type === 'folder') {
+        await window.api.deleteFolder(node.path);
+      } else {
+        await window.api.deleteNote(node.path);
+      }
       await refreshTree();
       if (selectedNote?.path === node.path) {
         setSelectedNote(null);
         setNoteContent('');
+      }
+    },
+    [selectedNote, refreshTree],
+  );
+
+  const handleRenameNode = useCallback(
+    async (node: TreeNode, newName: string) => {
+      if (node.type === 'folder') {
+        await window.api.renameFolder(node.path, newName);
+      } else {
+        const oldPath = node.path;
+        const dirPath = oldPath.substring(0, oldPath.lastIndexOf('/'));
+        const newPath = `${dirPath}/${newName}.md`;
+        if (newPath === oldPath) return;
+        await window.api.renameNote(oldPath, newPath);
+      }
+      await refreshTree();
+      if (selectedNote?.path === node.path) {
+        setSelectedNote({ ...node, name: newName });
       }
     },
     [selectedNote, refreshTree],
@@ -83,20 +106,6 @@ function App() {
       setNoteContent(content);
     },
     [selectedNote],
-  );
-
-  const handleRenameNote = useCallback(
-    async (newTitle: string) => {
-      if (!selectedNote || !folderPath) return;
-      const oldPath = selectedNote.path;
-      const dirPath = oldPath.substring(0, oldPath.lastIndexOf('/'));
-      const newPath = `${dirPath}/${newTitle}.md`;
-      if (newPath === oldPath) return;
-      const renamed = await window.api.renameNote(oldPath, newPath);
-      await refreshTree();
-      setSelectedNote({ ...renamed, type: 'file' });
-    },
-    [selectedNote, folderPath, refreshTree],
   );
 
   const handleToggleFolder = useCallback((path: string) => {
@@ -124,6 +133,7 @@ function App() {
         onCreateFolder={handleCreateFolder}
         onCreateDailyNote={handleCreateDailyNote}
         onDeleteNode={handleDeleteNode}
+        onRenameNode={handleRenameNode}
         onChangeFolder={handleSelectFolder}
         expandedFolders={expandedFolders}
         onToggleFolder={handleToggleFolder}
@@ -143,7 +153,11 @@ function App() {
             content={noteContent}
             onContentChange={setNoteContent}
             onSave={handleSaveNote}
-            onRename={handleRenameNote}
+            onRename={(newTitle) => {
+              if (selectedNote) {
+                handleRenameNode(selectedNote, newTitle);
+              }
+            }}
           />
         </div>
       </main>

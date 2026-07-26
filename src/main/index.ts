@@ -164,6 +164,23 @@ function createWindow(): void {
     return { name: dateStr, path: filePath };
   });
 
+  // delete folder
+  ipcMain.handle('delete-folder', async (_, folderPath: string) => {
+    await fs.rm(folderPath, { recursive: true, force: true });
+    return true;
+  });
+
+  // rename folder
+  ipcMain.handle(
+    'rename-folder',
+    async (_, oldPath: string, newName: string) => {
+      const parentDir = oldPath.substring(0, oldPath.lastIndexOf('/'));
+      const newPath = join(parentDir, newName);
+      await fs.rename(oldPath, newPath);
+      return { name: newName, path: newPath, type: 'folder' as const, children: [] };
+    },
+  );
+
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {

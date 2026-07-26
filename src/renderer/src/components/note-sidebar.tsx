@@ -13,6 +13,7 @@ interface Props {
   onCreateFolder: () => void;
   onCreateDailyNote: () => void;
   onDeleteNode: (node: TreeNode) => void;
+  onRenameNode: (node: TreeNode, newName: string) => void;
   onChangeFolder: () => void;
   expandedFolders: Set<string>;
   onToggleFolder: (path: string) => void;
@@ -29,6 +30,7 @@ const Sidebar = ({
   onCreateFolder,
   onCreateDailyNote,
   onDeleteNode,
+  onRenameNode,
   onChangeFolder,
   expandedFolders,
   onToggleFolder,
@@ -53,13 +55,13 @@ const Sidebar = ({
           className="flex h-10 min-w-[16rem] shrink-0 cursor-default items-center justify-between px-4"
         >
           <span className="ml-16 text-xs font-semibold tracking-wider text-slate-400">
-            <h1 className="text-xl">Explorer</h1>
+            <h1 className="text-xl">All Notes</h1>
           </span>
           <button
             onClick={onChangeFolder}
             style={{ WebkitAppRegion: 'no-drag' } as any}
             className="rounded p-1.5 text-slate-400 transition-colors hover:bg-[#313244] hover:text-slate-200"
-            title="フォルダを変更"
+            title="Change folder"
           >
             <FolderCog size={16} />
           </button>
@@ -76,7 +78,7 @@ const Sidebar = ({
             <button
               onClick={onCreateNote}
               className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-cyan-600 text-xs text-white transition-colors hover:bg-cyan-500"
-              title="新規ノート"
+              title="New note"
             >
               <Plus size={14} />
               <span>Note</span>
@@ -84,7 +86,7 @@ const Sidebar = ({
             <button
               onClick={onCreateFolder}
               className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-[#313244] text-xs text-slate-300 transition-colors hover:bg-[#3a3a4a] hover:text-white"
-              title="新規フォルダ"
+              title="New folder"
             >
               <FolderPlus size={14} />
               <span>Folder</span>
@@ -92,7 +94,7 @@ const Sidebar = ({
             <button
               onClick={onCreateDailyNote}
               className="flex h-7 items-center justify-center rounded-md bg-[#313244] px-2 text-slate-300 transition-colors hover:bg-[#3a3a4a] hover:text-white"
-              title="今日のデイリーノート"
+              title="Today's daily note"
             >
               <Calendar size={14} />
             </button>
@@ -107,7 +109,8 @@ const Sidebar = ({
               depth={0}
               selectedNote={selectedNote}
               onSelectNote={onSelectNote}
-              onDeleteNote={onDeleteNode}
+              onDeleteNode={onDeleteNode}
+              onRenameNode={onRenameNode}
               expandedFolders={expandedFolders}
               onToggleFolder={onToggleFolder}
             />
@@ -115,7 +118,7 @@ const Sidebar = ({
 
           {folderTree.length === 0 && (
             <div className="flex flex-col items-center gap-2 py-12 text-slate-600">
-              <p className="text-xs">ノートがありません</p>
+              <p className="text-xs">No notes found</p>
             </div>
           )}
         </div>

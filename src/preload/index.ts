@@ -20,6 +20,10 @@ const api = {
     ipcRenderer.invoke('create-folder', parentPath, folderName),
   createDailyNote: (folderPath: string) =>
     ipcRenderer.invoke('create-daily-note', folderPath),
+  deleteFolder: (folderPath: string) =>
+    ipcRenderer.invoke('delete-folder', folderPath),
+  renameFolder: (oldPath: string, newName: string) =>
+    ipcRenderer.invoke('rename-folder', oldPath, newName),
 };
 
 // Use `contextBridge` APIs to expose Electron APIs to
