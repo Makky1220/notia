@@ -4,6 +4,40 @@ import * as fs from 'fs/promises';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
 
+const EXCLUDED_DIRS = ['.git', 'node_modules', '.vscode', '.DS_Store'];
+
+async function readDirectoryTree(dirPath: string): Promise<any[]> {
+  const entries = await fs.readdir(dirPath, { withFileTypes: true });
+  const items: any[] = [];
+
+  for (const entry of entries) {
+    if (EXCLUDED_DIRS.includes(entry.name)) continue;
+
+    const fullPath = join(dirPath, entry.name);
+
+    if (entry.isDirectory()) {
+      const children = await readDirectoryTree(fullPath);
+      items.push({
+        name: entry.name,
+        path: fullPath,
+        type: 'folder',
+        children,
+      });
+    } else if (entry.name.endsWith('.md')) {
+      items.push({
+        name: entry.name.replace('.md', ''),
+        path: fullPath,
+        type: 'file',
+      });
+    }
+  }
+
+  return items.sort((a, b) => {
+    if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+
 function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
@@ -99,6 +133,36 @@ function createWindow(): void {
       }
     },
   );
+
+  // read directory tree
+  ipcMain.handle('read-directory-tree', async (_, dirPath: string) => {
+    return await readDirectoryTree(dirPath);
+  });
+
+  // create folder
+  ipcMain.handle(
+    'create-folder',
+    async (_, parentPath: string, folderName: string) => {
+      const folderPath = join(parentPath, folderName);
+      await fs.mkdir(folderPath, { recursive: true });
+      return { name: folderName, path: folderPath, type: 'folder', children: [] };
+    },
+  );
+
+  // create daily note
+  ipcMain.handle('create-daily-note', async (_, folderPath: string) => {
+    const today = new Date();
+    const dateStr = today.toISOString().split('T')[0];
+    const dailyDir = join(folderPath, 'daily');
+    await fs.mkdir(dailyDir, { recursive: true });
+    const filePath = join(dailyDir, `${dateStr}.md`);
+    try {
+      await fs.access(filePath);
+    } catch {
+      await fs.writeFile(filePath, `# ${dateStr}\n\n`, 'utf-8');
+    }
+    return { name: dateStr, path: filePath };
+  });
 
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.

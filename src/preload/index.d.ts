@@ -5,6 +5,13 @@ export interface NoteFile {
   path: string;
 }
 
+export interface TreeNode {
+  name: string;
+  path: string;
+  type: 'file' | 'folder';
+  children?: TreeNode[];
+}
+
 declare global {
   interface Window {
     electron: ElectronAPI;
@@ -19,6 +26,9 @@ declare global {
       deleteNote: (path: string) => Promise<boolean>;
       renameNote: (oldPath: string, newPath: string) => Promise<NoteFile>;
       resizeWindow: (width: number, height: number) => Promise<void>;
+      readDirectoryTree: (dirPath: string) => Promise<TreeNode[]>;
+      createFolder: (parentPath: string, folderName: string) => Promise<TreeNode>;
+      createDailyNote: (folderPath: string) => Promise<NoteFile>;
     };
   }
 }

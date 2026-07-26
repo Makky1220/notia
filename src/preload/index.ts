@@ -14,6 +14,12 @@ const api = {
     ipcRenderer.invoke('rename-note', oldPath, newPath),
   resizeWindow: (width: number, height: number) =>
     ipcRenderer.invoke('resize-window', width, height),
+  readDirectoryTree: (dirPath: string) =>
+    ipcRenderer.invoke('read-directory-tree', dirPath),
+  createFolder: (parentPath: string, folderName: string) =>
+    ipcRenderer.invoke('create-folder', parentPath, folderName),
+  createDailyNote: (folderPath: string) =>
+    ipcRenderer.invoke('create-daily-note', folderPath),
 };
 
 // Use `contextBridge` APIs to expose Electron APIs to

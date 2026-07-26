@@ -4,7 +4,7 @@ import './App.css';
 import Header from './components/header';
 import MarkdownEditor from './components/markdown-editor';
 import NoteSidebar from './components/note-sidebar';
-import { type NoteFile } from '../../preload/index.d';
+import { type TreeNode } from '../../preload/index.d';
 
 type ViewMode = 'editor' | 'split' | 'preview';
 
@@ -12,23 +12,29 @@ function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [viewMode, setViewMode] = useState<ViewMode>('editor');
   const [folderPath, setFolderPath] = useState<string>('');
-  const [notes, setNotes] = useState<NoteFile[]>([]);
-  const [selectedNote, setSelectedNote] = useState<NoteFile | null>(null);
+  const [folderTree, setFolderTree] = useState<TreeNode[]>([]);
+  const [selectedNote, setSelectedNote] = useState<TreeNode | null>(null);
   const [noteContent, setNoteContent] = useState<string>('');
-  const [noteCount, setNoteCount] = useState<number>(0);
+  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
+
+  const refreshTree = useCallback(async () => {
+    if (!folderPath) return;
+    const tree = await window.api.readDirectoryTree(folderPath);
+    setFolderTree(tree);
+  }, [folderPath]);
 
   const handleSelectFolder = useCallback(async () => {
     const result = await window.api.selectFolder();
     if (result) {
       setFolderPath(result.folderPath);
-      setNotes(result.files);
-      setNoteCount(result.files.length);
       setSelectedNote(null);
       setNoteContent('');
+      const tree = await window.api.readDirectoryTree(result.folderPath);
+      setFolderTree(tree);
     }
   }, []);
 
-  const handleSelectNote = useCallback(async (note: NoteFile) => {
+  const handleSelectNote = useCallback(async (note: TreeNode) => {
     setSelectedNote(note);
     const content = await window.api.readNote(note.path);
     setNoteContent(content);
@@ -36,23 +42,38 @@ function App() {
 
   const handleCreateNote = useCallback(async () => {
     if (!folderPath) return;
-    const title = `note ${noteCount + 1}`;
+    const title = `note ${Date.now()}`;
     const newNote = await window.api.createNote(folderPath, title);
-    setNotes((prev) => [...prev, newNote]);
-    setNoteCount((prev) => prev + 1);
-    await handleSelectNote(newNote);
-  }, [folderPath, noteCount, handleSelectNote]);
+    await refreshTree();
+    await handleSelectNote({ ...newNote, type: 'file' });
+  }, [folderPath, refreshTree, handleSelectNote]);
 
-  const handleDeleteNote = useCallback(
-    async (note: NoteFile) => {
-      await window.api.deleteNote(note.path);
-      setNotes((prev) => prev.filter((n) => n.path !== note.path));
-      if (selectedNote?.path === note.path) {
+  const handleCreateFolder = useCallback(async () => {
+    if (!folderPath) return;
+    const name = `folder ${Date.now()}`;
+    await window.api.createFolder(folderPath, name);
+    await refreshTree();
+  }, [folderPath, refreshTree]);
+
+  const handleCreateDailyNote = useCallback(async () => {
+    if (!folderPath) return;
+    const dailyNote = await window.api.createDailyNote(folderPath);
+    await refreshTree();
+    const dailyFolderPath = `${folderPath}/daily`;
+    setExpandedFolders((prev) => new Set([...prev, dailyFolderPath]));
+    await handleSelectNote({ ...dailyNote, type: 'file' });
+  }, [folderPath, refreshTree, handleSelectNote]);
+
+  const handleDeleteNode = useCallback(
+    async (node: TreeNode) => {
+      await window.api.deleteNote(node.path);
+      await refreshTree();
+      if (selectedNote?.path === node.path) {
         setSelectedNote(null);
         setNoteContent('');
       }
     },
-    [selectedNote],
+    [selectedNote, refreshTree],
   );
 
   const handleSaveNote = useCallback(
@@ -67,16 +88,28 @@ function App() {
   const handleRenameNote = useCallback(
     async (newTitle: string) => {
       if (!selectedNote || !folderPath) return;
-      const newPath = `${folderPath}/${newTitle}.md`;
-      if (newPath === selectedNote.path) return;
-      const renamed = await window.api.renameNote(selectedNote.path, newPath);
-      setNotes((prev) =>
-        prev.map((n) => (n.path === selectedNote.path ? renamed : n)),
-      );
-      setSelectedNote(renamed);
+      const oldPath = selectedNote.path;
+      const dirPath = oldPath.substring(0, oldPath.lastIndexOf('/'));
+      const newPath = `${dirPath}/${newTitle}.md`;
+      if (newPath === oldPath) return;
+      const renamed = await window.api.renameNote(oldPath, newPath);
+      await refreshTree();
+      setSelectedNote({ ...renamed, type: 'file' });
     },
-    [selectedNote, folderPath],
+    [selectedNote, folderPath, refreshTree],
   );
+
+  const handleToggleFolder = useCallback((path: string) => {
+    setExpandedFolders((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) {
+        next.delete(path);
+      } else {
+        next.add(path);
+      }
+      return next;
+    });
+  }, []);
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-white text-slate-800">
@@ -84,12 +117,16 @@ function App() {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         folderPath={folderPath}
-        notes={notes}
+        folderTree={folderTree}
         selectedNote={selectedNote}
         onSelectNote={handleSelectNote}
         onCreateNote={handleCreateNote}
-        onDeleteNote={handleDeleteNote}
+        onCreateFolder={handleCreateFolder}
+        onCreateDailyNote={handleCreateDailyNote}
+        onDeleteNode={handleDeleteNode}
         onChangeFolder={handleSelectFolder}
+        expandedFolders={expandedFolders}
+        onToggleFolder={handleToggleFolder}
       />
       <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <Header
