@@ -135,6 +135,7 @@ const useCodeMirror = (props: Props) => {
 
   return {
     editor,
+    view,
   };
 };
 

@@ -41,8 +41,8 @@ async function readDirectoryTree(dirPath: string): Promise<any[]> {
 function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 600,
+    width: 1200,
+    height: 900,
     minWidth: 600,
     minHeight: 400,
     titleBarStyle: 'hidden',

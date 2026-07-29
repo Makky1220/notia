@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { type EditorView } from '@codemirror/view';
 
 import Editor from './editor';
+import MarkdownToolBar from './markdown-toolbar';
 import Preview from './preview';
 
 type ViewMode = 'editor' | 'split' | 'preview';
@@ -25,6 +27,7 @@ const MarkdownEditor = ({
   onRename,
 }: Props) => {
   const [title, setTitle] = useState<string>(noteTitle);
+  const [editorView, setEditorView] = useState<EditorView | undefined>(undefined);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedContentRef = useRef<string>(content);
 
@@ -99,12 +102,18 @@ const MarkdownEditor = ({
         />
       </div>
 
+      <MarkdownToolBar editorView={editorView} />
+
       <div
         className={`grid min-h-0 flex-1 ${viewMode === 'split' ? 'grid-cols-2' : 'grid-cols-1'}`}
       >
         {(viewMode === 'editor' || viewMode === 'split') && (
           <div className="h-full min-w-0 border-r border-[#1e222b]">
-            <Editor initialDoc={content} onChange={onContentChange} />
+            <Editor
+              initialDoc={content}
+              onChange={onContentChange}
+              onViewReady={setEditorView}
+            />
           </div>
         )}
 
