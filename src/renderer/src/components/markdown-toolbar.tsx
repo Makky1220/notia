@@ -24,32 +24,86 @@ interface ToolbarButton {
 }
 
 const basicTools: ToolbarButton[] = [
-  { icon: Bold, tooltip: 'Bold', before: '**', after: '**', placeholder: 'bold text' },
-  { icon: Italic, tooltip: 'Italic', before: '*', after: '*', placeholder: 'italic text' },
-  { icon: Strikethrough, tooltip: 'Strikethrough', before: '~~', after: '~~', placeholder: 'strikethrough' },
+  {
+    icon: Bold,
+    tooltip: 'Bold',
+    before: '**',
+    after: '**',
+    placeholder: 'bold text',
+  },
+  {
+    icon: Italic,
+    tooltip: 'Italic',
+    before: '*',
+    after: '*',
+    placeholder: 'italic text',
+  },
+  {
+    icon: Strikethrough,
+    tooltip: 'Strikethrough',
+    before: '~~',
+    after: '~~',
+    placeholder: 'strikethrough',
+  },
 ];
 
 const listTools: ToolbarButton[] = [
-  { icon: List, tooltip: 'Bullet list', before: '- ', after: '', placeholder: 'list item' },
-  { icon: ListOrdered, tooltip: 'Ordered list', before: '1. ', after: '', placeholder: 'list item' },
+  {
+    icon: List,
+    tooltip: 'Bullet list',
+    before: '- ',
+    after: '',
+    placeholder: 'list item',
+  },
+  {
+    icon: ListOrdered,
+    tooltip: 'Ordered list',
+    before: '1. ',
+    after: '',
+    placeholder: 'list item',
+  },
 ];
 
 const insertTools: ToolbarButton[] = [
-  { icon: Link, tooltip: 'Insert link', before: '[', after: '](url)', placeholder: 'link text' },
-  { icon: Image, tooltip: 'Insert image', before: '![', after: '](url)', placeholder: 'alt text' },
-  { icon: Code, tooltip: 'Code block', before: '```\n', after: '\n```', placeholder: 'code' },
-  { icon: Quote, tooltip: 'Blockquote', before: '> ', after: '', placeholder: 'quote' },
+  {
+    icon: Link,
+    tooltip: 'Insert link',
+    before: '[',
+    after: '](url)',
+    placeholder: 'link text',
+  },
+  {
+    icon: Image,
+    tooltip: 'Insert image',
+    before: '![',
+    after: '](url)',
+    placeholder: 'alt text',
+  },
+  {
+    icon: Code,
+    tooltip: 'Code block',
+    before: '```\n',
+    after: '\n```',
+    placeholder: 'code',
+  },
+  {
+    icon: Quote,
+    tooltip: 'Blockquote',
+    before: '> ',
+    after: '',
+    placeholder: 'quote',
+  },
 ];
 
-const Separator = () => (
-  <div className="mx-1 h-4 w-px bg-[#3a3a4a]" />
-);
+const Separator = () => <div className="mx-1 h-4 w-px bg-[#3a3a4a]" />;
 
 const ToolbarButtonComponent = ({
   icon: Icon,
   tooltip,
   onClick,
-}: Omit<ToolbarButton, 'before' | 'after' | 'placeholder'> & { onClick: () => void }) => (
+}: Omit<ToolbarButton, 'before' | 'after' | 'placeholder'> & {
+  onClick: () => void;
+}) => (
   <button
     onClick={onClick}
     className="flex h-7 w-7 items-center justify-center rounded text-slate-400 transition-colors hover:bg-[#3a3a4a] hover:text-slate-200"
@@ -60,7 +114,11 @@ const ToolbarButtonComponent = ({
 );
 
 const MarkdownToolBar = ({ editorView }: Props) => {
-  const insertMarkdown = (before: string, after: string, placeholder?: string) => {
+  const insertMarkdown = (
+    before: string,
+    after: string,
+    placeholder?: string,
+  ) => {
     if (!editorView) return;
 
     const { state } = editorView;
@@ -87,7 +145,9 @@ const MarkdownToolBar = ({ editorView }: Props) => {
         <ToolbarButtonComponent
           key={tool.tooltip}
           {...tool}
-          onClick={() => insertMarkdown(tool.before, tool.after, tool.placeholder)}
+          onClick={() =>
+            insertMarkdown(tool.before, tool.after, tool.placeholder)
+          }
         />
       ))}
 
@@ -97,7 +157,9 @@ const MarkdownToolBar = ({ editorView }: Props) => {
         <ToolbarButtonComponent
           key={tool.tooltip}
           {...tool}
-          onClick={() => insertMarkdown(tool.before, tool.after, tool.placeholder)}
+          onClick={() =>
+            insertMarkdown(tool.before, tool.after, tool.placeholder)
+          }
         />
       ))}
 
@@ -107,7 +169,9 @@ const MarkdownToolBar = ({ editorView }: Props) => {
         <ToolbarButtonComponent
           key={tool.tooltip}
           {...tool}
-          onClick={() => insertMarkdown(tool.before, tool.after, tool.placeholder)}
+          onClick={() =>
+            insertMarkdown(tool.before, tool.after, tool.placeholder)
+          }
         />
       ))}
     </div>
