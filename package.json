@@ -8,6 +8,8 @@
     "dev": "electron-vite dev",
     "build": "tsc -b && electron-vite build",
     "start": "electron-vite preview",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
     "lint": "oxlint"
   },
   "dependencies": {
