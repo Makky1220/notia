@@ -88,7 +88,7 @@ const MarkdownEditor = ({
 
   if (!activeTab) {
     return (
-      <div className="flex h-full items-center justify-center bg-[#282c34] text-[#5c6370]">
+      <div className="flex h-full items-center justify-center bg-app-bg text-app-text-muted">
         Please select a note
       </div>
     );
@@ -96,7 +96,7 @@ const MarkdownEditor = ({
 
   if (activeTab.type === 'diff') {
     return (
-      <div className="flex h-full bg-[#282c34]">
+      <div className="flex h-full bg-app-bg">
         <DiffView
           diffContent={activeTab.diffContent ?? ''}
           filePath={activeTab.diffFilePath ?? ''}
@@ -106,15 +106,15 @@ const MarkdownEditor = ({
   }
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#282c34]">
-      <div className="flex shrink-0 items-center border-b border-[#1e222b] bg-[#21252b] px-4 py-2">
+    <div className="flex h-full w-full flex-col bg-app-bg">
+      <div className="flex shrink-0 items-center border-b border-app-border bg-app-surface-hover px-4 py-2">
         <input
           type="text"
           value={editingTitle}
           onChange={(e) => setEditingTitle(e.target.value)}
           onBlur={handleTitleBlur}
           onKeyDown={handleTitleKeyDown}
-          className="flex-1 bg-transparent text-lg font-semibold text-[#cdd6f4] outline-none placeholder:text-[#5c6370] focus:ring-0"
+          className="flex-1 bg-transparent text-lg font-semibold text-app-text-primary outline-none placeholder:text-app-text-muted focus:ring-0"
           placeholder="Note title"
         />
       </div>
@@ -123,7 +123,7 @@ const MarkdownEditor = ({
         className={`grid min-h-0 flex-1 ${viewMode === 'split' ? 'grid-cols-2' : 'grid-cols-1'}`}
       >
         {(viewMode === 'editor' || viewMode === 'split') && (
-          <div className="h-full min-w-0 border-r border-[#1e222b]">
+          <div className="h-full min-w-0 border-r border-app-border">
             <Editor
               initialDoc={activeTab.content ?? ''}
               onChange={handleContentChange}
@@ -132,7 +132,7 @@ const MarkdownEditor = ({
           </div>
         )}
         {(viewMode === 'preview' || viewMode === 'split') && (
-          <div className="h-full min-w-0 overflow-auto bg-[#282c34]">
+          <div className="h-full min-w-0 overflow-auto bg-app-bg">
             <div className="prose prose-invert max-w-none px-6 py-4">
               <Preview doc={activeTab.content ?? ''} />
             </div>

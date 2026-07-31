@@ -3,6 +3,8 @@ import './App.css';
 import Header from './components/header';
 import MarkdownEditor from './components/markdown-editor';
 import NoteSidebar from './components/note-sidebar';
+import SettingsModal from './components/settings-modal';
+import { applyTheme, getStoredTheme, saveTheme } from './lib/themes';
 import {
   type TreeNode,
   type EditorTab,
@@ -24,6 +26,8 @@ function App() {
   );
   const [gitStatus, setGitStatus] = useState<GitStatusResult | null>(null);
   const [isGitRepo, setIsGitRepo] = useState(false);
+  const [themeId, setThemeId] = useState<string>(getStoredTheme);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeTab = openTabs.find((t) => t.id === activeTabId) ?? null;
@@ -291,6 +295,15 @@ function App() {
     [folderPath],
   );
 
+  const handleSelectTheme = useCallback((id: string) => {
+    setThemeId(id);
+  }, []);
+
+  useEffect(() => {
+    applyTheme(themeId);
+    saveTheme(themeId);
+  }, [themeId]);
+
   useEffect(() => {
     return () => {
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
@@ -298,7 +311,7 @@ function App() {
   }, []);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-white text-slate-800">
+    <div className="flex h-screen w-screen overflow-hidden bg-app-window text-app-text-primary">
       <NoteSidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
@@ -338,6 +351,7 @@ function App() {
           onCloseTab={handleCloseTab}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onOpenSettings={() => setIsSettingsOpen(true)}
         />
         <div className="min-h-0 flex-1">
           <MarkdownEditor
@@ -356,6 +370,12 @@ function App() {
           />
         </div>
       </main>
+      <SettingsModal
+        open={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        themeId={themeId}
+        onSelectTheme={handleSelectTheme}
+      />
     </div>
   );
 }

@@ -60,7 +60,7 @@ const ContextMenu = ({ position, items, onClose }: Props) => {
   return (
     <div
       ref={ref}
-      className="fixed z-50 min-w-[160px] rounded-lg border border-[#313244] bg-[#1e1e2e] py-1 shadow-xl"
+      className="fixed z-50 min-w-[160px] rounded-lg border border-app-border-strong bg-app-surface py-1 shadow-xl"
       style={{ left: position.x, top: position.y }}
     >
       {items.map((item, index) => (
@@ -72,8 +72,8 @@ const ContextMenu = ({ position, items, onClose }: Props) => {
           }}
           className={`flex w-full items-center px-3 py-1.5 text-left text-sm transition-colors ${
             item.danger
-              ? 'text-red-400 hover:bg-red-500/20'
-              : 'text-slate-300 hover:bg-[#313244] hover:text-white'
+              ? 'text-app-danger hover:bg-app-danger/20'
+              : 'text-app-text-secondary hover:bg-app-selection hover:text-app-text-primary'
           }`}
         >
           {item.label}

@@ -48,7 +48,7 @@ const ChangeGroup = ({
 
   return (
     <div className="mb-1">
-      <div className="px-3 py-1 text-[11px] font-medium uppercase tracking-wider text-[#5c6370]">
+      <div className="px-3 py-1 text-[11px] font-medium uppercase tracking-wider text-app-text-muted">
         {title} ({items.length})
       </div>
       {items.map((item) => {
@@ -57,13 +57,13 @@ const ChangeGroup = ({
         return (
           <div
             key={path}
-            className="group flex cursor-pointer items-center gap-1 px-3 py-1 text-xs text-[#abb2bf] hover:bg-[#21252b]"
+            className="group flex cursor-pointer items-center gap-1 px-3 py-1 text-xs text-app-text-secondary hover:bg-app-surface-hover"
           >
             <span
               className="flex-1 truncate"
               onClick={() => onOpenDiff?.(path, staged)}
             >
-              <span className="mr-1 text-[#5c6370]">
+              <span className="mr-1 text-app-text-muted">
                 {status === 'M' && 'M'}
                 {status === 'D' && 'D'}
                 {status === 'A' && 'A'}
@@ -76,7 +76,7 @@ const ChangeGroup = ({
             {staged ? (
               <button
                 onClick={() => onUnstage?.([path])}
-                className="shrink-0 rounded p-0.5 text-[#5c6370] opacity-0 transition-opacity hover:text-orange-400 group-hover:opacity-100"
+                className="shrink-0 rounded p-0.5 text-app-text-muted opacity-0 transition-opacity hover:text-app-warning group-hover:opacity-100"
                 title="Unstage"
               >
                 <Minus size={14} />
@@ -84,7 +84,7 @@ const ChangeGroup = ({
             ) : (
               <button
                 onClick={() => onStage?.([path])}
-                className="shrink-0 rounded p-0.5 text-[#5c6370] opacity-0 transition-opacity hover:text-green-400 group-hover:opacity-100"
+                className="shrink-0 rounded p-0.5 text-app-text-muted opacity-0 transition-opacity hover:text-app-success group-hover:opacity-100"
                 title="Stage"
               >
                 <Plus size={14} />
@@ -92,7 +92,7 @@ const ChangeGroup = ({
             )}
             <button
               onClick={() => onOpenDiff?.(path, staged)}
-              className="shrink-0 rounded p-0.5 text-[#5c6370] opacity-0 transition-opacity hover:text-blue-400 group-hover:opacity-100"
+              className="shrink-0 rounded p-0.5 text-app-text-muted opacity-0 transition-opacity hover:text-app-info group-hover:opacity-100"
               title="View diff"
             >
               <FileText size={14} />
@@ -127,8 +127,8 @@ const GitPanel = ({
   if (!isGitRepo || !gitStatus?.isRepo) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
-        <GitBranch size={32} className="text-[#5c6370]" />
-        <p className="text-sm text-[#5c6370]">
+        <GitBranch size={32} className="text-app-text-muted" />
+        <p className="text-sm text-app-text-muted">
           This folder is not a git repository.
         </p>
         <button
@@ -142,7 +142,7 @@ const GitPanel = ({
             }
           }}
           disabled={isLoading}
-          className="rounded-md bg-cyan-600 px-4 py-2 text-sm text-white transition-colors hover:bg-cyan-500 disabled:opacity-50"
+          className="rounded-md bg-app-accent-active px-4 py-2 text-sm text-app-accent-fg transition-colors hover:bg-app-accent-hover disabled:opacity-50"
         >
           {isLoading ? 'Initializing...' : 'Initialize Repository'}
         </button>
@@ -206,19 +206,19 @@ const GitPanel = ({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-[#1e222b] bg-[#181a1f] px-3 py-2">
+      <div className="flex items-center justify-between border-b border-app-border bg-app-base px-3 py-2">
         <div className="flex items-center gap-1.5">
-          <GitBranch size={14} className="text-cyan-400" />
-          <span className="text-sm font-medium text-[#cdd6f4]">
+          <GitBranch size={14} className="text-app-accent" />
+          <span className="text-sm font-medium text-app-text-primary">
             {gitStatus.branch}
           </span>
           {(gitStatus.ahead ?? 0) > 0 && (
-            <span className="rounded bg-amber-600/20 px-1.5 py-0.5 text-[10px] text-amber-400">
+            <span className="rounded bg-app-warning/20 px-1.5 py-0.5 text-[10px] text-app-warning">
               ↑{gitStatus.ahead}
             </span>
           )}
           {(gitStatus.behind ?? 0) > 0 && (
-            <span className="rounded bg-blue-600/20 px-1.5 py-0.5 text-[10px] text-blue-400">
+            <span className="rounded bg-app-info/20 px-1.5 py-0.5 text-[10px] text-app-info">
               ↓{gitStatus.behind}
             </span>
           )}
@@ -227,7 +227,7 @@ const GitPanel = ({
           <button
             onClick={handlePull}
             disabled={isLoading || !gitStatus.hasRemote}
-            className="rounded p-1 text-[#5c6370] transition-colors hover:text-[#abb2bf] hover:bg-[#21252b] disabled:opacity-30"
+            className="rounded p-1 text-app-text-muted transition-colors hover:text-app-text-secondary hover:bg-app-surface-hover disabled:opacity-30"
             title="Pull"
           >
             <ArrowDown size={14} />
@@ -235,7 +235,7 @@ const GitPanel = ({
           <button
             onClick={handlePush}
             disabled={isLoading}
-            className="rounded p-1 text-[#5c6370] transition-colors hover:text-[#abb2bf] hover:bg-[#21252b] disabled:opacity-30"
+            className="rounded p-1 text-app-text-muted transition-colors hover:text-app-text-secondary hover:bg-app-surface-hover disabled:opacity-30"
             title="Push"
           >
             <ArrowUp size={14} />
@@ -243,7 +243,7 @@ const GitPanel = ({
           <button
             onClick={onRefreshStatus}
             disabled={isLoading}
-            className="rounded p-1 text-[#5c6370] transition-colors hover:text-[#abb2bf] hover:bg-[#21252b] disabled:opacity-30"
+            className="rounded p-1 text-app-text-muted transition-colors hover:text-app-text-secondary hover:bg-app-surface-hover disabled:opacity-30"
             title="Refresh"
           >
             <RotateCw size={14} className={isLoading ? 'animate-spin' : ''} />
@@ -253,12 +253,12 @@ const GitPanel = ({
 
       <div className="flex-1 overflow-y-auto py-1">
         {gitStatus.conflicted && gitStatus.conflicted.length > 0 && (
-          <div className="mx-3 mb-2 rounded-md border border-red-800 bg-red-900/20 px-3 py-2">
-            <p className="text-xs font-medium text-red-400">
+          <div className="mx-3 mb-2 rounded-md border border-app-danger bg-app-danger/20 px-3 py-2">
+            <p className="text-xs font-medium text-app-danger">
               {gitStatus.conflicted.length} conflict(s) to resolve
             </p>
             {gitStatus.conflicted.map((c) => (
-              <p key={c.path} className="mt-1 text-xs text-red-300">
+              <p key={c.path} className="mt-1 text-xs text-app-danger">
                 {c.path}
               </p>
             ))}
@@ -290,7 +290,7 @@ const GitPanel = ({
         {(!gitStatus.staged || gitStatus.staged.length === 0) &&
           (!gitStatus.unstaged || gitStatus.unstaged.length === 0) &&
           (!gitStatus.untracked || gitStatus.untracked.length === 0) && (
-            <div className="flex flex-col items-center gap-2 py-8 text-[#5c6370]">
+            <div className="flex flex-col items-center gap-2 py-8 text-app-text-muted">
               <GitPullRequest size={24} />
               <p className="text-xs">No changes</p>
             </div>
@@ -298,8 +298,8 @@ const GitPanel = ({
       </div>
 
       {showRemoteInput && (
-        <div className="border-t border-[#1e222b] bg-[#181a1f] px-3 py-2">
-          <p className="mb-1 text-[11px] text-[#5c6370]">
+        <div className="border-t border-app-border bg-app-base px-3 py-2">
+          <p className="mb-1 text-[11px] text-app-text-muted">
             No remote configured. Enter remote URL:
           </p>
           <input
@@ -307,25 +307,25 @@ const GitPanel = ({
             value={remoteUrl}
             onChange={(e) => setRemoteUrl(e.target.value)}
             placeholder="https://github.com/..."
-            className="w-full rounded border border-[#313244] bg-[#1e1e2e] px-2 py-1 text-xs text-[#cdd6f4] outline-none placeholder:text-[#5c6370] focus:border-cyan-600"
+            className="w-full rounded border border-app-border-strong bg-app-surface px-2 py-1 text-xs text-app-text-primary outline-none placeholder:text-app-text-muted focus:border-app-accent-active"
           />
           <button
             onClick={handlePush}
             disabled={isLoading || !remoteUrl.trim()}
-            className="mt-2 w-full rounded bg-cyan-600 py-1.5 text-xs text-white transition-colors hover:bg-cyan-500 disabled:opacity-50"
+            className="mt-2 w-full rounded bg-app-accent-active py-1.5 text-xs text-app-accent-fg transition-colors hover:bg-app-accent-hover disabled:opacity-50"
           >
             Add Remote & Push
           </button>
         </div>
       )}
 
-      <div className="border-t border-[#1e222b] bg-[#1e1e2e] p-3">
+      <div className="border-t border-app-border bg-app-surface p-3">
         <textarea
           value={commitMessage}
           onChange={(e) => setCommitMessage(e.target.value)}
           placeholder="Commit message..."
           rows={2}
-          className="w-full resize-none rounded border border-[#313244] bg-[#181a1f] px-2 py-1.5 text-xs text-[#cdd6f4] outline-none placeholder:text-[#5c6370] focus:border-cyan-600"
+          className="w-full resize-none rounded border border-app-border-strong bg-app-base px-2 py-1.5 text-xs text-app-text-primary outline-none placeholder:text-app-text-muted focus:border-app-accent-active"
         />
         <button
           onClick={handleCommit}
@@ -336,12 +336,12 @@ const GitPanel = ({
               (!gitStatus.unstaged || gitStatus.unstaged.length === 0) &&
               (!gitStatus.untracked || gitStatus.untracked.length === 0))
           }
-          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded bg-green-700 py-1.5 text-xs text-white transition-colors hover:bg-green-600 disabled:opacity-50"
+          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded bg-app-success-bg py-1.5 text-xs text-app-accent-fg transition-colors hover:bg-app-success-bg-hover disabled:opacity-50"
         >
           <GitCommitHorizontal size={14} />
           Commit
         </button>
-        {error && <p className="mt-1 text-[11px] text-red-400">{error}</p>}
+        {error && <p className="mt-1 text-[11px] text-app-danger">{error}</p>}
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
-import { oneDarkHighlightStyle } from '@codemirror/theme-one-dark';
 import { Highlighter } from 'react-codemirror-runmode';
+
+import { editorHighlightStyle } from './editor-theme';
 
 const CodeBlock = ({ inline, className, children, ...props }: any) => {
   const match = /language-(\w+)/.exec(className || '');
@@ -34,7 +35,7 @@ const CodeBlock = ({ inline, className, children, ...props }: any) => {
   return (
     <div className="overflow-hidden">
       {lang ? (
-        <Highlighter lang={lang} theme={oneDarkHighlightStyle}>
+        <Highlighter lang={lang} theme={editorHighlightStyle}>
           {cleanCode}
         </Highlighter>
       ) : (

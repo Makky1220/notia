@@ -8,12 +8,12 @@
 .preview h6 {
   padding-bottom: 0.3em;
   font-weight: 600;
-  color: #e5c07b;
+  color: var(--app-syntax-heading);
 }
 
 .preview h1,
 .preview h2 {
-  border-bottom: 1px solid #3e4451;
+  border-bottom: 1px solid var(--app-border-strong);
 }
 
 .preview h1 {
@@ -31,7 +31,7 @@
   margin-top: 24px;
   margin-bottom: 16px;
   font-weight: 600;
-  color: #61afef; /* One Darkの青 */
+  color: var(--app-syntax-function);
 }
 .preview h4 {
   font-size: 1em;
@@ -45,7 +45,7 @@
 .preview ol {
   margin-top: 0;
   margin-bottom: 16px;
-  color: #abb2bf;
+  color: var(--app-text-secondary);
 }
 
 .preview ul {
@@ -73,13 +73,13 @@
   margin-top: 0.25em;
 }
 
-/* GitHub風のインラインコード */
+/* インラインコード */
 .preview code:not(pre code) {
   padding: 0.2em 0.4em;
   margin: 0;
   font-size: 85%;
   white-space: break-spaces;
-  background-color: #2c313c;
+  background-color: var(--app-syntax-inline-code-bg);
   border-radius: 6px;
   font-family:
     ui-monospace,
@@ -89,16 +89,16 @@
     Consolas,
     Liberation Mono,
     monospace;
-  color: #e06c75; /* One Darkの赤 */
+  color: var(--app-syntax-inline-code-fg);
 }
 
-/* GitHub風のコードブロック */
+/* コードブロック */
 .preview pre {
   padding: 16px;
   overflow: auto;
   font-size: 85%;
   line-height: 1.45;
-  background-color: #21252b; /* 一段暗いグレー */
+  background-color: var(--app-syntax-code-block-bg);
   border-radius: 6px;
   margin-bottom: 16px;
 }
@@ -107,7 +107,7 @@
   background: none;
   padding: 0;
   font-size: 100%;
-  color: #abb2bf;
+  color: var(--app-text-secondary);
   font-family:
     ui-monospace,
     SFMono-Regular,
@@ -121,13 +121,13 @@
 /* 引用（Blockquote） */
 .preview blockquote {
   padding: 0 1em;
-  color: #5c6370; /* コメントアウト色 */
-  border-left: 0.25em solid #4b5263;
+  color: var(--app-text-muted);
+  border-left: 0.25em solid var(--app-border-strong);
   margin: 0 0 16px 0;
   white-space: pre-wrap;
 }
 
-/* GitHub風のテーブル */
+/* テーブル */
 .preview table {
   display: block;
   width: 100%;
@@ -143,21 +143,21 @@
 .preview table th,
 .preview table td {
   padding: 6px 13px;
-  border: 1px solid #3e4451;
+  border: 1px solid var(--app-border-strong);
 }
 
 .preview table tr {
-  background-color: #282c34;
-  border-top: 1px solid #3e4451;
+  background-color: var(--app-editor-bg);
+  border-top: 1px solid var(--app-border-strong);
 }
 
 .preview table tr:nth-child(2n) {
-  background-color: #2c313c;
+  background-color: var(--app-syntax-inline-code-bg);
 }
 
 /* リンク */
 .preview a {
-  color: #61afef;
+  color: var(--app-syntax-link);
   text-decoration: none;
 }
 
@@ -170,6 +170,6 @@
   height: 0.25em;
   padding: 0;
   margin: 24px 0;
-  background-color: #3e4451;
+  background-color: var(--app-border-strong);
   border: 0;
 }

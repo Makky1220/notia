@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import {
   Plus,
+  Folder,
   FolderCog,
   FolderPlus,
   Calendar,
-  FileText,
   GitBranch,
 } from 'lucide-react';
 import { type TreeNode, type GitStatusResult } from '#preload/index.d';
@@ -90,7 +90,7 @@ const Sidebar = ({
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex transform flex-col bg-gray-900 text-white transition-all duration-300 ease-in-out ${
+        className={`fixed inset-y-0 left-0 z-50 flex transform flex-col bg-app-sidebar text-app-text-primary transition-all duration-300 ease-in-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         } md:relative md:inset-y-0 md:mt-0 md:translate-x-0 md:transform-none ${
           isOpen ? 'md:w-64' : 'md:w-0 md:overflow-hidden'
@@ -108,18 +108,18 @@ const Sidebar = ({
               onClick={() => onSidebarTabChange('file')}
               className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-t transition-colors ${
                 sidebarTab === 'file'
-                  ? 'text-cyan-400 border-b-2 border-cyan-400'
-                  : 'text-slate-500 hover:text-slate-300'
+                  ? 'text-app-accent border-b-2 border-app-accent'
+                  : 'text-app-text-muted hover:text-app-text-secondary'
               }`}
             >
-              <FileText size={14} />
+              <Folder size={14} />
             </button>
             <button
               onClick={() => onSidebarTabChange('git')}
               className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-t transition-colors ${
                 sidebarTab === 'git'
-                  ? 'text-cyan-400 border-b-2 border-cyan-400'
-                  : 'text-slate-500 hover:text-slate-300'
+                  ? 'text-app-accent border-b-2 border-app-accent'
+                  : 'text-app-text-muted hover:text-app-text-secondary'
               }`}
             >
               <GitBranch size={14} />
@@ -128,7 +128,7 @@ const Sidebar = ({
           <button
             onClick={onChangeFolder}
             style={{ WebkitAppRegion: 'no-drag' } as any}
-            className="rounded p-1.5 text-slate-400 transition-colors hover:bg-[#313244] hover:text-slate-200"
+            className="rounded p-1.5 text-app-text-muted transition-colors hover:bg-app-selection hover:text-app-text-secondary"
             title="Change folder"
           >
             <FolderCog size={16} />
@@ -138,16 +138,16 @@ const Sidebar = ({
         {sidebarTab === 'file' ? (
           <>
             {folderPath && (
-              <div className="min-w-[16rem] truncate border-b border-[#313244] px-4 py-2 text-[10px] text-slate-500">
+              <div className="min-w-[16rem] truncate border-b border-app-border-strong px-4 py-2 text-[10px] text-app-text-muted">
                 {folderPath}
               </div>
             )}
 
             {folderPath && (
-              <div className="flex min-w-[16rem] items-center gap-1 border-b border-[#313244] px-2 py-2">
+              <div className="flex min-w-[16rem] items-center gap-1 border-b border-app-border-strong px-2 py-2">
                 <button
                   onClick={onCreateNote}
-                  className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-cyan-600 text-xs text-white transition-colors hover:bg-cyan-500"
+                  className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-app-accent-active text-xs text-app-accent-fg transition-colors hover:bg-app-accent-hover"
                   title="New note"
                 >
                   <Plus size={14} />
@@ -155,7 +155,7 @@ const Sidebar = ({
                 </button>
                 <button
                   onClick={onCreateFolder}
-                  className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-[#313244] text-xs text-slate-300 transition-colors hover:bg-[#3a3a4a] hover:text-white"
+                  className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-app-selection text-xs text-app-text-secondary transition-colors hover:bg-app-hover-strong hover:text-app-text-primary"
                   title="New folder"
                 >
                   <FolderPlus size={14} />
@@ -163,7 +163,7 @@ const Sidebar = ({
                 </button>
                 <button
                   onClick={onCreateDailyNote}
-                  className="flex h-7 items-center justify-center rounded-md bg-[#313244] px-2 text-slate-300 transition-colors hover:bg-[#3a3a4a] hover:text-white"
+                  className="flex h-7 items-center justify-center rounded-md bg-app-selection px-2 text-app-text-secondary transition-colors hover:bg-app-hover-strong hover:text-app-text-primary"
                   title="Today's daily note"
                 >
                   <Calendar size={14} />
@@ -190,7 +190,7 @@ const Sidebar = ({
               ))}
 
               {folderTree.length === 0 && (
-                <div className="flex flex-col items-center gap-2 py-12 text-slate-600">
+                <div className="flex flex-col items-center gap-2 py-12 text-app-text-muted">
                   <p className="text-xs">No notes found</p>
                 </div>
               )}

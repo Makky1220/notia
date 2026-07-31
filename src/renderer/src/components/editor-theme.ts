@@ -1,0 +1,125 @@
+import { HighlightStyle } from '@codemirror/language';
+import { EditorView } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
+
+export const codeEditorTheme = EditorView.theme({
+  '&': {
+    backgroundColor: 'var(--app-editor-bg)',
+    color: 'var(--app-text-primary)',
+  },
+  '.cm-content': {
+    caretColor: 'var(--app-editor-cursor)',
+  },
+  '&.cm-focused': {
+    outline: 'none',
+  },
+  '.cm-cursor, .cm-dropCursor': {
+    borderLeftColor: 'var(--app-editor-cursor)',
+  },
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection':
+    {
+      backgroundColor: 'var(--app-editor-selection)',
+    },
+  '.cm-activeLine': {
+    backgroundColor: 'var(--app-editor-active-line)',
+  },
+  '.cm-gutters': {
+    backgroundColor: 'var(--app-editor-bg)',
+    color: 'var(--app-text-muted)',
+    border: 'none',
+  },
+  '.cm-activeLineGutter': {
+    backgroundColor: 'var(--app-editor-active-line)',
+    color: 'var(--app-text-primary)',
+  },
+  '.cm-matchingBracket': {
+    backgroundColor: 'var(--app-editor-selection)',
+    outline: '1px solid var(--app-border-strong)',
+  },
+  '.cm-scroller': {
+    fontFamily: 'inherit',
+    lineHeight: '1.6',
+    '&::-webkit-scrollbar': {
+      width: '8px',
+    },
+    '&::-webkit-scrollbar-track': {
+      background: 'transparent',
+    },
+    '&::-webkit-scrollbar-thumb': {
+      background: 'var(--app-text-muted)',
+      borderRadius: '4px',
+      transition:
+        'background 300ms cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+    },
+    '&:hover::-webkit-scrollbar-thumb': {
+      background: 'var(--app-text-secondary)',
+    },
+    '&.scrolling::-webkit-scrollbar-thumb': {
+      background: 'var(--app-text-secondary)',
+    },
+  },
+});
+
+export const editorHighlightStyle = HighlightStyle.define([
+  {
+    tag: tags.heading1,
+    color: 'var(--app-syntax-heading)',
+    fontSize: '2em',
+    fontWeight: '600',
+  },
+  {
+    tag: tags.heading2,
+    color: 'var(--app-syntax-heading)',
+    fontSize: '1.5em',
+    fontWeight: '600',
+  },
+  {
+    tag: tags.heading3,
+    color: 'var(--app-syntax-heading)',
+    fontSize: '1.25em',
+    fontWeight: '600',
+  },
+  {
+    tag: tags.heading4,
+    color: 'var(--app-syntax-heading)',
+    fontSize: '1em',
+    fontWeight: '600',
+  },
+  { tag: tags.strong, fontWeight: '700' },
+  { tag: tags.emphasis, fontStyle: 'italic' },
+  { tag: tags.strikethrough, textDecoration: 'line-through' },
+  { tag: tags.comment, color: 'var(--app-syntax-comment)', fontStyle: 'italic' },
+  { tag: tags.keyword, color: 'var(--app-syntax-keyword)' },
+  { tag: tags.string, color: 'var(--app-syntax-string)' },
+  {
+    tag: [tags.number, tags.integer, tags.float],
+    color: 'var(--app-syntax-number)',
+  },
+  {
+    tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
+    color: 'var(--app-syntax-function)',
+  },
+  {
+    tag: [tags.variableName, tags.definition(tags.variableName)],
+    color: 'var(--app-syntax-variable)',
+  },
+  {
+    tag: [
+      tags.operator,
+      tags.logicOperator,
+      tags.arithmeticOperator,
+      tags.compareOperator,
+      tags.updateOperator,
+    ],
+    color: 'var(--app-syntax-operator)',
+  },
+  { tag: tags.heading, color: 'var(--app-syntax-heading)' },
+  { tag: [tags.typeName, tags.className], color: 'var(--app-syntax-type)' },
+  { tag: tags.attributeName, color: 'var(--app-syntax-attribute)' },
+  { tag: tags.propertyName, color: 'var(--app-syntax-property)' },
+  { tag: tags.tagName, color: 'var(--app-syntax-tag)' },
+  { tag: tags.bool, color: 'var(--app-syntax-keyword)' },
+  { tag: tags.punctuation, color: 'var(--app-syntax-punct)' },
+  { tag: [tags.link, tags.url], color: 'var(--app-syntax-link)' },
+  { tag: tags.invalid, color: 'var(--app-danger)' },
+]);

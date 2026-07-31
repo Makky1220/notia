@@ -95,7 +95,9 @@ const insertTools: ToolbarButton[] = [
   },
 ];
 
-const Separator = () => <div className="mx-1 h-4 w-px bg-[#3a3a4a]" />;
+const Separator = () => (
+  <div className="mx-1 h-4 w-px bg-app-hover-strong" />
+);
 
 const ToolbarButtonComponent = ({
   icon: Icon,
@@ -106,7 +108,7 @@ const ToolbarButtonComponent = ({
 }) => (
   <button
     onClick={onClick}
-    className="flex h-7 w-7 items-center justify-center rounded text-slate-400 transition-colors hover:bg-[#3a3a4a] hover:text-slate-200"
+    className="flex h-7 w-7 items-center justify-center rounded text-app-text-muted transition-colors hover:bg-app-hover-strong hover:text-app-text-secondary"
     title={tooltip}
   >
     <Icon size={15} />
@@ -140,7 +142,7 @@ const MarkdownToolBar = ({ editorView }: Props) => {
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-0.5 border-b border-[#1e222b] bg-[#21252b] px-4 py-1.5">
+    <div className="flex shrink-0 items-center gap-0.5 border-b border-app-border bg-app-surface-hover px-4 py-1.5">
       {basicTools.map((tool) => (
         <ToolbarButtonComponent
           key={tool.tooltip}

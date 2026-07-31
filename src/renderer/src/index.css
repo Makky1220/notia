@@ -1,1 +1,32 @@
 @import 'tailwindcss';
+@import './styles/themes.css';
+
+@theme {
+  --color-app-window: var(--app-window);
+  --color-app-base: var(--app-base);
+  --color-app-bg: var(--app-bg);
+  --color-app-surface: var(--app-surface);
+  --color-app-surface-hover: var(--app-surface-hover);
+  --color-app-hover: var(--app-hover);
+  --color-app-hover-strong: var(--app-hover-strong);
+  --color-app-selection: var(--app-selection);
+  --color-app-border: var(--app-border);
+  --color-app-border-strong: var(--app-border-strong);
+  --color-app-sidebar: var(--app-sidebar);
+
+  --color-app-text-primary: var(--app-text-primary);
+  --color-app-text-secondary: var(--app-text-secondary);
+  --color-app-text-muted: var(--app-text-muted);
+
+  --color-app-accent: var(--app-accent);
+  --color-app-accent-hover: var(--app-accent-hover);
+  --color-app-accent-active: var(--app-accent-active);
+  --color-app-accent-fg: var(--app-accent-fg);
+
+  --color-app-success: var(--app-success);
+  --color-app-success-bg: var(--app-success-bg);
+  --color-app-success-bg-hover: var(--app-success-bg-hover);
+  --color-app-danger: var(--app-danger);
+  --color-app-warning: var(--app-warning);
+  --color-app-info: var(--app-info);
+}

@@ -1,12 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  ChevronRight,
-  Folder,
-  FolderOpen,
-  FileText,
-  Check,
-  X,
-} from 'lucide-react';
+import { ChevronRight, Check, X, ChevronDown } from 'lucide-react';
 import { type TreeNode } from '../../../preload/index.d';
 
 interface Props {
@@ -70,11 +63,10 @@ const TreeItem = ({
     return (
       <div>
         <div
-          className={`group flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-sm transition-colors ${
-            isSelected
-              ? 'bg-[#313244] text-[#cdd6f4]'
-              : 'text-slate-400 hover:bg-[#262637] hover:text-slate-200'
-          }`}
+          className={`group flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-sm transition-colors ${isSelected
+              ? 'bg-app-selection text-app-text-primary'
+              : 'text-app-text-muted hover:bg-app-hover hover:text-app-text-secondary'
+            }`}
           style={{ paddingLeft }}
           onContextMenu={(e) => {
             e.preventDefault();
@@ -86,14 +78,9 @@ const TreeItem = ({
             onClick={() => onToggleFolder(node.path)}
           >
             {isExpanded ? (
+              <ChevronDown size={14} className="shrink-0" />
+            ) : (
               <ChevronRight size={14} className="shrink-0" />
-            ) : (
-              <ChevronRight size={14} className="shrink-0 rotate-90" />
-            )}
-            {isExpanded ? (
-              <FolderOpen size={14} className="shrink-0 text-cyan-400" />
-            ) : (
-              <Folder size={14} className="shrink-0 text-cyan-400" />
             )}
             {isRenaming ? (
               <input
@@ -102,7 +89,7 @@ const TreeItem = ({
                 onChange={(e) => setNewName(e.target.value)}
                 onBlur={handleRenameSubmit}
                 onKeyDown={handleRenameKeyDown}
-                className="min-w-0 flex-1 bg-[#1e1e2e] px-1 text-sm text-[#cdd6f4] outline-none"
+                className="min-w-0 flex-1 bg-app-surface px-1 text-sm text-app-text-primary outline-none"
                 autoFocus
                 onClick={(e) => e.stopPropagation()}
               />
@@ -117,7 +104,7 @@ const TreeItem = ({
                   e.stopPropagation();
                   handleRenameSubmit();
                 }}
-                className="rounded p-1 text-green-400 hover:bg-green-500/20"
+                className="rounded p-1 text-app-success hover:bg-app-success/20"
               >
                 <Check size={12} />
               </button>
@@ -127,7 +114,7 @@ const TreeItem = ({
                   setNewName(node.name);
                   setIsRenaming(false);
                 }}
-                className="rounded p-1 text-slate-500 hover:bg-[#3a3a4a] hover:text-slate-300"
+                className="rounded p-1 text-app-text-muted hover:bg-app-hover-strong hover:text-app-text-secondary"
               >
                 <X size={12} />
               </button>
@@ -160,11 +147,10 @@ const TreeItem = ({
 
   return (
     <div
-      className={`group flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors ${
-        isSelected
-          ? 'bg-[#313244] text-[#cdd6f4]'
-          : 'text-slate-400 hover:bg-[#262637] hover:text-slate-200'
-      }`}
+      className={`group flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors ${isSelected
+          ? 'bg-app-selection text-app-text-primary'
+          : 'text-app-text-muted hover:bg-app-hover hover:text-app-text-secondary'
+        }`}
       style={{ paddingLeft }}
       onClick={() => onSelectNote(node)}
       onContextMenu={(e) => {
@@ -173,7 +159,6 @@ const TreeItem = ({
       }}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <FileText size={14} className="shrink-0 text-slate-500" />
         <span className="truncate">{node.name}</span>
       </div>
     </div>
