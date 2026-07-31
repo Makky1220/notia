@@ -1,86 +1,92 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type EditorView } from '@codemirror/view';
+import { type EditorTab, type ViewMode } from '#preload/index.d';
 
 import Editor from './editor';
 import MarkdownToolBar from './markdown-toolbar';
 import Preview from './preview';
-
-type ViewMode = 'editor' | 'split' | 'preview';
+import DiffView from './diff-view';
 
 interface Props {
+  activeTab: EditorTab | null;
   viewMode: ViewMode;
-  onViewModeChange: (mode: ViewMode) => void;
-  noteTitle: string;
-  content: string;
-  onContentChange: (content: string) => void;
-  onSave: (content: string) => void;
-  onRename: (newTitle: string) => void;
+  onContentChange: (tabId: string, content: string) => void;
+  onSave: (tabId: string, content: string) => void;
+  onRename: (notePath: string, newTitle: string) => void;
 }
 
 const MarkdownEditor = ({
+  activeTab,
   viewMode,
-  onViewModeChange: _onViewModeChange,
-  noteTitle,
-  content,
   onContentChange,
   onSave,
   onRename,
 }: Props) => {
-  const [title, setTitle] = useState<string>(noteTitle);
-  const [editorView, setEditorView] = useState<EditorView | undefined>(undefined);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastSavedContentRef = useRef<string>(content);
-
-  useEffect(() => {
-    setTitle(noteTitle);
-  }, [noteTitle]);
-
-  const handleTitleBlur = useCallback(() => {
-    if (title.trim() && title !== noteTitle) {
-      onRename(title.trim());
-    } else {
-      setTitle(noteTitle);
-    }
-  }, [title, noteTitle, onRename]);
-
-  const handleTitleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        (e.target as HTMLInputElement).blur();
-      }
-    },
-    [],
+  const [editorView, setEditorView] = useState<EditorView | undefined>(
+    undefined,
   );
+  const [editingTitle, setEditingTitle] = useState('');
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevSaveRef = useRef<{ tabId: string; content: string }>({
+    tabId: '',
+    content: '',
+  });
 
   useEffect(() => {
-    if (content === lastSavedContentRef.current) return;
-
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current);
-    }
-
-    saveTimerRef.current = setTimeout(() => {
-      onSave(content);
-      lastSavedContentRef.current = content;
-    }, 500);
-
-    return () => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-      }
-    };
-  }, [content, onSave]);
+    setEditingTitle(activeTab?.note?.name ?? '');
+  }, [activeTab?.note?.name]);
 
   useEffect(() => {
     return () => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-      }
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, []);
 
-  if (!noteTitle) {
+  const handleContentChange = useCallback(
+    (content: string) => {
+      if (!activeTab || activeTab.type !== 'note') return;
+      onContentChange(activeTab.id, content);
+    },
+    [activeTab, onContentChange],
+  );
+
+  const handleTitleBlur = useCallback(() => {
+    if (!activeTab || activeTab.type !== 'note' || !activeTab.note) return;
+    if (editingTitle.trim() && editingTitle !== activeTab.note.name) {
+      onRename(activeTab.note.path, editingTitle.trim());
+    } else {
+      setEditingTitle(activeTab.note.name);
+    }
+  }, [activeTab, editingTitle, onRename]);
+
+  const handleTitleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      (e.target as HTMLInputElement).blur();
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeTab || activeTab.type !== 'note') return;
+    const current = activeTab.content ?? '';
+    const prev = prevSaveRef.current;
+
+    if (prev.tabId === activeTab.id && prev.content !== current) {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => {
+        onSave(activeTab.id, current);
+        prevSaveRef.current = { tabId: activeTab.id, content: current };
+      }, 500);
+    }
+
+    prevSaveRef.current = { tabId: activeTab.id, content: current };
+
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [activeTab?.id, activeTab?.content, onSave]);
+
+  if (!activeTab) {
     return (
       <div className="flex h-full items-center justify-center bg-[#282c34] text-[#5c6370]">
         Please select a note
@@ -88,39 +94,47 @@ const MarkdownEditor = ({
     );
   }
 
+  if (activeTab.type === 'diff') {
+    return (
+      <div className="flex h-full bg-[#282c34]">
+        <DiffView
+          diffContent={activeTab.diffContent ?? ''}
+          filePath={activeTab.diffFilePath ?? ''}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex h-full w-full flex-col bg-[#282c34] text-[#abb2bf]">
+    <div className="flex h-full w-full flex-col bg-[#282c34]">
       <div className="flex shrink-0 items-center border-b border-[#1e222b] bg-[#21252b] px-4 py-2">
         <input
           type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          value={editingTitle}
+          onChange={(e) => setEditingTitle(e.target.value)}
           onBlur={handleTitleBlur}
           onKeyDown={handleTitleKeyDown}
           className="flex-1 bg-transparent text-lg font-semibold text-[#cdd6f4] outline-none placeholder:text-[#5c6370] focus:ring-0"
           placeholder="Note title"
         />
       </div>
-
       <MarkdownToolBar editorView={editorView} />
-
       <div
         className={`grid min-h-0 flex-1 ${viewMode === 'split' ? 'grid-cols-2' : 'grid-cols-1'}`}
       >
         {(viewMode === 'editor' || viewMode === 'split') && (
           <div className="h-full min-w-0 border-r border-[#1e222b]">
             <Editor
-              initialDoc={content}
-              onChange={onContentChange}
+              initialDoc={activeTab.content ?? ''}
+              onChange={handleContentChange}
               onViewReady={setEditorView}
             />
           </div>
         )}
-
         {(viewMode === 'preview' || viewMode === 'split') && (
           <div className="h-full min-w-0 overflow-auto bg-[#282c34]">
             <div className="prose prose-invert max-w-none px-6 py-4">
-              <Preview doc={content} />
+              <Preview doc={activeTab.content ?? ''} />
             </div>
           </div>
         )}

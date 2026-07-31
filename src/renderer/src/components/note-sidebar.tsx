@@ -1,10 +1,22 @@
-import { Plus, FolderCog, FolderPlus, Calendar } from 'lucide-react';
-import { type TreeNode } from '../../../preload/index.d';
+import { useState } from 'react';
+import {
+  Plus,
+  FolderCog,
+  FolderPlus,
+  Calendar,
+  FileText,
+  GitBranch,
+} from 'lucide-react';
+import { type TreeNode, type GitStatusResult } from '#preload/index.d';
 import TreeItem from './tree-item';
+import ContextMenu from './context-menu';
+import GitPanel from './git-panel';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  sidebarTab: 'file' | 'git';
+  onSidebarTabChange: (tab: 'file' | 'git') => void;
   folderPath: string;
   folderTree: TreeNode[];
   selectedNote: TreeNode | null;
@@ -17,11 +29,24 @@ interface Props {
   onChangeFolder: () => void;
   expandedFolders: Set<string>;
   onToggleFolder: (path: string) => void;
+  gitStatus: GitStatusResult | null;
+  isGitRepo: boolean;
+  onGitInit: () => Promise<void>;
+  onGitStage: (files: string[]) => Promise<void>;
+  onGitUnstage: (files: string[]) => Promise<void>;
+  onGitCommit: (message: string) => Promise<void>;
+  onGitPush: () => Promise<boolean | { error: string }>;
+  onGitPull: () => Promise<void>;
+  onGitAddRemote: (url: string) => Promise<void>;
+  onOpenDiff: (filePath: string, staged: boolean) => void;
+  onRefreshGitStatus: () => Promise<void>;
 }
 
 const Sidebar = ({
   isOpen,
   onClose,
+  sidebarTab,
+  onSidebarTabChange,
   folderPath,
   folderTree,
   selectedNote,
@@ -34,7 +59,28 @@ const Sidebar = ({
   onChangeFolder,
   expandedFolders,
   onToggleFolder,
+  gitStatus,
+  isGitRepo,
+  onGitInit,
+  onGitStage,
+  onGitUnstage,
+  onGitCommit,
+  onGitPush,
+  onGitPull,
+  onGitAddRemote,
+  onOpenDiff,
+  onRefreshGitStatus,
 }: Props) => {
+  const [contextMenu, setContextMenu] = useState<{
+    position: { x: number; y: number };
+    node: TreeNode;
+  } | null>(null);
+  const [renameTarget, setRenameTarget] = useState<string | null>(null);
+
+  const handleContextMenu = (e: React.MouseEvent, node: TreeNode) => {
+    setContextMenu({ position: { x: e.clientX, y: e.clientY }, node });
+  };
+
   return (
     <>
       {isOpen && (
@@ -52,11 +98,33 @@ const Sidebar = ({
       >
         <div
           style={{ WebkitAppRegion: 'drag' } as any}
-          className="flex h-10 min-w-[16rem] shrink-0 cursor-default items-center justify-between px-4"
+          className="flex h-10 min-w-[16rem] shrink-0 cursor-default items-center px-4"
         >
-          <span className="ml-16 text-xs font-semibold tracking-wider text-slate-400">
-            <h1 className="text-xl">All Notes</h1>
-          </span>
+          <div
+            style={{ WebkitAppRegion: 'no-drag' } as any}
+            className="ml-14 flex flex-1 gap-0"
+          >
+            <button
+              onClick={() => onSidebarTabChange('file')}
+              className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-t transition-colors ${
+                sidebarTab === 'file'
+                  ? 'text-cyan-400 border-b-2 border-cyan-400'
+                  : 'text-slate-500 hover:text-slate-300'
+              }`}
+            >
+              <FileText size={14} />
+            </button>
+            <button
+              onClick={() => onSidebarTabChange('git')}
+              className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-t transition-colors ${
+                sidebarTab === 'git'
+                  ? 'text-cyan-400 border-b-2 border-cyan-400'
+                  : 'text-slate-500 hover:text-slate-300'
+              }`}
+            >
+              <GitBranch size={14} />
+            </button>
+          </div>
           <button
             onClick={onChangeFolder}
             style={{ WebkitAppRegion: 'no-drag' } as any}
@@ -67,61 +135,106 @@ const Sidebar = ({
           </button>
         </div>
 
-        {folderPath && (
-          <div className="min-w-[16rem] truncate border-b border-[#313244] px-4 py-2 text-[10px] text-slate-500">
-            {folderPath}
-          </div>
-        )}
+        {sidebarTab === 'file' ? (
+          <>
+            {folderPath && (
+              <div className="min-w-[16rem] truncate border-b border-[#313244] px-4 py-2 text-[10px] text-slate-500">
+                {folderPath}
+              </div>
+            )}
 
-        {folderPath && (
-          <div className="flex min-w-[16rem] items-center gap-1 border-b border-[#313244] px-2 py-2">
-            <button
-              onClick={onCreateNote}
-              className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-cyan-600 text-xs text-white transition-colors hover:bg-cyan-500"
-              title="New note"
-            >
-              <Plus size={14} />
-              <span>Note</span>
-            </button>
-            <button
-              onClick={onCreateFolder}
-              className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-[#313244] text-xs text-slate-300 transition-colors hover:bg-[#3a3a4a] hover:text-white"
-              title="New folder"
-            >
-              <FolderPlus size={14} />
-              <span>Folder</span>
-            </button>
-            <button
-              onClick={onCreateDailyNote}
-              className="flex h-7 items-center justify-center rounded-md bg-[#313244] px-2 text-slate-300 transition-colors hover:bg-[#3a3a4a] hover:text-white"
-              title="Today's daily note"
-            >
-              <Calendar size={14} />
-            </button>
-          </div>
-        )}
+            {folderPath && (
+              <div className="flex min-w-[16rem] items-center gap-1 border-b border-[#313244] px-2 py-2">
+                <button
+                  onClick={onCreateNote}
+                  className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-cyan-600 text-xs text-white transition-colors hover:bg-cyan-500"
+                  title="New note"
+                >
+                  <Plus size={14} />
+                  <span>Note</span>
+                </button>
+                <button
+                  onClick={onCreateFolder}
+                  className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-[#313244] text-xs text-slate-300 transition-colors hover:bg-[#3a3a4a] hover:text-white"
+                  title="New folder"
+                >
+                  <FolderPlus size={14} />
+                  <span>Folder</span>
+                </button>
+                <button
+                  onClick={onCreateDailyNote}
+                  className="flex h-7 items-center justify-center rounded-md bg-[#313244] px-2 text-slate-300 transition-colors hover:bg-[#3a3a4a] hover:text-white"
+                  title="Today's daily note"
+                >
+                  <Calendar size={14} />
+                </button>
+              </div>
+            )}
 
-        <div className="min-w-[16rem] flex-1 overflow-y-auto px-2 py-1">
-          {folderTree.map((node) => (
-            <TreeItem
-              key={node.path}
-              node={node}
-              depth={0}
-              selectedNote={selectedNote}
-              onSelectNote={onSelectNote}
-              onDeleteNode={onDeleteNode}
-              onRenameNode={onRenameNode}
-              expandedFolders={expandedFolders}
-              onToggleFolder={onToggleFolder}
-            />
-          ))}
+            <div className="min-w-[16rem] flex-1 overflow-y-auto px-2 py-1">
+              {folderTree.map((node) => (
+                <TreeItem
+                  key={node.path}
+                  node={node}
+                  depth={0}
+                  selectedNote={selectedNote}
+                  onSelectNote={onSelectNote}
+                  onDeleteNode={onDeleteNode}
+                  onRenameNode={onRenameNode}
+                  expandedFolders={expandedFolders}
+                  onToggleFolder={onToggleFolder}
+                  onContextMenu={handleContextMenu}
+                  renameTarget={renameTarget}
+                  onClearRenameTarget={() => setRenameTarget(null)}
+                />
+              ))}
 
-          {folderTree.length === 0 && (
-            <div className="flex flex-col items-center gap-2 py-12 text-slate-600">
-              <p className="text-xs">No notes found</p>
+              {folderTree.length === 0 && (
+                <div className="flex flex-col items-center gap-2 py-12 text-slate-600">
+                  <p className="text-xs">No notes found</p>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        ) : (
+          <div className="min-w-[16rem] flex-1 overflow-y-auto">
+            <GitPanel
+              folderPath={folderPath}
+              gitStatus={gitStatus}
+              isGitRepo={isGitRepo}
+              onInit={onGitInit}
+              onStage={onGitStage}
+              onUnstage={onGitUnstage}
+              onCommit={onGitCommit}
+              onPush={onGitPush}
+              onPull={onGitPull}
+              onAddRemote={onGitAddRemote}
+              onOpenDiff={onOpenDiff}
+              onRefreshStatus={onRefreshGitStatus}
+            />
+          </div>
+        )}
+
+        {contextMenu && (
+          <ContextMenu
+            position={contextMenu.position}
+            items={[
+              {
+                label: 'Rename',
+                onClick: () => setRenameTarget(contextMenu.node.path),
+              },
+              {
+                label:
+                  contextMenu.node.type === 'folder'
+                    ? 'Delete Folder'
+                    : 'Delete',
+                onClick: () => onDeleteNode(contextMenu.node),
+                danger: true,
+              },
+            ]}
+            onClose={() => setContextMenu(null)}
+          />
+        )}
       </aside>
     </>
   );

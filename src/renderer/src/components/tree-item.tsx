@@ -1,11 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ChevronRight,
   Folder,
   FolderOpen,
   FileText,
-  Trash2,
-  Pencil,
   Check,
   X,
 } from 'lucide-react';
@@ -18,6 +16,9 @@ interface Props {
   onSelectNote: (note: TreeNode) => void;
   onDeleteNode: (node: TreeNode) => void;
   onRenameNode: (node: TreeNode, newName: string) => void;
+  onContextMenu?: (e: React.MouseEvent, node: TreeNode) => void;
+  renameTarget?: string | null;
+  onClearRenameTarget?: () => void;
   expandedFolders: Set<string>;
   onToggleFolder: (path: string) => void;
 }
@@ -29,11 +30,22 @@ const TreeItem = ({
   onSelectNote,
   onDeleteNode,
   onRenameNode,
+  onContextMenu,
+  renameTarget,
+  onClearRenameTarget,
   expandedFolders,
   onToggleFolder,
 }: Props) => {
   const [isRenaming, setIsRenaming] = useState(false);
   const [newName, setNewName] = useState(node.name);
+
+  useEffect(() => {
+    if (renameTarget === node.path) {
+      setIsRenaming(true);
+      setNewName(node.name);
+      onClearRenameTarget?.();
+    }
+  }, [renameTarget, node.path, onClearRenameTarget]);
   const isExpanded = expandedFolders.has(node.path);
   const isSelected = selectedNote?.path === node.path;
   const paddingLeft = `${depth * 12 + 8}px`;
@@ -64,6 +76,10 @@ const TreeItem = ({
               : 'text-slate-400 hover:bg-[#262637] hover:text-slate-200'
           }`}
           style={{ paddingLeft }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            onContextMenu?.(e, node);
+          }}
         >
           <span
             className="flex min-w-0 flex-1 items-center gap-1"
@@ -94,30 +110,6 @@ const TreeItem = ({
               <span className="truncate">{node.name}</span>
             )}
           </span>
-          {!isRenaming && (
-            <div className="flex shrink-0 gap-0.5 opacity-0 group-hover:opacity-100">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsRenaming(true);
-                }}
-                className="rounded p-1 text-slate-500 hover:bg-[#3a3a4a] hover:text-slate-300"
-                title="Rename"
-              >
-                <Pencil size={12} />
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDeleteNode(node);
-                }}
-                className="rounded p-1 text-slate-500 hover:bg-red-500/20 hover:text-red-400"
-                title="Delete"
-              >
-                <Trash2 size={12} />
-              </button>
-            </div>
-          )}
           {isRenaming && (
             <div className="flex shrink-0 gap-0.5">
               <button
@@ -153,6 +145,9 @@ const TreeItem = ({
                 onSelectNote={onSelectNote}
                 onDeleteNode={onDeleteNode}
                 onRenameNode={onRenameNode}
+                onContextMenu={onContextMenu}
+                renameTarget={renameTarget}
+                onClearRenameTarget={onClearRenameTarget}
                 expandedFolders={expandedFolders}
                 onToggleFolder={onToggleFolder}
               />
@@ -172,20 +167,15 @@ const TreeItem = ({
       }`}
       style={{ paddingLeft }}
       onClick={() => onSelectNote(node)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onContextMenu?.(e, node);
+      }}
     >
       <div className="flex min-w-0 items-center gap-2">
         <FileText size={14} className="shrink-0 text-slate-500" />
         <span className="truncate">{node.name}</span>
       </div>
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onDeleteNode(node);
-        }}
-        className="shrink-0 rounded p-1 text-slate-600 opacity-0 transition-all hover:bg-red-500/20 hover:text-red-400 group-hover:opacity-100"
-      >
-        <Trash2 size={13} />
-      </button>
     </div>
   );
 };
