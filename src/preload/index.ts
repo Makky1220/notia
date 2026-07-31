@@ -24,6 +24,22 @@ const api = {
     ipcRenderer.invoke('delete-folder', folderPath),
   renameFolder: (oldPath: string, newName: string) =>
     ipcRenderer.invoke('rename-folder', oldPath, newName),
+  gitCheck: (folderPath: string) => ipcRenderer.invoke('git-check', folderPath),
+  gitInit: (folderPath: string) => ipcRenderer.invoke('git-init', folderPath),
+  gitStatus: (folderPath: string) =>
+    ipcRenderer.invoke('git-status', folderPath),
+  gitAdd: (folderPath: string, files: string[]) =>
+    ipcRenderer.invoke('git-add', folderPath, files),
+  gitUnstage: (folderPath: string, files: string[]) =>
+    ipcRenderer.invoke('git-unstage', folderPath, files),
+  gitCommit: (folderPath: string, message: string) =>
+    ipcRenderer.invoke('git-commit', folderPath, message),
+  gitPush: (folderPath: string) => ipcRenderer.invoke('git-push', folderPath),
+  gitPull: (folderPath: string) => ipcRenderer.invoke('git-pull', folderPath),
+  gitAddRemote: (folderPath: string, url: string) =>
+    ipcRenderer.invoke('git-add-remote', folderPath, url),
+  gitDiff: (folderPath: string, file: string, staged?: boolean) =>
+    ipcRenderer.invoke('git-diff', folderPath, file, staged),
 };
 
 // Use `contextBridge` APIs to expose Electron APIs to

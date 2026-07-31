@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron';
 import { join } from 'path';
 import * as fs from 'fs/promises';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
+import simpleGit from 'simple-git';
 import icon from '../../resources/icon.png?asset';
 
 const EXCLUDED_DIRS = ['.git', 'node_modules', '.vscode', '.DS_Store'];
@@ -114,25 +115,22 @@ function createWindow(): void {
   });
 
   // rename note
-  ipcMain.handle(
-    'rename-note',
-    async (_, oldPath: string, newPath: string) => {
-      await fs.rename(oldPath, newPath);
-      return { name: newPath.split('/').pop()?.replace('.md', '') ?? '', path: newPath };
-    },
-  );
+  ipcMain.handle('rename-note', async (_, oldPath: string, newPath: string) => {
+    await fs.rename(oldPath, newPath);
+    return {
+      name: newPath.split('/').pop()?.replace('.md', '') ?? '',
+      path: newPath,
+    };
+  });
 
   // resize window
-  ipcMain.handle(
-    'resize-window',
-    async (_, width: number, height: number) => {
-      const win = BrowserWindow.getAllWindows()[0];
-      if (win) {
-        win.setSize(width, height);
-        win.center();
-      }
-    },
-  );
+  ipcMain.handle('resize-window', async (_, width: number, height: number) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (win) {
+      win.setSize(width, height);
+      win.center();
+    }
+  });
 
   // read directory tree
   ipcMain.handle('read-directory-tree', async (_, dirPath: string) => {
@@ -145,7 +143,12 @@ function createWindow(): void {
     async (_, parentPath: string, folderName: string) => {
       const folderPath = join(parentPath, folderName);
       await fs.mkdir(folderPath, { recursive: true });
-      return { name: folderName, path: folderPath, type: 'folder', children: [] };
+      return {
+        name: folderName,
+        path: folderPath,
+        type: 'folder',
+        children: [],
+      };
     },
   );
 
@@ -177,7 +180,133 @@ function createWindow(): void {
       const parentDir = oldPath.substring(0, oldPath.lastIndexOf('/'));
       const newPath = join(parentDir, newName);
       await fs.rename(oldPath, newPath);
-      return { name: newName, path: newPath, type: 'folder' as const, children: [] };
+      return {
+        name: newName,
+        path: newPath,
+        type: 'folder' as const,
+        children: [],
+      };
+    },
+  );
+
+  // git instances cache
+  const gitInstances = new Map<string, ReturnType<typeof simpleGit>>();
+
+  function getGit(folderPath: string) {
+    if (!gitInstances.has(folderPath)) {
+      gitInstances.set(folderPath, simpleGit({ baseDir: folderPath }));
+    }
+    return gitInstances.get(folderPath)!;
+  }
+
+  // git init
+  ipcMain.handle('git-init', async (_, folderPath: string) => {
+    const git = getGit(folderPath);
+    await git.init();
+    return true;
+  });
+
+  // git check (whether .git exists)
+  ipcMain.handle('git-check', async (_, folderPath: string) => {
+    try {
+      await fs.access(join(folderPath, '.git'));
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  // git status
+  ipcMain.handle('git-status', async (_, folderPath: string) => {
+    const git = getGit(folderPath);
+    const status = await git.status();
+    const remotes = await git.getRemotes(true);
+    const remote = remotes.find((r) => r.name === 'origin');
+    const unstaged: { path: string; status: string }[] = [];
+    for (const p of status.modified) unstaged.push({ path: p, status: 'M' });
+    for (const p of status.deleted) unstaged.push({ path: p, status: 'D' });
+    for (const p of status.created) unstaged.push({ path: p, status: 'A' });
+    return {
+      isRepo: true,
+      branch: status.current ?? 'unknown',
+      staged: status.files
+        .filter((f) => f.index !== ' ')
+        .map((f) => ({ path: f.path, status: f.index })),
+      unstaged,
+      conflicted: status.conflicted.map((p) => ({ path: p, status: 'C' })),
+      untracked: status.not_added,
+      ahead: status.ahead,
+      behind: status.behind,
+      hasRemote: !!remote,
+      currentRemoteUrl: remote?.refs?.push ?? '',
+    };
+  });
+
+  // git add
+  ipcMain.handle('git-add', async (_, folderPath: string, files: string[]) => {
+    const git = getGit(folderPath);
+    await git.add(files);
+    return true;
+  });
+
+  // git unstage
+  ipcMain.handle(
+    'git-unstage',
+    async (_, folderPath: string, files: string[]) => {
+      const git = getGit(folderPath);
+      await git.raw(['restore', '--staged', ...files]);
+      return true;
+    },
+  );
+
+  // git commit
+  ipcMain.handle(
+    'git-commit',
+    async (_, folderPath: string, message: string) => {
+      const git = getGit(folderPath);
+      await git.commit(message);
+      return true;
+    },
+  );
+
+  // git push
+  ipcMain.handle('git-push', async (_, folderPath: string) => {
+    const git = getGit(folderPath);
+    const remotes = await git.getRemotes(true);
+    const hasRemote = remotes.some((r) => r.name === 'origin');
+    if (!hasRemote) {
+      return { error: 'no_remote' };
+    }
+    const status = await git.status();
+    await git.push('origin', status.current || 'main');
+    return true;
+  });
+
+  // git pull (fast-forward only)
+  ipcMain.handle('git-pull', async (_, folderPath: string) => {
+    const git = getGit(folderPath);
+    await git.pull(['--ff-only']);
+    return true;
+  });
+
+  // git add remote
+  ipcMain.handle(
+    'git-add-remote',
+    async (_, folderPath: string, url: string) => {
+      const git = getGit(folderPath);
+      await git.addRemote('origin', url);
+      return true;
+    },
+  );
+
+  // git diff
+  ipcMain.handle(
+    'git-diff',
+    async (_, folderPath: string, file: string, staged?: boolean) => {
+      const git = getGit(folderPath);
+      const args = staged ? ['--cached', '--', file] : ['--', file];
+      const diff = await git.raw(['diff', ...args]);
+      return diff;
     },
   );
 

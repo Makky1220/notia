@@ -12,6 +12,36 @@ export interface TreeNode {
   children?: TreeNode[];
 }
 
+export interface GitChange {
+  path: string;
+  status: string;
+}
+
+export interface GitStatusResult {
+  isRepo: boolean;
+  branch?: string;
+  staged?: GitChange[];
+  unstaged?: GitChange[];
+  conflicted?: GitChange[];
+  untracked?: string[];
+  ahead?: number;
+  behind?: number;
+  hasRemote?: boolean;
+  currentRemoteUrl?: string;
+}
+
+export interface EditorTab {
+  id: string;
+  type: 'note' | 'diff';
+  note?: TreeNode;
+  content?: string;
+  diffFilePath?: string;
+  diffStaged?: boolean;
+  diffContent?: string;
+}
+
+export type ViewMode = 'editor' | 'split' | 'preview';
+
 declare global {
   interface Window {
     electron: ElectronAPI;
@@ -31,6 +61,16 @@ declare global {
       createDailyNote: (folderPath: string) => Promise<NoteFile>;
       deleteFolder: (folderPath: string) => Promise<boolean>;
       renameFolder: (oldPath: string, newName: string) => Promise<TreeNode>;
+      gitCheck: (folderPath: string) => Promise<boolean>;
+      gitInit: (folderPath: string) => Promise<boolean>;
+      gitStatus: (folderPath: string) => Promise<GitStatusResult>;
+      gitAdd: (folderPath: string, files: string[]) => Promise<boolean>;
+      gitUnstage: (folderPath: string, files: string[]) => Promise<boolean>;
+      gitCommit: (folderPath: string, message: string) => Promise<boolean>;
+      gitPush: (folderPath: string) => Promise<boolean | { error: string }>;
+      gitPull: (folderPath: string) => Promise<boolean>;
+      gitAddRemote: (folderPath: string, url: string) => Promise<boolean>;
+      gitDiff: (folderPath: string, file: string, staged?: boolean) => Promise<string>;
     };
   }
 }
