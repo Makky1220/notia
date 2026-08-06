@@ -63,10 +63,11 @@ const TreeItem = ({
     return (
       <div>
         <div
-          className={`group flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-sm transition-colors ${isSelected
+          className={`group flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-sm transition-colors ${
+            isSelected
               ? 'bg-app-selection text-app-text-primary'
               : 'text-app-text-muted hover:bg-app-hover hover:text-app-text-secondary'
-            }`}
+          }`}
           style={{ paddingLeft }}
           onContextMenu={(e) => {
             e.preventDefault();
@@ -147,10 +148,11 @@ const TreeItem = ({
 
   return (
     <div
-      className={`group flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors ${isSelected
+      className={`group flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors ${
+        isSelected
           ? 'bg-app-selection text-app-text-primary'
           : 'text-app-text-muted hover:bg-app-hover hover:text-app-text-secondary'
-        }`}
+      }`}
       style={{ paddingLeft }}
       onClick={() => onSelectNote(node)}
       onContextMenu={(e) => {

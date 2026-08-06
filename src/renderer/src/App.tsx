@@ -4,7 +4,6 @@ import Header from './components/header';
 import MarkdownEditor from './components/markdown-editor';
 import NoteSidebar from './components/note-sidebar';
 import SettingsModal from './components/settings-modal';
-import { clearStoredFolder, getStoredFolder, saveFolder } from './lib/folder';
 import {
   applyFontSettings,
   getStoredFontSettings,
@@ -12,6 +11,7 @@ import {
   type FontSettings,
 } from './lib/fonts';
 import { applyTheme, getStoredTheme, saveTheme } from './lib/themes';
+import { clearStoredFolder, getStoredFolder, saveFolder } from './lib/folder';
 import {
   type TreeNode,
   type EditorTab,

@@ -64,7 +64,9 @@ const DiffView = ({ diffContent, filePath }: Props) => {
   return (
     <div className="flex h-full flex-col bg-app-bg">
       <div className="flex shrink-0 items-center border-b border-app-border bg-app-surface-hover px-4 py-2">
-        <span className="text-sm font-medium text-app-text-primary">{filePath}</span>
+        <span className="text-sm font-medium text-app-text-primary">
+          {filePath}
+        </span>
       </div>
       <div className="flex-1 overflow-auto font-mono text-[13px] leading-relaxed">
         {lines.map((line, i) => (

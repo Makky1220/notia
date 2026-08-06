@@ -53,8 +53,7 @@ export const codeEditorTheme = EditorView.theme({
     '&::-webkit-scrollbar-thumb': {
       background: 'var(--app-text-muted)',
       borderRadius: '4px',
-      transition:
-        'background 300ms cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+      transition: 'background 300ms cubic-bezier(0.25, 0.46, 0.45, 0.94)',
     },
     '&:hover::-webkit-scrollbar-thumb': {
       background: 'var(--app-text-secondary)',
@@ -93,7 +92,11 @@ export const editorHighlightStyle = HighlightStyle.define([
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strikethrough, textDecoration: 'line-through' },
-  { tag: tags.comment, color: 'var(--app-syntax-comment)', fontStyle: 'italic' },
+  {
+    tag: tags.comment,
+    color: 'var(--app-syntax-comment)',
+    fontStyle: 'italic',
+  },
   { tag: tags.keyword, color: 'var(--app-syntax-keyword)' },
   { tag: tags.string, color: 'var(--app-syntax-string)' },
   {

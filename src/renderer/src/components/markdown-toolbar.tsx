@@ -100,9 +100,7 @@ const insertTools: ToolbarButton[] = [
   },
 ];
 
-const Separator = () => (
-  <div className="mx-1 h-4 w-px bg-app-hover-strong" />
-);
+const Separator = () => <div className="mx-1 h-4 w-px bg-app-hover-strong" />;
 
 const ToolbarButtonComponent = ({
   icon: Icon,
@@ -120,11 +118,7 @@ const ToolbarButtonComponent = ({
   </button>
 );
 
-const MarkdownToolBar = ({
-  editorView,
-  viewMode,
-  onViewModeChange,
-}: Props) => {
+const MarkdownToolBar = ({ editorView, viewMode, onViewModeChange }: Props) => {
   const insertMarkdown = (
     before: string,
     after: string,
