@@ -4,6 +4,7 @@ import Header from './components/header';
 import MarkdownEditor from './components/markdown-editor';
 import NoteSidebar from './components/note-sidebar';
 import SettingsModal from './components/settings-modal';
+import { clearStoredFolder, getStoredFolder, saveFolder } from './lib/folder';
 import {
   applyFontSettings,
   getStoredFontSettings,
@@ -61,25 +62,40 @@ function App() {
     }
   }, [folderPath]);
 
+  const loadFolder = useCallback(async (path: string) => {
+    setFolderPath(path);
+    setOpenTabs([]);
+    setActiveTabId(null);
+    const tree = await window.api.readDirectoryTree(path);
+    setFolderTree(tree);
+    const isRepo = await window.api.gitCheck(path);
+    setIsGitRepo(isRepo);
+    if (isRepo) {
+      const status = await window.api.gitStatus(path);
+      setGitStatus(status);
+    } else {
+      setGitStatus(null);
+      setSidebarTab('git');
+    }
+  }, []);
+
   const handleSelectFolder = useCallback(async () => {
     const result = await window.api.selectFolder();
     if (result) {
-      setFolderPath(result.folderPath);
-      setOpenTabs([]);
-      setActiveTabId(null);
-      const tree = await window.api.readDirectoryTree(result.folderPath);
-      setFolderTree(tree);
-      const isRepo = await window.api.gitCheck(result.folderPath);
-      setIsGitRepo(isRepo);
-      if (isRepo) {
-        const status = await window.api.gitStatus(result.folderPath);
-        setGitStatus(status);
-      } else {
-        setGitStatus(null);
-        setSidebarTab('git');
-      }
+      saveFolder(result.folderPath);
+      await loadFolder(result.folderPath);
     }
-  }, []);
+  }, [loadFolder]);
+
+  useEffect(() => {
+    const stored = getStoredFolder();
+    if (!stored) return;
+    loadFolder(stored).catch(() => {
+      clearStoredFolder();
+      setFolderPath('');
+      setFolderTree([]);
+    });
+  }, [loadFolder]);
 
   const handleSelectNote = useCallback(
     async (note: TreeNode) => {
