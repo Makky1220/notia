@@ -75,30 +75,30 @@ const SettingsModal = ({
           <p className="mb-3 text-xs font-medium uppercase tracking-wider text-app-text-muted">
             Theme
           </p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid auto-rows-min grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {THEMES.map((theme) => {
               const isSelected = theme.id === themeId;
               return (
                 <button
                   key={theme.id}
                   onClick={() => onSelectTheme(theme.id)}
-                  className={`group flex items-center gap-3 rounded-md border p-2.5 text-left transition-colors ${
+                  className={`group flex items-center gap-3 rounded-md border px-2.5 py-1.5 text-left transition-colors ${
                     isSelected
                       ? 'border-app-accent bg-app-selection'
                       : 'border-app-border-strong bg-app-surface hover:border-app-accent'
                   }`}
                 >
-                  <div className="flex shrink-0 gap-1 rounded border border-app-border-strong p-1.5">
+                  <div className="flex shrink-0 gap-1 rounded border border-app-border-strong p-1">
                     <span
-                      className="h-6 w-6 rounded-sm"
+                      className="h-5 w-5 rounded-sm"
                       style={{ backgroundColor: theme.preview.bg }}
                     />
                     <span
-                      className="h-6 w-6 rounded-sm"
+                      className="h-5 w-5 rounded-sm"
                       style={{ backgroundColor: theme.preview.surface }}
                     />
                     <span
-                      className="h-6 w-6 rounded-sm"
+                      className="h-5 w-5 rounded-sm"
                       style={{ backgroundColor: theme.preview.accent }}
                     />
                   </div>
