@@ -4,6 +4,7 @@ import { tags } from '@lezer/highlight';
 
 export const codeEditorTheme = EditorView.theme({
   '&': {
+    height: '100%',
     backgroundColor: 'var(--app-editor-bg)',
     color: 'var(--app-text-primary)',
   },
@@ -37,6 +38,9 @@ export const codeEditorTheme = EditorView.theme({
     outline: '1px solid var(--app-border-strong)',
   },
   '.cm-scroller': {
+    flex: '1 1 0',
+    minHeight: '0',
+    overflow: 'auto',
     fontFamily: 'var(--app-font-editor)',
     fontSize: 'var(--app-editor-font-size)',
     lineHeight: '1.6',

@@ -178,11 +178,9 @@ const MarkdownEditor = ({
         viewMode={viewMode}
         onViewModeChange={onViewModeChange}
       />
-      <div
-        className={`grid min-h-0 flex-1 ${viewMode === 'split' ? 'grid-cols-2' : 'grid-cols-1'}`}
-      >
+      <div className="flex min-h-0 flex-1">
         {(viewMode === 'editor' || viewMode === 'split') && (
-          <div className="h-full min-w-0 border-r border-app-border">
+          <div className="min-w-0 flex-1 border-r border-app-border">
             <Editor
               initialDoc={activeTab.content ?? ''}
               onChange={handleContentChange}
@@ -193,7 +191,7 @@ const MarkdownEditor = ({
         {(viewMode === 'preview' || viewMode === 'split') && (
           <div
             ref={setPreviewScrollEl}
-            className="h-full min-w-0 overflow-auto bg-app-bg"
+            className="min-w-0 flex-1 overflow-auto bg-app-bg"
           >
             <div className="prose prose-invert max-w-none px-6 py-4">
               <Preview doc={activeTab.content ?? ''} />
