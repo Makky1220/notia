@@ -1,18 +1,23 @@
 import {
   Bold,
+  Code,
+  Columns2,
+  Eye,
   Italic,
-  Strikethrough,
+  Link,
   List,
   ListOrdered,
-  Link,
-  Image,
-  Code,
   Quote,
+  Image,
+  Strikethrough,
 } from 'lucide-react';
 import { type EditorView } from '@codemirror/view';
+import { type ViewMode } from '#preload/index.d';
 
 interface Props {
   editorView: EditorView | undefined;
+  viewMode: ViewMode;
+  onViewModeChange: (mode: ViewMode) => void;
 }
 
 interface ToolbarButton {
@@ -115,7 +120,11 @@ const ToolbarButtonComponent = ({
   </button>
 );
 
-const MarkdownToolBar = ({ editorView }: Props) => {
+const MarkdownToolBar = ({
+  editorView,
+  viewMode,
+  onViewModeChange,
+}: Props) => {
   const insertMarkdown = (
     before: string,
     after: string,
@@ -140,6 +149,13 @@ const MarkdownToolBar = ({ editorView }: Props) => {
 
     editorView.focus();
   };
+
+  const viewButtonClass = (active: boolean) =>
+    `flex h-7 w-7 items-center justify-center rounded transition-colors ${
+      active
+        ? 'bg-app-info/20 text-app-info'
+        : 'text-app-text-muted hover:bg-app-hover-strong hover:text-app-text-secondary'
+    }`;
 
   return (
     <div className="flex shrink-0 items-center gap-0.5 border-b border-app-border bg-app-surface-hover px-4 py-1.5">
@@ -176,6 +192,31 @@ const MarkdownToolBar = ({ editorView }: Props) => {
           }
         />
       ))}
+
+      <div className="ml-auto flex items-center gap-0.5">
+        <Separator />
+        <button
+          onClick={() => onViewModeChange('editor')}
+          className={viewButtonClass(viewMode === 'editor')}
+          title="Editor view"
+        >
+          <Code size={15} />
+        </button>
+        <button
+          onClick={() => onViewModeChange('split')}
+          className={viewButtonClass(viewMode === 'split')}
+          title="Split view"
+        >
+          <Columns2 size={15} />
+        </button>
+        <button
+          onClick={() => onViewModeChange('preview')}
+          className={viewButtonClass(viewMode === 'preview')}
+          title="Preview view"
+        >
+          <Eye size={15} />
+        </button>
+      </div>
     </div>
   );
 };

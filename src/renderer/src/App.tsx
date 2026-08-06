@@ -363,14 +363,13 @@ function App() {
           activeTabId={activeTabId}
           onSelectTab={setActiveTabId}
           onCloseTab={handleCloseTab}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
           onOpenSettings={() => setIsSettingsOpen(true)}
         />
         <div className="min-h-0 flex-1">
           <MarkdownEditor
             activeTab={activeTab}
             viewMode={viewMode}
+            onViewModeChange={setViewMode}
             onContentChange={handleContentChange}
             onSave={handleSaveNote}
             onRename={(notePath, newTitle) => {

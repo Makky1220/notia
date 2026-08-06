@@ -1,15 +1,6 @@
-import {
-  Menu,
-  X,
-  Code,
-  Columns2,
-  Eye,
-  FileText,
-  GitCompare,
-  Settings,
-} from 'lucide-react';
+import { Menu, X, FileText, GitCompare, Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { type EditorTab, type ViewMode } from '#preload/index.d';
+import { type EditorTab } from '#preload/index.d';
 
 interface Props {
   isOpen: boolean;
@@ -18,8 +9,6 @@ interface Props {
   activeTabId: string | null;
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
-  viewMode: ViewMode;
-  onViewModeChange: (mode: ViewMode) => void;
   onOpenSettings: () => void;
 }
 
@@ -30,8 +19,6 @@ const Header = ({
   activeTabId,
   onSelectTab,
   onCloseTab,
-  viewMode,
-  onViewModeChange,
   onOpenSettings,
 }: Props) => {
   const [isMac, setIsMac] = useState(false);
@@ -41,13 +28,6 @@ const Header = ({
       setIsMac(navigator.userAgent.includes('Mac'));
     }
   }, []);
-
-  const iconButtonClass = (active: boolean) =>
-    `rounded p-1.5 transition-colors ${
-      active
-        ? 'bg-app-info/20 text-app-info'
-        : 'text-app-text-muted hover:text-app-text-secondary hover:bg-app-surface-hover'
-    }`;
 
   return (
     <header
@@ -107,28 +87,6 @@ const Header = ({
         style={{ WebkitAppRegion: 'no-drag' } as any}
         className="flex shrink-0 items-center gap-0.5 px-2"
       >
-        <button
-          onClick={() => onViewModeChange('editor')}
-          className={iconButtonClass(viewMode === 'editor')}
-          title="Editor view"
-        >
-          <Code size={18} />
-        </button>
-        <button
-          onClick={() => onViewModeChange('split')}
-          className={iconButtonClass(viewMode === 'split')}
-          title="Split view"
-        >
-          <Columns2 size={18} />
-        </button>
-        <button
-          onClick={() => onViewModeChange('preview')}
-          className={iconButtonClass(viewMode === 'preview')}
-          title="Preview view"
-        >
-          <Eye size={18} />
-        </button>
-        <div className="mx-1 h-4 w-px bg-app-border-strong" />
         <button
           onClick={onOpenSettings}
           className="rounded p-1.5 text-app-text-muted transition-colors hover:bg-app-surface-hover hover:text-app-text-secondary"

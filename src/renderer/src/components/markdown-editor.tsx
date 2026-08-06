@@ -13,6 +13,7 @@ interface Props {
   onContentChange: (tabId: string, content: string) => void;
   onSave: (tabId: string, content: string) => void;
   onRename: (notePath: string, newTitle: string) => void;
+  onViewModeChange: (mode: ViewMode) => void;
 }
 
 const MarkdownEditor = ({
@@ -21,6 +22,7 @@ const MarkdownEditor = ({
   onContentChange,
   onSave,
   onRename,
+  onViewModeChange,
 }: Props) => {
   const [editorView, setEditorView] = useState<EditorView | undefined>(
     undefined,
@@ -133,7 +135,11 @@ const MarkdownEditor = ({
           placeholder="Note title"
         />
       </div>
-      <MarkdownToolBar editorView={editorView} />
+      <MarkdownToolBar
+        editorView={editorView}
+        viewMode={viewMode}
+        onViewModeChange={onViewModeChange}
+      />
       <div
         className={`grid min-h-0 flex-1 ${viewMode === 'split' ? 'grid-cols-2' : 'grid-cols-1'}`}
       >
