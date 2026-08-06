@@ -4,6 +4,12 @@ import Header from './components/header';
 import MarkdownEditor from './components/markdown-editor';
 import NoteSidebar from './components/note-sidebar';
 import SettingsModal from './components/settings-modal';
+import {
+  applyFontSettings,
+  getStoredFontSettings,
+  saveFontSettings,
+  type FontSettings,
+} from './lib/fonts';
 import { applyTheme, getStoredTheme, saveTheme } from './lib/themes';
 import {
   type TreeNode,
@@ -27,6 +33,9 @@ function App() {
   const [gitStatus, setGitStatus] = useState<GitStatusResult | null>(null);
   const [isGitRepo, setIsGitRepo] = useState(false);
   const [themeId, setThemeId] = useState<string>(getStoredTheme);
+  const [fontSettings, setFontSettings] = useState<FontSettings>(
+    getStoredFontSettings,
+  );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -305,6 +314,11 @@ function App() {
   }, [themeId]);
 
   useEffect(() => {
+    applyFontSettings(fontSettings);
+    saveFontSettings(fontSettings);
+  }, [fontSettings]);
+
+  useEffect(() => {
     return () => {
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
     };
@@ -375,6 +389,8 @@ function App() {
         onClose={() => setIsSettingsOpen(false)}
         themeId={themeId}
         onSelectTheme={handleSelectTheme}
+        fontSettings={fontSettings}
+        onChangeFontSettings={setFontSettings}
       />
     </div>
   );

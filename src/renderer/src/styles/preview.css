@@ -1,5 +1,9 @@
 /* preview.css */
 
+.preview {
+  font-family: var(--app-font-editor);
+}
+
 .preview h1,
 .preview h2,
 .preview h3,
@@ -81,14 +85,7 @@
   white-space: break-spaces;
   background-color: var(--app-syntax-inline-code-bg);
   border-radius: 6px;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    SF Mono,
-    Menlo,
-    Consolas,
-    Liberation Mono,
-    monospace;
+  font-family: var(--app-font-mono);
   color: var(--app-syntax-inline-code-fg);
 }
 
@@ -108,14 +105,7 @@
   padding: 0;
   font-size: 100%;
   color: var(--app-text-secondary);
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    SF Mono,
-    Menlo,
-    Consolas,
-    Liberation Mono,
-    monospace;
+  font-family: var(--app-font-mono);
 }
 
 /* 引用（Blockquote） */

@@ -1,5 +1,11 @@
 import { Check, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
+import {
+  detectAvailableFonts,
+  type AvailableFonts,
+} from '#renderer/lib/font-detect';
+import { type FontSettings } from '#renderer/lib/fonts';
 import { THEMES } from '#renderer/lib/themes';
 
 interface Props {
@@ -7,10 +13,41 @@ interface Props {
   onClose: () => void;
   themeId: string;
   onSelectTheme: (id: string) => void;
+  fontSettings: FontSettings;
+  onChangeFontSettings: (settings: FontSettings) => void;
 }
 
-const SettingsModal = ({ open, onClose, themeId, onSelectTheme }: Props) => {
+const inputClass =
+  'w-full rounded-md border border-app-border-strong bg-app-surface px-3 py-2 text-sm text-app-text-primary transition-colors outline-none hover:border-app-accent focus:border-app-accent';
+
+const SettingsModal = ({
+  open,
+  onClose,
+  themeId,
+  onSelectTheme,
+  fontSettings,
+  onChangeFontSettings,
+}: Props) => {
+  const [availableFonts, setAvailableFonts] = useState<AvailableFonts>({
+    sans: [],
+    serif: [],
+    mono: [],
+  });
+
+  useEffect(() => {
+    if (open) {
+      setAvailableFonts(detectAvailableFonts());
+    }
+  }, [open]);
+
   if (!open) return null;
+
+  const uiFontOptions = [...availableFonts.sans, ...availableFonts.serif];
+  const editorFontOptions = [
+    ...availableFonts.sans,
+    ...availableFonts.serif,
+    ...availableFonts.mono,
+  ];
 
   return (
     <div
@@ -18,7 +55,7 @@ const SettingsModal = ({ open, onClose, themeId, onSelectTheme }: Props) => {
       onClick={onClose}
     >
       <div
-        className="flex max-h-[80vh] w-[min(560px,90vw)] flex-col overflow-hidden rounded-lg border border-app-border-strong bg-app-window shadow-xl"
+        className="flex h-[92vh] w-[min(1100px,94vw)] flex-col overflow-hidden rounded-lg border border-app-border-strong bg-app-window shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-app-border px-4 py-3">
@@ -75,6 +112,98 @@ const SettingsModal = ({ open, onClose, themeId, onSelectTheme }: Props) => {
               );
             })}
           </div>
+
+          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+            Font
+          </p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-medium text-app-text-secondary">
+                UI Font
+              </label>
+              <input
+                type="text"
+                list="ui-fonts"
+                value={fontSettings.ui}
+                onChange={(e) =>
+                  onChangeFontSettings({
+                    ...fontSettings,
+                    ui: e.target.value,
+                  })
+                }
+                className={inputClass}
+                spellCheck={false}
+              />
+              <datalist id="ui-fonts">
+                {uiFontOptions.map((font) => (
+                  <option key={font} value={font} />
+                ))}
+              </datalist>
+              <span
+                className="text-sm text-app-text-primary"
+                style={{ fontFamily: 'var(--app-font-ui)' }}
+              >
+                Aa あア亜
+              </span>
+            </div>
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-medium text-app-text-secondary">
+                Editor Font
+              </label>
+              <input
+                type="text"
+                list="editor-fonts"
+                value={fontSettings.editor}
+                onChange={(e) =>
+                  onChangeFontSettings({
+                    ...fontSettings,
+                    editor: e.target.value,
+                  })
+                }
+                className={inputClass}
+                spellCheck={false}
+              />
+              <datalist id="editor-fonts">
+                {editorFontOptions.map((font) => (
+                  <option key={font} value={font} />
+                ))}
+              </datalist>
+              <span
+                className="text-sm text-app-text-primary"
+                style={{ fontFamily: 'var(--app-font-editor)' }}
+              >
+                Aa あア亜 0123
+              </span>
+            </div>
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-medium text-app-text-secondary">
+                Editor Font Size (px)
+              </label>
+              <input
+                type="number"
+                min={6}
+                max={120}
+                value={fontSettings.size}
+                onChange={(e) => {
+                  const size = e.target.valueAsNumber;
+                  if (Number.isFinite(size)) {
+                    onChangeFontSettings({
+                      ...fontSettings,
+                      size,
+                    });
+                  }
+                }}
+                className={inputClass}
+              />
+              <span className="text-sm text-app-text-primary">
+                {fontSettings.size}px
+              </span>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-app-text-muted">
+            Installed fonts (e.g. from Homebrew) are suggested as you type. Any
+            font family name can be entered.
+          </p>
         </div>
       </div>
     </div>

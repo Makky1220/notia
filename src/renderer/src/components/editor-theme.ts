@@ -37,7 +37,8 @@ export const codeEditorTheme = EditorView.theme({
     outline: '1px solid var(--app-border-strong)',
   },
   '.cm-scroller': {
-    fontFamily: 'inherit',
+    fontFamily: 'var(--app-font-editor)',
+    fontSize: 'var(--app-editor-font-size)',
     lineHeight: '1.6',
     '&::-webkit-scrollbar': {
       width: '8px',
