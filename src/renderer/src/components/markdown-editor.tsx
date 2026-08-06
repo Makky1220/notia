@@ -27,6 +27,9 @@ const MarkdownEditor = ({
   const [editorView, setEditorView] = useState<EditorView | undefined>(
     undefined,
   );
+  const [previewScrollEl, setPreviewScrollEl] = useState<HTMLDivElement | null>(
+    null,
+  );
   const [editingTitle, setEditingTitle] = useState('');
   const saveTimerRef = useRef<{
     timer: ReturnType<typeof setTimeout>;
@@ -103,6 +106,41 @@ const MarkdownEditor = ({
     prevSaveRef.current = { tabId, content: current };
   }, [activeTab?.id, activeTab?.type, activeTab?.content, onSave]);
 
+  useEffect(() => {
+    if (viewMode !== 'split' || !editorView || !previewScrollEl) return;
+    const editorScroll = editorView.scrollDOM;
+    if (!editorScroll.isConnected) return;
+
+    let syncing = false;
+
+    const applySync = (source: HTMLElement, target: HTMLElement) => {
+      if (syncing) {
+        syncing = false;
+        return;
+      }
+      const sourceMax = source.scrollHeight - source.clientHeight;
+      const targetMax = target.scrollHeight - target.clientHeight;
+      if (sourceMax <= 0 || targetMax <= 0) return;
+      const next = (source.scrollTop / sourceMax) * targetMax;
+      if (Math.abs(next - target.scrollTop) < 1) return;
+      syncing = true;
+      target.scrollTop = next;
+    };
+
+    const onEditorScroll = () => applySync(editorScroll, previewScrollEl);
+    const onPreviewScroll = () => applySync(previewScrollEl, editorScroll);
+
+    editorScroll.addEventListener('scroll', onEditorScroll, { passive: true });
+    previewScrollEl.addEventListener('scroll', onPreviewScroll, {
+      passive: true,
+    });
+
+    return () => {
+      editorScroll.removeEventListener('scroll', onEditorScroll);
+      previewScrollEl.removeEventListener('scroll', onPreviewScroll);
+    };
+  }, [viewMode, editorView, previewScrollEl]);
+
   if (!activeTab) {
     return (
       <div className="flex h-full items-center justify-center bg-app-bg text-app-text-muted">
@@ -153,7 +191,10 @@ const MarkdownEditor = ({
           </div>
         )}
         {(viewMode === 'preview' || viewMode === 'split') && (
-          <div className="h-full min-w-0 overflow-auto bg-app-bg">
+          <div
+            ref={setPreviewScrollEl}
+            className="h-full min-w-0 overflow-auto bg-app-bg"
+          >
             <div className="prose prose-invert max-w-none px-6 py-4">
               <Preview doc={activeTab.content ?? ''} />
             </div>
