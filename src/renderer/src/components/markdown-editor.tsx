@@ -26,7 +26,11 @@ const MarkdownEditor = ({
     undefined,
   );
   const [editingTitle, setEditingTitle] = useState('');
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveTimerRef = useRef<{
+    timer: ReturnType<typeof setTimeout>;
+    tabId: string;
+    content: string;
+  } | null>(null);
   const prevSaveRef = useRef<{ tabId: string; content: string }>({
     tabId: '',
     content: '',
@@ -38,7 +42,10 @@ const MarkdownEditor = ({
 
   useEffect(() => {
     return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current.timer);
+        saveTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -67,24 +74,32 @@ const MarkdownEditor = ({
   }, []);
 
   useEffect(() => {
-    if (!activeTab || activeTab.type !== 'note') return;
+    const tabId = activeTab?.id;
+    if (!tabId || activeTab?.type !== 'note') return;
     const current = activeTab.content ?? '';
     const prev = prevSaveRef.current;
 
-    if (prev.tabId === activeTab.id && prev.content !== current) {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = setTimeout(() => {
-        onSave(activeTab.id, current);
-        prevSaveRef.current = { tabId: activeTab.id, content: current };
-      }, 500);
+    if (saveTimerRef.current && saveTimerRef.current.tabId !== tabId) {
+      const pending = saveTimerRef.current;
+      clearTimeout(pending.timer);
+      saveTimerRef.current = null;
+      onSave(pending.tabId, pending.content);
     }
 
-    prevSaveRef.current = { tabId: activeTab.id, content: current };
+    if (prev.tabId === tabId && prev.content !== current) {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current.timer);
+      saveTimerRef.current = {
+        tabId,
+        content: current,
+        timer: setTimeout(() => {
+          onSave(tabId, current);
+          saveTimerRef.current = null;
+        }, 500),
+      };
+    }
 
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
-  }, [activeTab?.id, activeTab?.content, onSave]);
+    prevSaveRef.current = { tabId, content: current };
+  }, [activeTab?.id, activeTab?.type, activeTab?.content, onSave]);
 
   if (!activeTab) {
     return (

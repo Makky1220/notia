@@ -30,7 +30,14 @@ const useCodeMirror = (props: Props) => {
   const editor = useRef<HTMLDivElement | null>(null);
   const [container, setContainer] = useState<HTMLDivElement>();
   const [view, setView] = useState<EditorView>();
-  const { onChange } = props;
+  const onChangeRef = useRef<((state: EditorState) => void) | undefined>(
+    props.onChange,
+  );
+  const suppressOnChangeRef = useRef(false);
+
+  useEffect(() => {
+    onChangeRef.current = props.onChange;
+  }, [props.onChange]);
 
   useEffect(() => {
     if (editor.current) {
@@ -59,8 +66,9 @@ const useCodeMirror = (props: Props) => {
           codeEditorTheme,
           EditorView.lineWrapping,
           EditorView.updateListener.of((update) => {
-            if (update.changes) {
-              onChange && onChange(update.state);
+            if (update.changes && !suppressOnChangeRef.current) {
+              const onChange = onChangeRef.current;
+              if (onChange) onChange(update.state);
             }
           }),
         ],
@@ -72,10 +80,11 @@ const useCodeMirror = (props: Props) => {
 
       setView(viewCurrent);
     }
-  }, [view, container, props.initialDoc, onChange, editorHighlightStyle]);
+  }, [view, container, props.initialDoc]);
 
   useEffect(() => {
     if (view && props.initialDoc !== view.state.doc.toString()) {
+      suppressOnChangeRef.current = true;
       view.dispatch({
         changes: {
           from: 0,
@@ -83,6 +92,7 @@ const useCodeMirror = (props: Props) => {
           insert: props.initialDoc,
         },
       });
+      suppressOnChangeRef.current = false;
     }
   }, [props.initialDoc, view]);
 
