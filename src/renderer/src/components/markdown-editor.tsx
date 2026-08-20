@@ -78,6 +78,28 @@ const MarkdownEditor = ({
     }
   }, []);
 
+  const handleCheckboxToggle = useCallback(
+    (line: number, checked: boolean) => {
+      if (!editorView) return;
+      const doc = editorView.state.doc;
+      const lineObj = doc.line(line);
+      const lineText = lineObj.text;
+
+      const target = checked ? '[ ]' : '[x]';
+      const replacement = checked ? '[x]' : '[ ]';
+      const idx = lineText.indexOf(target);
+      if (idx === -1) return;
+
+      const from = lineObj.from + idx;
+      const to = from + 3;
+
+      editorView.dispatch({
+        changes: { from, to, insert: replacement },
+      });
+    },
+    [editorView],
+  );
+
   useEffect(() => {
     const tabId = activeTab?.id;
     if (!tabId || activeTab?.type !== 'note') return;
@@ -194,7 +216,10 @@ const MarkdownEditor = ({
             className="min-w-0 flex-1 overflow-auto bg-app-bg"
           >
             <div className="prose prose-invert max-w-none px-6 py-4">
-              <Preview doc={activeTab.content ?? ''} />
+              <Preview
+                doc={activeTab.content ?? ''}
+                onCheckboxToggle={handleCheckboxToggle}
+              />
             </div>
           </div>
         )}

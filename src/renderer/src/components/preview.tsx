@@ -12,12 +12,14 @@ import '../styles/preview.css';
 import CodeBlock from './highlighter';
 import KatexMath from './katex';
 import { rehypeKatex } from '#renderer/lib/rehype-katex';
+import { rehypeTaskCheckbox } from '#renderer/lib/rehype-task-checkbox';
 
 interface Props {
   doc: string;
+  onCheckboxToggle?: (line: number, checked: boolean) => void;
 }
 
-const Preview = (props: Props) => {
+const Preview = ({ doc, onCheckboxToggle }: Props) => {
   const [content, setContent] = useState<React.ReactNode>(null);
 
   useEffect(() => {
@@ -29,6 +31,7 @@ const Preview = (props: Props) => {
           .use(remarkRehype)
           .use(rehypeSanitize)
           .use(rehypeKatex)
+          .use(rehypeTaskCheckbox)
           .use(rehypeReact, {
             jsx: jsx,
             jsxs: jsxs,
@@ -42,16 +45,35 @@ const Preview = (props: Props) => {
                 return <CodeBlock {...nodeProps} inline={isInline} />;
               },
               'katex-math': KatexMath,
+              input: (nodeProps: any) => {
+                if (nodeProps.type === 'checkbox') {
+                  const line = Number(nodeProps['data-source-line']);
+                  return (
+                    <input
+                      type="checkbox"
+                      checked={nodeProps.checked}
+                      readOnly
+                      onClick={() => {
+                        if (onCheckboxToggle && line) {
+                          onCheckboxToggle(line, !nodeProps.checked);
+                        }
+                      }}
+                      style={{ cursor: 'pointer' }}
+                    />
+                  );
+                }
+                return <input {...nodeProps} />;
+              },
             },
           })
-          .process(props.doc);
+          .process(doc);
         setContent(file.result as React.ReactNode);
       } catch (error) {
         console.error('not worked remark parse', error);
       }
     };
     processMarkdown();
-  }, [props.doc]);
+  }, [doc, onCheckboxToggle]);
 
   return (
     <div
