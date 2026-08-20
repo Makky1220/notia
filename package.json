@@ -32,7 +32,8 @@
     "remark-rehype": "^11.1.2",
     "simple-git": "^3.36.0",
     "tailwindcss": "^4.3.3",
-    "unified": "^11.0.5"
+    "unified": "^11.0.5",
+    "katex": "^0.16.47"
   },
   "devDependencies": {
     "@electron-toolkit/preload": "^3.0.2",

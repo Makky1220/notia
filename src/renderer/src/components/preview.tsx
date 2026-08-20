@@ -7,8 +7,11 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 
+import 'katex/dist/katex.min.css';
 import '../styles/preview.css';
 import CodeBlock from './highlighter';
+import KatexMath from './katex';
+import { rehypeKatex } from '#renderer/lib/rehype-katex';
 
 interface Props {
   doc: string;
@@ -22,8 +25,10 @@ const Preview = (props: Props) => {
       try {
         const file = await unified()
           .use(remarkParse)
-          .use(remarkRehype)
           .use(remarkGfm)
+          .use(remarkRehype)
+          .use(rehypeSanitize)
+          .use(rehypeKatex)
           .use(rehypeReact, {
             jsx: jsx,
             jsxs: jsxs,
@@ -36,9 +41,9 @@ const Preview = (props: Props) => {
 
                 return <CodeBlock {...nodeProps} inline={isInline} />;
               },
+              'katex-math': KatexMath,
             },
           })
-          .use(rehypeSanitize)
           .process(props.doc);
         setContent(file.result as React.ReactNode);
       } catch (error) {

@@ -163,3 +163,18 @@
   background-color: var(--app-border-strong);
   border: 0;
 }
+
+/* KaTeX */
+.preview .katex-block {
+  display: block;
+  overflow-x: auto;
+}
+
+.preview .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.preview .katex {
+  font-size: 1.2em;
+}
