@@ -24,3 +24,6 @@ out
 *.js
 *.d.ts
 *.tsbuildinfo
+
+*storybook.log
+storybook-static
