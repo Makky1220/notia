@@ -1,6 +1,7 @@
 import { Highlighter } from 'react-codemirror-runmode';
 
 import { editorHighlightStyle } from './editor-theme';
+import MermaidDiagram from './mermaid';
 
 const CodeBlock = ({ inline, className, children, ...props }: any) => {
   const match = /language-(\w+)/.exec(className || '');
@@ -31,6 +32,10 @@ const CodeBlock = ({ inline, className, children, ...props }: any) => {
   }
 
   if (!cleanCode) return '';
+
+  if (lang === 'mermaid') {
+    return <MermaidDiagram code={cleanCode} />;
+  }
 
   return (
     <div className="overflow-hidden">
