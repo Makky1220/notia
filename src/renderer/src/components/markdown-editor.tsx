@@ -129,6 +129,39 @@ const MarkdownEditor = ({
   }, [activeTab?.id, activeTab?.type, activeTab?.content, onSave]);
 
   useEffect(() => {
+    const elements = [editorView?.scrollDOM, previewScrollEl].filter(
+      (el): el is HTMLElement => !!el,
+    );
+    if (elements.length === 0) return;
+
+    const timers = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
+
+    const showScrollbar = (el: HTMLElement) => {
+      el.classList.add('scrolling');
+      const existing = timers.get(el);
+      if (existing) clearTimeout(existing);
+      timers.set(
+        el,
+        setTimeout(() => el.classList.remove('scrolling'), 2000),
+      );
+    };
+
+    const handlers = elements.map((el) => {
+      const handler = () => showScrollbar(el);
+      el.addEventListener('scroll', handler, { passive: true });
+      return { el, handler };
+    });
+
+    return () => {
+      for (const { el, handler } of handlers) {
+        el.removeEventListener('scroll', handler);
+        el.classList.remove('scrolling');
+      }
+      for (const t of timers.values()) clearTimeout(t);
+    };
+  }, [editorView, previewScrollEl]);
+
+  useEffect(() => {
     if (viewMode !== 'split' || !editorView || !previewScrollEl) return;
     const editorScroll = editorView.scrollDOM;
     if (!editorScroll.isConnected) return;
@@ -213,7 +246,7 @@ const MarkdownEditor = ({
         {(viewMode === 'preview' || viewMode === 'split') && (
           <div
             ref={setPreviewScrollEl}
-            className="min-w-0 flex-1 overflow-auto bg-app-bg"
+            className="preview-scroll min-w-0 flex-1 overflow-auto bg-app-bg"
           >
             <div className="prose prose-invert max-w-none px-6 py-4">
               <Preview

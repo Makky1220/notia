@@ -164,6 +164,17 @@
   border: 0;
 }
 
+/* プレビューペインのスクロールバー（CodeMirror と同じ見た目・無操作時は完全にフェードアウト） */
+.preview-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 300ms ease;
+}
+
+.preview-scroll.scrolling {
+  scrollbar-color: var(--app-text-secondary) transparent;
+}
+
 /* Mermaid */
 .preview .mermaid {
   margin-bottom: 16px;

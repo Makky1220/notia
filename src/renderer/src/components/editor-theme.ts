@@ -44,22 +44,11 @@ export const codeEditorTheme = EditorView.theme({
     fontFamily: 'var(--app-font-editor)',
     fontSize: 'var(--app-editor-font-size)',
     lineHeight: '1.6',
-    '&::-webkit-scrollbar': {
-      width: '8px',
-    },
-    '&::-webkit-scrollbar-track': {
-      background: 'transparent',
-    },
-    '&::-webkit-scrollbar-thumb': {
-      background: 'var(--app-text-muted)',
-      borderRadius: '4px',
-      transition: 'background 300ms cubic-bezier(0.25, 0.46, 0.45, 0.94)',
-    },
-    '&:hover::-webkit-scrollbar-thumb': {
-      background: 'var(--app-text-secondary)',
-    },
-    '&.scrolling::-webkit-scrollbar-thumb': {
-      background: 'var(--app-text-secondary)',
+    scrollbarWidth: 'thin',
+    scrollbarColor: 'transparent transparent',
+    transition: 'scrollbar-color 300ms ease',
+    '&.scrolling': {
+      scrollbarColor: 'var(--app-text-secondary) transparent',
     },
   },
 });
