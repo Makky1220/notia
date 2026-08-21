@@ -1,5 +1,9 @@
 import type { StorybookConfig } from '@storybook/react-vite';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const config: StorybookConfig = {
   stories: [
@@ -17,6 +21,20 @@ const config: StorybookConfig = {
   viteFinal: async (config) => {
     config.plugins ??= [];
     config.plugins.push(tailwindcss());
+
+    config.resolve ??= {};
+    config.resolve.alias = [
+      ...(config.resolve.alias ?? []),
+      {
+        find: '#renderer',
+        replacement: path.resolve(dirname, '../src/renderer/src'),
+      },
+      {
+        find: '#preload',
+        replacement: path.resolve(dirname, '../src/preload'),
+      },
+    ];
+
     return config;
   },
 };
