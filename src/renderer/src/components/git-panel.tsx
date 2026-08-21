@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { type GitStatusResult, type GitChange } from '#preload/index.d';
 
+import { Button } from './ui/Button';
+
 interface Props {
   folderPath: string;
   gitStatus: GitStatusResult | null;
@@ -131,7 +133,7 @@ const GitPanel = ({
         <p className="text-sm text-app-text-muted">
           This folder is not a git repository.
         </p>
-        <button
+        <Button
           onClick={async () => {
             setIsLoading(true);
             try {
@@ -142,10 +144,9 @@ const GitPanel = ({
             }
           }}
           disabled={isLoading}
-          className="rounded-md bg-app-accent-active px-4 py-2 text-sm text-app-accent-fg transition-colors hover:bg-app-accent-hover disabled:opacity-50"
         >
           {isLoading ? 'Initializing...' : 'Initialize Repository'}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -224,30 +225,33 @@ const GitPanel = ({
           )}
         </div>
         <div className="flex items-center gap-1">
-          <button
+          <Button
+            variant="icon"
+            size="sm"
             onClick={handlePull}
             disabled={isLoading || !gitStatus.hasRemote}
-            className="rounded p-1 text-app-text-muted transition-colors hover:text-app-text-secondary hover:bg-app-surface-hover disabled:opacity-30"
             title="Pull"
           >
             <ArrowDown size={14} />
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="icon"
+            size="sm"
             onClick={handlePush}
             disabled={isLoading}
-            className="rounded p-1 text-app-text-muted transition-colors hover:text-app-text-secondary hover:bg-app-surface-hover disabled:opacity-30"
             title="Push"
           >
             <ArrowUp size={14} />
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="icon"
+            size="sm"
             onClick={onRefreshStatus}
             disabled={isLoading}
-            className="rounded p-1 text-app-text-muted transition-colors hover:text-app-text-secondary hover:bg-app-surface-hover disabled:opacity-30"
             title="Refresh"
           >
             <RotateCw size={14} className={isLoading ? 'animate-spin' : ''} />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -309,13 +313,14 @@ const GitPanel = ({
             placeholder="https://github.com/..."
             className="w-full rounded border border-app-border-strong bg-app-surface px-2 py-1 text-xs text-app-text-primary outline-none placeholder:text-app-text-muted focus:border-app-accent-active"
           />
-          <button
+          <Button
             onClick={handlePush}
             disabled={isLoading || !remoteUrl.trim()}
-            className="mt-2 w-full rounded bg-app-accent-active py-1.5 text-xs text-app-accent-fg transition-colors hover:bg-app-accent-hover disabled:opacity-50"
+            className="mt-2 w-full"
+            size="md"
           >
             Add Remote & Push
-          </button>
+          </Button>
         </div>
       )}
 

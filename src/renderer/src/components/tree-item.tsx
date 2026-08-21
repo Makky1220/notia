@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { ChevronRight, Check, X, ChevronDown } from 'lucide-react';
 import { type TreeNode } from '../../../preload/index.d';
 
+import { Button } from './ui/Button';
+
 interface Props {
   node: TreeNode;
   depth: number;
@@ -109,16 +111,17 @@ const TreeItem = ({
               >
                 <Check size={12} />
               </button>
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={(e) => {
                   e.stopPropagation();
                   setNewName(node.name);
                   setIsRenaming(false);
                 }}
-                className="rounded p-1 text-app-text-muted hover:bg-app-hover-strong hover:text-app-text-secondary"
               >
                 <X size={12} />
-              </button>
+              </Button>
             </div>
           )}
         </div>

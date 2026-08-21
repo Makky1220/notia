@@ -2,6 +2,8 @@ import { Menu, X, FileText, GitCompare, Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { type EditorTab } from '#preload/index.d';
 
+import { Button } from './ui/Button';
+
 interface Props {
   isOpen: boolean;
   onMenuClick: () => void;
@@ -40,12 +42,9 @@ const Header = ({
           !isOpen && isMac ? 'ml-20' : ''
         }`}
       >
-        <button
-          onClick={onMenuClick}
-          className="rounded p-1.5 text-app-text-muted transition-colors hover:bg-app-surface-hover hover:text-app-text-secondary focus:outline-none"
-        >
+        <Button variant="icon" size="sm" onClick={onMenuClick}>
           <Menu size={18} />
-        </button>
+        </Button>
       </div>
       <div
         style={{ WebkitAppRegion: 'no-drag' } as any}
@@ -87,13 +86,9 @@ const Header = ({
         style={{ WebkitAppRegion: 'no-drag' } as any}
         className="flex shrink-0 items-center gap-0.5 px-2"
       >
-        <button
-          onClick={onOpenSettings}
-          className="rounded p-1.5 text-app-text-muted transition-colors hover:bg-app-surface-hover hover:text-app-text-secondary"
-          title="Settings"
-        >
+        <Button variant="icon" size="sm" onClick={onOpenSettings} title="Settings">
           <Settings size={18} />
-        </button>
+        </Button>
       </div>
     </header>
   );

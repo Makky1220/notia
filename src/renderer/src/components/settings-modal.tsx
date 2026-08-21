@@ -7,6 +7,7 @@ import {
 } from '#renderer/lib/font-detect';
 import { type FontSettings } from '#renderer/lib/fonts';
 import { THEMES } from '#renderer/lib/themes';
+import { Button } from './ui/Button';
 
 interface Props {
   open: boolean;
@@ -62,13 +63,9 @@ const SettingsModal = ({
           <h2 className="text-sm font-semibold text-app-text-primary">
             Settings
           </h2>
-          <button
-            onClick={onClose}
-            className="rounded p-1 text-app-text-muted transition-colors hover:bg-app-hover-strong hover:text-app-text-primary"
-            title="Close"
-          >
+          <Button variant="icon" size="sm" onClick={onClose} title="Close">
             <X size={16} />
-          </button>
+          </Button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">

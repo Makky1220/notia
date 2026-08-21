@@ -14,6 +14,8 @@ import {
 import { type EditorView } from '@codemirror/view';
 import { type ViewMode } from '#preload/index.d';
 
+import { Button } from './ui/Button';
+
 interface Props {
   editorView: EditorView | undefined;
   viewMode: ViewMode;
@@ -109,13 +111,9 @@ const ToolbarButtonComponent = ({
 }: Omit<ToolbarButton, 'before' | 'after' | 'placeholder'> & {
   onClick: () => void;
 }) => (
-  <button
-    onClick={onClick}
-    className="flex h-7 w-7 items-center justify-center rounded text-app-text-muted transition-colors hover:bg-app-hover-strong hover:text-app-text-secondary"
-    title={tooltip}
-  >
+  <Button variant="icon" size="sm" onClick={onClick} title={tooltip}>
     <Icon size={15} />
-  </button>
+  </Button>
 );
 
 const MarkdownToolBar = ({ editorView, viewMode, onViewModeChange }: Props) => {
@@ -145,11 +143,7 @@ const MarkdownToolBar = ({ editorView, viewMode, onViewModeChange }: Props) => {
   };
 
   const viewButtonClass = (active: boolean) =>
-    `flex h-7 w-7 items-center justify-center rounded transition-colors ${
-      active
-        ? 'bg-app-info/20 text-app-info'
-        : 'text-app-text-muted hover:bg-app-hover-strong hover:text-app-text-secondary'
-    }`;
+    active ? 'bg-app-info/20 text-app-info' : '';
 
   return (
     <div className="flex shrink-0 items-center gap-0.5 border-b border-app-border bg-app-surface-hover px-4 py-1.5">
@@ -189,27 +183,33 @@ const MarkdownToolBar = ({ editorView, viewMode, onViewModeChange }: Props) => {
 
       <div className="ml-auto flex items-center gap-0.5">
         <Separator />
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => onViewModeChange('editor')}
           className={viewButtonClass(viewMode === 'editor')}
           title="Editor view"
         >
           <Code size={15} />
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => onViewModeChange('split')}
           className={viewButtonClass(viewMode === 'split')}
           title="Split view"
         >
           <Columns2 size={15} />
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => onViewModeChange('preview')}
           className={viewButtonClass(viewMode === 'preview')}
           title="Preview view"
         >
           <Eye size={15} />
-        </button>
+        </Button>
       </div>
     </div>
   );

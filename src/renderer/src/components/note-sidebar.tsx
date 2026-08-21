@@ -11,6 +11,7 @@ import { type TreeNode, type GitStatusResult } from '#preload/index.d';
 import TreeItem from './tree-item';
 import ContextMenu from './context-menu';
 import GitPanel from './git-panel';
+import { Button } from './ui/Button';
 
 interface Props {
   isOpen: boolean;
@@ -104,35 +105,40 @@ const Sidebar = ({
             style={{ WebkitAppRegion: 'no-drag' } as any}
             className="ml-14 flex flex-1 gap-0"
           >
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => onSidebarTabChange('file')}
-              className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-t transition-colors ${
+              className={`rounded-t ${
                 sidebarTab === 'file'
                   ? 'text-app-accent border-b-2 border-app-accent'
-                  : 'text-app-text-muted hover:text-app-text-secondary'
+                  : ''
               }`}
             >
               <Folder size={14} />
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => onSidebarTabChange('git')}
-              className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-t transition-colors ${
+              className={`rounded-t ${
                 sidebarTab === 'git'
                   ? 'text-app-accent border-b-2 border-app-accent'
-                  : 'text-app-text-muted hover:text-app-text-secondary'
+                  : ''
               }`}
             >
               <GitBranch size={14} />
-            </button>
+            </Button>
           </div>
-          <button
+          <Button
+            variant="icon"
+            size="sm"
             onClick={onChangeFolder}
             style={{ WebkitAppRegion: 'no-drag' } as any}
-            className="rounded p-1.5 text-app-text-muted transition-colors hover:bg-app-selection hover:text-app-text-secondary"
             title="Change folder"
           >
             <FolderCog size={16} />
-          </button>
+          </Button>
         </div>
 
         {sidebarTab === 'file' ? (
@@ -145,29 +151,34 @@ const Sidebar = ({
 
             {folderPath && (
               <div className="flex min-w-[16rem] items-center gap-1 border-b border-app-border-strong px-2 py-2">
-                <button
+                <Button
+                  variant="primary"
+                  size="md"
                   onClick={onCreateNote}
-                  className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-app-accent-active text-xs text-app-accent-fg transition-colors hover:bg-app-accent-hover"
+                  className="flex-1"
                   title="New note"
                 >
                   <Plus size={14} />
                   <span>Note</span>
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="md"
                   onClick={onCreateFolder}
-                  className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-app-selection text-xs text-app-text-secondary transition-colors hover:bg-app-hover-strong hover:text-app-text-primary"
+                  className="flex-1"
                   title="New folder"
                 >
                   <FolderPlus size={14} />
                   <span>Folder</span>
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="md"
                   onClick={onCreateDailyNote}
-                  className="flex h-7 items-center justify-center rounded-md bg-app-selection px-2 text-app-text-secondary transition-colors hover:bg-app-hover-strong hover:text-app-text-primary"
                   title="Today's daily note"
                 >
                   <Calendar size={14} />
-                </button>
+                </Button>
               </div>
             )}
 
