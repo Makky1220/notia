@@ -14,7 +14,7 @@ import {
 import { type EditorView } from '@codemirror/view';
 import { type ViewMode } from '#preload/index.d';
 
-import { Button } from './ui/Button';
+import { Button } from '../../ui/Button';
 
 interface Props {
   editorView: EditorView | undefined;
@@ -116,7 +116,11 @@ const ToolbarButtonComponent = ({
   </Button>
 );
 
-const MarkdownToolBar = ({ editorView, viewMode, onViewModeChange }: Props) => {
+export const MarkdownToolbar = ({
+  editorView,
+  viewMode,
+  onViewModeChange,
+}: Props) => {
   const insertMarkdown = (
     before: string,
     after: string,
@@ -214,5 +218,3 @@ const MarkdownToolBar = ({ editorView, viewMode, onViewModeChange }: Props) => {
     </div>
   );
 };
-
-export default MarkdownToolBar;

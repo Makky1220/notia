@@ -12,7 +12,7 @@ interface Props {
   onClose: () => void;
 }
 
-const ContextMenu = ({ position, items, onClose }: Props) => {
+export const ContextMenu = ({ position, items, onClose }: Props) => {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,5 +82,3 @@ const ContextMenu = ({ position, items, onClose }: Props) => {
     </div>
   );
 };
-
-export default ContextMenu;

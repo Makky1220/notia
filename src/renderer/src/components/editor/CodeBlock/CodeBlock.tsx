@@ -1,9 +1,9 @@
 import { Highlighter } from 'react-codemirror-runmode';
 
-import { editorHighlightStyle } from './editor-theme';
-import MermaidDiagram from './mermaid';
+import { editorHighlightStyle } from '../editor-theme';
+import { MermaidDiagram } from '../MermaidDiagram';
 
-const CodeBlock = ({ inline, className, children, ...props }: any) => {
+export const CodeBlock = ({ inline, className, children, ...props }: any) => {
   const match = /language-(\w+)/.exec(className || '');
   const lang = match ? match[1] : '';
 
@@ -49,5 +49,3 @@ const CodeBlock = ({ inline, className, children, ...props }: any) => {
     </div>
   );
 };
-
-export default CodeBlock;

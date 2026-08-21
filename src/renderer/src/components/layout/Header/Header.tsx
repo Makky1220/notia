@@ -2,7 +2,7 @@ import { Menu, X, FileText, GitCompare, Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { type EditorTab } from '#preload/index.d';
 
-import { Button } from './ui/Button';
+import { Button } from '../../ui/Button';
 
 interface Props {
   isOpen: boolean;
@@ -14,7 +14,7 @@ interface Props {
   onOpenSettings: () => void;
 }
 
-const Header = ({
+export const Header = ({
   isOpen,
   onMenuClick,
   tabs,
@@ -86,12 +86,15 @@ const Header = ({
         style={{ WebkitAppRegion: 'no-drag' } as any}
         className="flex shrink-0 items-center gap-0.5 px-2"
       >
-        <Button variant="icon" size="sm" onClick={onOpenSettings} title="Settings">
+        <Button
+          variant="icon"
+          size="sm"
+          onClick={onOpenSettings}
+          title="Settings"
+        >
           <Settings size={18} />
         </Button>
       </div>
     </header>
   );
 };
-
-export default Header;

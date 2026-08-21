@@ -12,7 +12,7 @@ interface DiffLine {
   newLine?: number;
 }
 
-const DiffView = ({ diffContent, filePath }: Props) => {
+export const DiffView = ({ diffContent, filePath }: Props) => {
   const lines = useMemo(() => {
     const result: DiffLine[] = [];
     const diffLines = diffContent.split('\n');
@@ -125,5 +125,3 @@ const DiffView = ({ diffContent, filePath }: Props) => {
     </div>
   );
 };
-
-export default DiffView;

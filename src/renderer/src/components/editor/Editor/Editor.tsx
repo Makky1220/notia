@@ -9,7 +9,7 @@ interface Props {
   onViewReady?: (view: EditorView) => void;
 }
 
-const Editor = ({ initialDoc, onChange, onViewReady }: Props) => {
+export const Editor = ({ initialDoc, onChange, onViewReady }: Props) => {
   const handleChange = useCallback(
     (state: any) => onChange(state.doc.toString()),
     [onChange],
@@ -28,5 +28,3 @@ const Editor = ({ initialDoc, onChange, onViewReady }: Props) => {
 
   return <div className="h-full" ref={editor} />;
 };
-
-export default Editor;

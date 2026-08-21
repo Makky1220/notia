@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
-import Header from './components/header';
-import MarkdownEditor from './components/markdown-editor';
-import NoteSidebar from './components/note-sidebar';
-import SettingsModal from './components/settings-modal';
+import { Header } from './components/layout/Header';
+import { MarkdownEditor } from './components/editor/MarkdownEditor';
+import { NoteSidebar } from './components/layout/NoteSidebar';
+import { SettingsModal } from './components/settings/SettingsModal';
 import {
   applyFontSettings,
   getStoredFontSettings,

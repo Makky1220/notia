@@ -6,7 +6,7 @@ interface Props {
   display: boolean;
 }
 
-const KatexMath = ({ tex, display }: Props) => {
+export const KatexMath = ({ tex, display }: Props) => {
   const html = useMemo(() => {
     try {
       return katex.renderToString(tex, {
@@ -28,5 +28,3 @@ const KatexMath = ({ tex, display }: Props) => {
     />
   );
 };
-
-export default KatexMath;

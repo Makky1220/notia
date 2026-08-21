@@ -16,7 +16,7 @@ interface Props {
   code: string;
 }
 
-const MermaidDiagram = ({ code }: Props) => {
+export const MermaidDiagram = ({ code }: Props) => {
   const [html, setHtml] = useState(() => svgCache.get(code) || lastRenderedSvg);
   const [error, setError] = useState('');
   const instanceId = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -78,5 +78,3 @@ const MermaidDiagram = ({ code }: Props) => {
     </div>
   );
 };
-
-export default MermaidDiagram;

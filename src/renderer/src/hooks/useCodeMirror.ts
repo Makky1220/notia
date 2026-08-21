@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   codeEditorTheme,
   editorHighlightStyle,
-} from '#renderer/components/editor-theme';
+} from '#renderer/components/editor/editor-theme';
 
 interface Props {
   initialDoc: string;

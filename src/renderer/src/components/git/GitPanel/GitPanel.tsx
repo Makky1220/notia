@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { type GitStatusResult, type GitChange } from '#preload/index.d';
 
-import { Button } from './ui/Button';
+import { Button } from '../../ui/Button';
 
 interface Props {
   folderPath: string;
@@ -106,7 +106,7 @@ const ChangeGroup = ({
   );
 };
 
-const GitPanel = ({
+export const GitPanel = ({
   folderPath: _folderPath,
   gitStatus,
   isGitRepo,
@@ -351,5 +351,3 @@ const GitPanel = ({
     </div>
   );
 };
-
-export default GitPanel;

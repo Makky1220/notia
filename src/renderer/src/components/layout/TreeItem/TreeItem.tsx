@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight, Check, X, ChevronDown } from 'lucide-react';
-import { type TreeNode } from '../../../preload/index.d';
+import { type TreeNode } from '#preload/index.d';
 
-import { Button } from './ui/Button';
+import { Button } from '../../ui/Button';
 
 interface Props {
   node: TreeNode;
@@ -18,7 +18,7 @@ interface Props {
   onToggleFolder: (path: string) => void;
 }
 
-const TreeItem = ({
+export const TreeItem = ({
   node,
   depth,
   selectedNote,
@@ -169,5 +169,3 @@ const TreeItem = ({
     </div>
   );
 };
-
-export default TreeItem;

@@ -8,9 +8,9 @@ import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 
 import 'katex/dist/katex.min.css';
-import '../styles/preview.css';
-import CodeBlock from './highlighter';
-import KatexMath from './katex';
+import '../../../styles/preview.css';
+import { CodeBlock } from '../CodeBlock';
+import { KatexMath } from '../KatexMath';
 import { rehypeKatex } from '#renderer/lib/rehype-katex';
 import { rehypeTaskCheckbox } from '#renderer/lib/rehype-task-checkbox';
 
@@ -19,7 +19,7 @@ interface Props {
   onCheckboxToggle?: (line: number, checked: boolean) => void;
 }
 
-const Preview = ({ doc, onCheckboxToggle }: Props) => {
+export const Preview = ({ doc, onCheckboxToggle }: Props) => {
   const [content, setContent] = useState<React.ReactNode>(null);
 
   useEffect(() => {
@@ -88,5 +88,3 @@ const Preview = ({ doc, onCheckboxToggle }: Props) => {
     </div>
   );
 };
-
-export default Preview;

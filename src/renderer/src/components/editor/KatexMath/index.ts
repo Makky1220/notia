@@ -1,0 +1,1 @@
+export { KatexMath } from './KatexMath';

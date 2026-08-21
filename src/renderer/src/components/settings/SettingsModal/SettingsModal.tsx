@@ -7,7 +7,7 @@ import {
 } from '#renderer/lib/font-detect';
 import { type FontSettings } from '#renderer/lib/fonts';
 import { THEMES } from '#renderer/lib/themes';
-import { Button } from './ui/Button';
+import { Button } from '../../ui/Button';
 
 interface Props {
   open: boolean;
@@ -21,7 +21,7 @@ interface Props {
 const inputClass =
   'w-full rounded-md border border-app-border-strong bg-app-surface px-3 py-2 text-sm text-app-text-primary transition-colors outline-none hover:border-app-accent focus:border-app-accent';
 
-const SettingsModal = ({
+export const SettingsModal = ({
   open,
   onClose,
   themeId,
@@ -206,5 +206,3 @@ const SettingsModal = ({
     </div>
   );
 };
-
-export default SettingsModal;

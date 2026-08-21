@@ -8,10 +8,10 @@ import {
   GitBranch,
 } from 'lucide-react';
 import { type TreeNode, type GitStatusResult } from '#preload/index.d';
-import TreeItem from './tree-item';
-import ContextMenu from './context-menu';
-import GitPanel from './git-panel';
-import { Button } from './ui/Button';
+import { TreeItem } from '../TreeItem';
+import { ContextMenu } from '../../ui/ContextMenu';
+import { GitPanel } from '../../git/GitPanel';
+import { Button } from '../../ui/Button';
 
 interface Props {
   isOpen: boolean;
@@ -43,7 +43,7 @@ interface Props {
   onRefreshGitStatus: () => Promise<void>;
 }
 
-const Sidebar = ({
+export const NoteSidebar = ({
   isOpen,
   onClose,
   sidebarTab,
@@ -103,7 +103,7 @@ const Sidebar = ({
         >
           <div
             style={{ WebkitAppRegion: 'no-drag' } as any}
-            className="ml-14 flex flex-1 gap-0"
+            className="flex flex-1 justify-center gap-0"
           >
             <Button
               variant="ghost"
@@ -250,5 +250,3 @@ const Sidebar = ({
     </>
   );
 };
-
-export default Sidebar;

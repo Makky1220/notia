@@ -9,8 +9,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variantStyles: Record<ButtonVariant, string> = {
-  primary:
-    'bg-app-accent-active text-app-accent-fg hover:bg-app-accent-hover',
+  primary: 'bg-app-accent-active text-app-accent-fg hover:bg-app-accent-hover',
   secondary:
     'bg-app-selection text-app-text-secondary hover:bg-app-hover-strong hover:text-app-text-primary',
   danger: 'bg-app-danger text-white hover:opacity-90',

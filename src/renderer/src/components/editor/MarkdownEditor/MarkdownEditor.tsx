@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { type EditorView } from '@codemirror/view';
 import { type EditorTab, type ViewMode } from '#preload/index.d';
 
-import Editor from './editor';
-import MarkdownToolBar from './markdown-toolbar';
-import Preview from './preview';
-import DiffView from './diff-view';
+import { Editor } from '../Editor';
+import { MarkdownToolbar } from '../MarkdownToolbar';
+import { Preview } from '../Preview';
+import { DiffView } from '../../git/DiffView';
 
 interface Props {
   activeTab: EditorTab | null;
@@ -16,7 +16,7 @@ interface Props {
   onViewModeChange: (mode: ViewMode) => void;
 }
 
-const MarkdownEditor = ({
+export const MarkdownEditor = ({
   activeTab,
   viewMode,
   onContentChange,
@@ -228,7 +228,7 @@ const MarkdownEditor = ({
           placeholder="Note title"
         />
       </div>
-      <MarkdownToolBar
+      <MarkdownToolbar
         editorView={editorView}
         viewMode={viewMode}
         onViewModeChange={onViewModeChange}
@@ -260,5 +260,3 @@ const MarkdownEditor = ({
     </div>
   );
 };
-
-export default MarkdownEditor;
