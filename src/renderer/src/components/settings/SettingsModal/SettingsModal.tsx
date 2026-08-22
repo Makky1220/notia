@@ -6,8 +6,10 @@ import {
   type AvailableFonts,
 } from '#renderer/lib/font-detect';
 import { type FontSettings } from '#renderer/lib/fonts';
-import { THEMES } from '#renderer/lib/themes';
+import { getEnabledThemes } from '#renderer/plugins';
 import { Button } from '../../ui/Button';
+import { FontSelect } from '../../ui/FontSelect';
+import { PluginManager } from '../PluginManager';
 
 interface Props {
   open: boolean;
@@ -34,10 +36,12 @@ export const SettingsModal = ({
     serif: [],
     mono: [],
   });
+  const [themes, setThemes] = useState(getEnabledThemes);
 
   useEffect(() => {
     if (open) {
       setAvailableFonts(detectAvailableFonts());
+      setThemes(getEnabledThemes());
     }
   }, [open]);
 
@@ -73,12 +77,12 @@ export const SettingsModal = ({
             Theme
           </p>
           <div className="grid auto-rows-min grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {THEMES.map((theme) => {
-              const isSelected = theme.id === themeId;
+            {themes.map((theme) => {
+              const isSelected = theme.manifest.id === themeId;
               return (
                 <button
-                  key={theme.id}
-                  onClick={() => onSelectTheme(theme.id)}
+                  key={theme.manifest.id}
+                  onClick={() => onSelectTheme(theme.manifest.id)}
                   className={`group flex items-center gap-3 rounded-md border px-2.5 py-1.5 text-left transition-colors ${
                     isSelected
                       ? 'border-app-accent bg-app-selection'
@@ -88,19 +92,23 @@ export const SettingsModal = ({
                   <div className="flex shrink-0 gap-1 rounded border border-app-border-strong p-1">
                     <span
                       className="h-5 w-5 rounded-sm"
-                      style={{ backgroundColor: theme.preview.bg }}
+                      style={{ backgroundColor: theme.manifest.preview.bg }}
                     />
                     <span
                       className="h-5 w-5 rounded-sm"
-                      style={{ backgroundColor: theme.preview.surface }}
+                      style={{
+                        backgroundColor: theme.manifest.preview.surface,
+                      }}
                     />
                     <span
                       className="h-5 w-5 rounded-sm"
-                      style={{ backgroundColor: theme.preview.accent }}
+                      style={{
+                        backgroundColor: theme.manifest.preview.accent,
+                      }}
                     />
                   </div>
                   <span className="flex min-w-0 flex-1 items-center justify-between gap-2 text-sm text-app-text-primary">
-                    {theme.name}
+                    {theme.manifest.name}
                     {isSelected && (
                       <Check size={14} className="shrink-0 text-app-accent" />
                     )}
@@ -110,6 +118,11 @@ export const SettingsModal = ({
             })}
           </div>
 
+          <PluginManager
+            activeThemeId={themeId}
+            onPluginsChanged={() => setThemes(getEnabledThemes())}
+          />
+
           <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
             Font
           </p>
@@ -118,24 +131,11 @@ export const SettingsModal = ({
               <label className="text-xs font-medium text-app-text-secondary">
                 UI Font
               </label>
-              <input
-                type="text"
-                list="ui-fonts"
+              <FontSelect
                 value={fontSettings.ui}
-                onChange={(e) =>
-                  onChangeFontSettings({
-                    ...fontSettings,
-                    ui: e.target.value,
-                  })
-                }
-                className={inputClass}
-                spellCheck={false}
+                options={uiFontOptions}
+                onChange={(ui) => onChangeFontSettings({ ...fontSettings, ui })}
               />
-              <datalist id="ui-fonts">
-                {uiFontOptions.map((font) => (
-                  <option key={font} value={font} />
-                ))}
-              </datalist>
               <span
                 className="text-sm text-app-text-primary"
                 style={{ fontFamily: 'var(--app-font-ui)' }}
@@ -147,24 +147,13 @@ export const SettingsModal = ({
               <label className="text-xs font-medium text-app-text-secondary">
                 Editor Font
               </label>
-              <input
-                type="text"
-                list="editor-fonts"
+              <FontSelect
                 value={fontSettings.editor}
-                onChange={(e) =>
-                  onChangeFontSettings({
-                    ...fontSettings,
-                    editor: e.target.value,
-                  })
+                options={editorFontOptions}
+                onChange={(editor) =>
+                  onChangeFontSettings({ ...fontSettings, editor })
                 }
-                className={inputClass}
-                spellCheck={false}
               />
-              <datalist id="editor-fonts">
-                {editorFontOptions.map((font) => (
-                  <option key={font} value={font} />
-                ))}
-              </datalist>
               <span
                 className="text-sm text-app-text-primary"
                 style={{ fontFamily: 'var(--app-font-editor)' }}
@@ -198,8 +187,8 @@ export const SettingsModal = ({
             </div>
           </div>
           <p className="mt-3 text-xs text-app-text-muted">
-            Installed fonts (e.g. from Homebrew) are suggested as you type. Any
-            font family name can be entered.
+            Installed fonts are listed in the dropdown as you type. Any font
+            family name can also be entered manually.
           </p>
         </div>
       </div>
