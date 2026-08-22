@@ -9,7 +9,6 @@ interface Props {
   depth: number;
   selectedNote: TreeNode | null;
   onSelectNote: (note: TreeNode) => void;
-  onDeleteNode: (node: TreeNode) => void;
   onRenameNode: (node: TreeNode, newName: string) => void;
   onContextMenu?: (e: React.MouseEvent, node: TreeNode) => void;
   renameTarget?: string | null;
@@ -23,7 +22,6 @@ export const TreeItem = ({
   depth,
   selectedNote,
   onSelectNote,
-  onDeleteNode,
   onRenameNode,
   onContextMenu,
   renameTarget,
@@ -40,7 +38,7 @@ export const TreeItem = ({
       setNewName(node.name);
       onClearRenameTarget?.();
     }
-  }, [renameTarget, node.path, onClearRenameTarget]);
+  }, [renameTarget, node.path, node.name, onClearRenameTarget]);
   const isExpanded = expandedFolders.has(node.path);
   const isSelected = selectedNote?.path === node.path;
   const paddingLeft = `${depth * 12 + 8}px`;
@@ -134,7 +132,6 @@ export const TreeItem = ({
                 depth={depth + 1}
                 selectedNote={selectedNote}
                 onSelectNote={onSelectNote}
-                onDeleteNode={onDeleteNode}
                 onRenameNode={onRenameNode}
                 onContextMenu={onContextMenu}
                 renameTarget={renameTarget}

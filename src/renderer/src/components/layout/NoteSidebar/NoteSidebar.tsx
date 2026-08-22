@@ -190,7 +190,6 @@ export const NoteSidebar = ({
                   depth={0}
                   selectedNote={selectedNote}
                   onSelectNote={onSelectNote}
-                  onDeleteNode={onDeleteNode}
                   onRenameNode={onRenameNode}
                   expandedFolders={expandedFolders}
                   onToggleFolder={onToggleFolder}
