@@ -1,0 +1,18 @@
+{
+  "name": "theme-light",
+  "displayName": "Light",
+  "version": "1.0.0",
+  "description": "Clean light theme with sky blue accent",
+  "author": "Makky1220",
+  "plugin": {
+    "type": "theme",
+    "id": "light",
+    "appearance": "light",
+    "preview": {
+      "bg": "#ffffff",
+      "surface": "#eef1f4",
+      "text": "#475569",
+      "accent": "#0ea5e9"
+    }
+  }
+}

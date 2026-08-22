@@ -1,0 +1,18 @@
+{
+  "name": "theme-default-light",
+  "displayName": "Default Light",
+  "version": "1.0.0",
+  "description": "Neutral light theme with blue accent",
+  "author": "Makky1220",
+  "plugin": {
+    "type": "theme",
+    "id": "default-light",
+    "appearance": "light",
+    "preview": {
+      "bg": "#ffffff",
+      "surface": "#f0f2f5",
+      "text": "#24292f",
+      "accent": "#0969da"
+    }
+  }
+}

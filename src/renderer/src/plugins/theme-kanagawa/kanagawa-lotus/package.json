@@ -1,0 +1,18 @@
+{
+  "name": "theme-kanagawa-lotus",
+  "displayName": "Kanagawa Lotus",
+  "version": "1.0.0",
+  "description": "Kanagawa Lotus color scheme",
+  "author": "Makky1220",
+  "plugin": {
+    "type": "theme",
+    "id": "kanagawa-lotus",
+    "appearance": "light",
+    "preview": {
+      "bg": "#f2ecbc",
+      "surface": "#e9dfc0",
+      "text": "#545464",
+      "accent": "#2d4f67"
+    }
+  }
+}
