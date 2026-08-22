@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-const LIGHT_THEMES = new Set(['light', 'kanagawa-lotus']);
+import { getThemeAppearance } from '#renderer/plugins';
 
 const svgCache = new Map<string, string>();
 const CACHE_LIMIT = 30;
@@ -9,7 +9,7 @@ let lastRenderedSvg = '';
 
 function pickMermaidTheme(): 'dark' | 'neutral' {
   const theme = document.documentElement.dataset.theme;
-  return theme && LIGHT_THEMES.has(theme) ? 'neutral' : 'dark';
+  return theme && getThemeAppearance(theme) === 'light' ? 'neutral' : 'dark';
 }
 
 interface Props {

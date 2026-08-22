@@ -10,7 +10,7 @@ import {
   saveFontSettings,
   type FontSettings,
 } from './lib/fonts';
-import { applyTheme, getStoredTheme, saveTheme } from './lib/themes';
+import { applyTheme, getStoredTheme, saveTheme } from './plugins';
 import { clearStoredFolder, getStoredFolder, saveFolder } from './lib/folder';
 import {
   type TreeNode,
