@@ -24,7 +24,16 @@ export const filterEmojiOptions = (query: string): EmojiCompletionOption[] => {
   if (!normalized) return EMOJI_OPTIONS;
   return EMOJI_OPTIONS.filter((option) =>
     option.name.toLowerCase().includes(normalized),
-  );
+  ).sort((a, b) => {
+    const aName = a.name.toLowerCase();
+    const bName = b.name.toLowerCase();
+    const prefixDiff =
+      Number(bName.startsWith(normalized)) -
+      Number(aName.startsWith(normalized));
+    if (prefixDiff !== 0) return prefixDiff;
+    if (a.name.length !== b.name.length) return a.name.length - b.name.length;
+    return aName.localeCompare(bName);
+  });
 };
 
 export const emojiCompletionSource = (
