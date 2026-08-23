@@ -11,6 +11,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint",
+    "typecheck": "tsc --noEmit",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },
@@ -45,6 +46,7 @@
     "@electron-toolkit/utils": "^4.0.0",
     "@storybook/addon-a11y": "10.5.9",
     "@storybook/addon-docs": "10.5.9",
+    "@storybook/addon-mcp": "^0.7.0",
     "@storybook/addon-onboarding": "10.5.9",
     "@storybook/addon-vitest": "10.5.9",
     "@storybook/react-vite": "10.5.9",
