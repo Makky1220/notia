@@ -52,6 +52,12 @@ Critical forks: None
 
 (spec で解決済み: 挿入=ショートコード、マッチング=前方+部分一致、適用範囲=全箇所、データ=gemoji 静的利用。残余の実装選択—static/dynamic import、override vs 単独ソース登録等—はすべて可逆的かつ合理的デフォルトでカバーされるため critical fork とみなさない)
 
+### Deviations
+
+- `implementer` サブエージェントがこの実行環境に未登録のため、スライスはインライン実装へフォールバック(/work 契約 b 条項)。
+- ベースに含まれる ralph ハーネス採用コミット(90469e2)が oxfmt 未適用のままだったため、スライス前に専用コミット `chore: apply oxfmt to ralph adoption files`(b6942cb)で整形。commit-msg-guard の許可 type 一覧に `style` が無く AGENTS.md と不整合(要 harness 整備、tech-debt 記録予定)。
+- ブランチは spec ハンドオフのワークツリーを採用するため `docs/spec-gemoji-shortcode-completion` を使用(branch-name.sh 由来の `feat/gemoji-shortcode-completion` は不使用)。
+
 ## Acceptance criteria
 
 spec の受け入れ基準を引き継ぐ:
