@@ -13,6 +13,7 @@ import { CodeBlock } from '../CodeBlock';
 import { KatexMath } from '../KatexMath';
 import { rehypeKatex } from '#renderer/lib/rehype-katex';
 import { rehypeTaskCheckbox } from '#renderer/lib/rehype-task-checkbox';
+import remarkGemoji from 'remark-gemoji';
 
 interface Props {
   doc: string;
@@ -30,6 +31,7 @@ export const Preview = ({ doc, onCheckboxToggle }: Props) => {
           .use(remarkGfm)
           .use(remarkRehype)
           .use(rehypeSanitize)
+          .use(remarkGemoji)
           .use(rehypeKatex)
           .use(rehypeTaskCheckbox)
           .use(rehypeReact, {
