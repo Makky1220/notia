@@ -1,11 +1,12 @@
 ---
 paths:
-  - "docs/**/*.md"
-  - "README.md"
-  - "AGENTS.md"
-  - "CLAUDE.md"
-  - ".claude/**/*.md"
+  - 'docs/**/*.md'
+  - 'README.md'
+  - 'AGENTS.md'
+  - 'CLAUDE.md'
+  - '.claude/**/*.md'
 ---
+
 # Documentation rules
 
 - Keep `AGENTS.md` as a map, not an encyclopedia.

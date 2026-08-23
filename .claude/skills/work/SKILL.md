@@ -2,6 +2,7 @@
 name: work
 description: Execute an approved plan in small coherent slices from an isolated task worktree, updating progress, evidence, and docs as implementation evolves. Invoke automatically after an approved plan exists and the task worktree is ready.
 ---
+
 Work from the active plan, not from memory alone.
 
 ## Steps
@@ -25,10 +26,10 @@ Work from the active plan, not from memory alone.
    a. Create `.harness/state/standard-pipeline/` if missing (`mkdir -p`). This directory is already covered by the existing `.harness/state/` gitignore.
    b. Write the Step-1 resolved absolute path plus worktree metadata to `.harness/state/standard-pipeline/active-plan.json` as `{"plan_path": "<absolute-path>", "worktree_path": "<absolute-worktree-path>", "branch": "<branch>", "base_sha": "<base-sha>", "worktree_state_id": "plan-<slug>", "created_at": "<UTC ISO8601>"}`. If the file already exists with a different `plan_path` or `worktree_state_id`, warn the user and ask whether to overwrite (resume) or abort.
    c. Handle `.harness/state/standard-pipeline/cycle-count.json`:
-      - If the file is missing: initialize as `{"plan_path": "<absolute-path>", "cycle": 1}`.
-      - If the file exists AND its `plan_path` matches the pinned plan: **preserve the existing counter** (do NOT reset to 1). This keeps the cap effective when the user resumes a plan after context compaction or a later session. Inform the user of the resumed cycle number.
-      - If the file exists AND its `plan_path` differs from the pinned plan: warn and prompt via AskUserQuestion whether to reset the counter for the new plan or abort.
-      - The counter reflects the **current** pipeline run (1 = first run, 2 = one re-run after cross-review ACTION_REQUIRED).
+   - If the file is missing: initialize as `{"plan_path": "<absolute-path>", "cycle": 1}`.
+   - If the file exists AND its `plan_path` matches the pinned plan: **preserve the existing counter** (do NOT reset to 1). This keeps the cap effective when the user resumes a plan after context compaction or a later session. Inform the user of the resumed cycle number.
+   - If the file exists AND its `plan_path` differs from the pinned plan: warn and prompt via AskUserQuestion whether to reset the counter for the new plan or abort.
+   - The counter reflects the **current** pipeline run (1 = first run, 2 = one re-run after cross-review ACTION_REQUIRED).
 4. Read the current active plan using the path recorded in `active-plan.json`.
 5. Confirm acceptance criteria, verify plan, and test plan before editing code.
 6. Implement in small slices that can be reviewed and verified independently. **Delegate each implementation slice to the `implementer` subagent** (Claude Code: `Task(subagent_type="implementer")`; Codex: the `.codex/agents/implementer.toml` custom agent) with a structured handoff carrying: plan path, slice objective, acceptance criteria addressed, files in scope, exact verification commands, and commit message format. The main session (orchestrator) stays on decomposition, handoff authoring, report adjudication, and plan upkeep. Inline implementation is allowed only for (a) trivial single-file edits where a handoff costs more than the change, or (b) implementer dispatch failure (fall back inline and note the fallback in the report, same convention as the post-implementation pipeline). See `.claude/rules/ralph/model-routing.md` and `.claude/rules/ralph/subagent-policy.md`. Before dispatching, commit any outstanding plan/bookkeeping edits (or confirm they do not overlap the slice's files in scope) so the implementer starts from an unambiguous baseline.
@@ -98,13 +99,13 @@ Before asking the user for confirmation, next steps, or choices, first check whe
 This skill runs under both Claude Code and Codex. The execution mode follows
 the conventions in AGENTS.md and `.codex/AGENTS.override.md`.
 
-| Aspect | Claude Code | Codex |
-|--------|-------------|-------|
-| Skill invocation | `/skill-name` slash command | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
-| Skill body path | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
-| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates | `.codex/agents/` custom agents when a policy delegates |
-| Structured prompts | `AskUserQuestion` | Numbered options printed to stdout, awaiting a digit reply |
-| Artifacts | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic) |
+| Aspect             | Claude Code                                            | Codex                                                                                                   |
+| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Skill invocation   | `/skill-name` slash command                            | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
+| Skill body path    | `.claude/skills/<name>/SKILL.md`                       | `.agents/skills/<name>/SKILL.md`                                                                        |
+| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates      | `.codex/agents/` custom agents when a policy delegates                                                  |
+| Structured prompts | `AskUserQuestion`                                      | Numbered options printed to stdout, awaiting a digit reply                                              |
+| Artifacts          | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic)                                                                                     |
 
 The drift check (`./scripts/check-skill-sync.sh`) cross-checks both bodies and
 invocation metadata — editing only one side will fail CI.

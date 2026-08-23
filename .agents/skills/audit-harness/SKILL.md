@@ -2,6 +2,7 @@
 name: audit-harness
 description: Audit the harness itself for drift, weak spots, overgrown instructions, missing deterministic checks, or language-pack gaps. Invoke automatically when harness-level changes accumulate and need consistency review.
 ---
+
 Audit the harness, not the product code alone.
 
 ## Inspect
@@ -61,6 +62,7 @@ If drift is found, update the quality docs or flag them in the audit memo.
 ## Output
 
 Write a short audit memo with:
+
 - strengths
 - pain points
 - missing guardrails
@@ -72,13 +74,13 @@ Write a short audit memo with:
 This skill runs under both Claude Code and Codex. The execution mode follows
 the conventions in AGENTS.md and `.codex/AGENTS.override.md`.
 
-| Aspect | Claude Code | Codex |
-|--------|-------------|-------|
-| Skill invocation | `/skill-name` slash command | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
-| Skill body path | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
-| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates | `.codex/agents/` custom agents when a policy delegates |
-| Structured prompts | `AskUserQuestion` | Numbered options printed to stdout, awaiting a digit reply |
-| Artifacts | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic) |
+| Aspect             | Claude Code                                            | Codex                                                                                                   |
+| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Skill invocation   | `/skill-name` slash command                            | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
+| Skill body path    | `.claude/skills/<name>/SKILL.md`                       | `.agents/skills/<name>/SKILL.md`                                                                        |
+| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates      | `.codex/agents/` custom agents when a policy delegates                                                  |
+| Structured prompts | `AskUserQuestion`                                      | Numbered options printed to stdout, awaiting a digit reply                                              |
+| Artifacts          | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic)                                                                                     |
 
 The drift check (`./scripts/check-skill-sync.sh`) cross-checks both bodies and
 invocation metadata — editing only one side will fail CI.

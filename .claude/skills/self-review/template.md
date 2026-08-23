@@ -1,4 +1,4 @@
-# Self-review report: __TITLE__
+# Self-review report: **TITLE**
 
 - Date:
 - Plan:
@@ -13,14 +13,14 @@
      null-safety, debug-code, secrets, exception-handling, security, maintainability -->
 
 | Severity | Area | Finding | Evidence | Recommendation |
-| --- | --- | --- | --- | --- |
+| -------- | ---- | ------- | -------- | -------------- |
 
 ## Positive notes
 
 ## Tech debt identified
 
 | Debt item | Impact | Why deferred | Trigger to pay down | Related plan/report |
-| --- | --- | --- | --- | --- |
+| --------- | ------ | ------------ | ------------------- | ------------------- |
 
 _(If any rows were added above, also append them to `docs/tech-debt/`.)_
 

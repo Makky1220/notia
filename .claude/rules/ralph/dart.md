@@ -1,8 +1,9 @@
 ---
 paths:
-  - "**/*.dart"
-  - "pubspec.yaml"
+  - '**/*.dart'
+  - 'pubspec.yaml'
 ---
+
 # Dart and Flutter rules
 
 - Follow effective Dart style and lint rules (`flutter analyze` or `dart analyze`).

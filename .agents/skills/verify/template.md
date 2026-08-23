@@ -1,4 +1,4 @@
-# Verify report: __TITLE__
+# Verify report: **TITLE**
 
 - Date:
 - Plan:
@@ -9,17 +9,17 @@
 ## Spec compliance
 
 | Acceptance criterion | Status | Evidence |
-| --- | --- | --- |
+| -------------------- | ------ | -------- |
 
 ## Static analysis
 
 | Command | Result | Notes |
-| --- | --- | --- |
+| ------- | ------ | ----- |
 
 ## Documentation drift
 
 | Doc / contract | In sync? | Notes |
-| --- | --- | --- |
+| -------------- | -------- | ----- |
 
 ## Observational checks
 

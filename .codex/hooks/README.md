@@ -26,6 +26,7 @@ representation to avoid Codex startup warnings about loading hooks from both
 files.
 
 See also:
+
 - `.codex/config.toml` — `[features] hooks = true` and the
   `[[hooks.*]]` blocks.
 - `.codex/README.md` — operator-facing hooks guidance.

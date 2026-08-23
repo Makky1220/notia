@@ -1,4 +1,4 @@
-# Verify report: __TITLE__
+# Verify report: **TITLE**
 
 - Date:
 - Plan:
@@ -8,7 +8,7 @@
 ## Deterministic checks run
 
 | Command | Result | Notes |
-| --- | --- | --- |
+| ------- | ------ | ----- |
 
 ## Observational checks
 

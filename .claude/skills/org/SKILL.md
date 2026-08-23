@@ -2,6 +2,7 @@
 name: org
 description: Lead's operating manual for the org runtime. Use it to organize, oversee, and disband an org (its seats). Auto-invoked when promoting the current session to Lead to organize seats, or when the headless lead (`ralph org start`) needs its operating procedure.
 ---
+
 `ralph org` は herdr/agmsg を土台にした座席(seat)機構です。この skill は
 Lead(座席の編成・統括を行う識別子)がその機構をどう操作するかの正準マニュ
 アルです。headless lead の起動プロンプト(`ralph` バイナリに埋め込まれた
@@ -38,28 +39,28 @@ Lead(座席の編成・統括を行う識別子)がその機構をどう操作�
 
 ## 動詞リファレンス
 
-| 動詞 | 用途 | 代表例 |
-|---|---|---|
-| `spawn` | 座席を起動。`--role`(役割別プロンプト雛形を自動展開)、`--scope`(担当範囲の説明。autonomous では必須)、`--driver`(claude\|codex)、`--model`、`--dry-run`(実起動せず検証・記録のみ)、`--allow-unscoped`(--scope 省略を明示的に許可。使用は manifest に記録される)、`--lead-driver`(lead 識別子の agmsg type 導出元)。autonomous モードの座席は `--scope` 必須、省略時は fail-closed。 | `ralph org spawn --org-id X --id reviewer-1 --role reviewer --scope "internal/org/**" --driver claude --model sonnet --cwd .` |
-| `send` | 座席へ typed protocol メッセージを送る。既定で `.claude/rules/ralph/agent-messaging.md` のプロトコルを検証(TYPE 列挙・TASK_ID 必須チェック・本文 2,000 文字上限)。`--raw` で検証をバイパス(bypass は manifest に `raw=true` で記録される。デバッグ用途以外は使わない)。 | `ralph org send --org-id X --to reviewer-1 --text "$(cat task.txt)"` |
-| `wait` | 座席が指定状態(idle/done/blocked など)になるまでブロックして待つ。`--until` 既定は `idle,done`(herdr は入力待ちで休止中の対話エージェントを `idle` ではなく `done` と報告するため、両方を既定で待つ)。`--timeout-ms` 既定は 60000(有界)。無期限待機したい場合のみ明示的に `--timeout-ms 0` を渡す。 | `ralph org wait --org-id X --seat reviewer-1` |
-| `read` | 座席の直近 pane 出力を読む。 | `ralph org read --org-id X --seat reviewer-1 --lines 100` |
-| `status` | 座席台帳(roster)を表示。`--all` で dry-run 座席も含める。 | `ralph org status --org-id X --all` |
-| `stop` | 座席を停止。 | `ralph org stop --org-id X --seat reviewer-1` |
-| `disband` | org の全座席を停止し組織を解散。 | `ralph org disband --org-id X` |
-| `report` | manifest + receipts から編成履歴を `docs/reports/org-manifest-<org_id>-<date>.md` に書き出す。 | `ralph org report --org-id X` |
-| `watch` | パルス層 Watchdog を起動(決定論監視: budget 自動遮断・stall/生存/スコープ変更の ALERT・デッドマン人間エスカレーション。`--once` で 1 サイクル)。意味判定はトリガー時のみオンデマンド LLM(watcher_model)。 | `ralph org watch --org-id X` |
-| `start` | headless lead 座席を spawn する糖衣(`spawn --role lead` 相当。`lead.md` 雛形にタスクを展開)。lead も他の座席と同じ AC-2b ゲートの対象(autonomous 既定では `--scope` 必須)。 | `ralph org start --org-id X --cwd . --scope "org-a 全体の編成・統括" "<task>"` |
+| 動詞      | 用途                                                                                                                                                                                                                                                                                                                                                                                | 代表例                                                                                                                        |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `spawn`   | 座席を起動。`--role`(役割別プロンプト雛形を自動展開)、`--scope`(担当範囲の説明。autonomous では必須)、`--driver`(claude\|codex)、`--model`、`--dry-run`(実起動せず検証・記録のみ)、`--allow-unscoped`(--scope 省略を明示的に許可。使用は manifest に記録される)、`--lead-driver`(lead 識別子の agmsg type 導出元)。autonomous モードの座席は `--scope` 必須、省略時は fail-closed。 | `ralph org spawn --org-id X --id reviewer-1 --role reviewer --scope "internal/org/**" --driver claude --model sonnet --cwd .` |
+| `send`    | 座席へ typed protocol メッセージを送る。既定で `.claude/rules/ralph/agent-messaging.md` のプロトコルを検証(TYPE 列挙・TASK_ID 必須チェック・本文 2,000 文字上限)。`--raw` で検証をバイパス(bypass は manifest に `raw=true` で記録される。デバッグ用途以外は使わない)。                                                                                                             | `ralph org send --org-id X --to reviewer-1 --text "$(cat task.txt)"`                                                          |
+| `wait`    | 座席が指定状態(idle/done/blocked など)になるまでブロックして待つ。`--until` 既定は `idle,done`(herdr は入力待ちで休止中の対話エージェントを `idle` ではなく `done` と報告するため、両方を既定で待つ)。`--timeout-ms` 既定は 60000(有界)。無期限待機したい場合のみ明示的に `--timeout-ms 0` を渡す。                                                                                 | `ralph org wait --org-id X --seat reviewer-1`                                                                                 |
+| `read`    | 座席の直近 pane 出力を読む。                                                                                                                                                                                                                                                                                                                                                        | `ralph org read --org-id X --seat reviewer-1 --lines 100`                                                                     |
+| `status`  | 座席台帳(roster)を表示。`--all` で dry-run 座席も含める。                                                                                                                                                                                                                                                                                                                           | `ralph org status --org-id X --all`                                                                                           |
+| `stop`    | 座席を停止。                                                                                                                                                                                                                                                                                                                                                                        | `ralph org stop --org-id X --seat reviewer-1`                                                                                 |
+| `disband` | org の全座席を停止し組織を解散。                                                                                                                                                                                                                                                                                                                                                    | `ralph org disband --org-id X`                                                                                                |
+| `report`  | manifest + receipts から編成履歴を `docs/reports/org-manifest-<org_id>-<date>.md` に書き出す。                                                                                                                                                                                                                                                                                      | `ralph org report --org-id X`                                                                                                 |
+| `watch`   | パルス層 Watchdog を起動(決定論監視: budget 自動遮断・stall/生存/スコープ変更の ALERT・デッドマン人間エスカレーション。`--once` で 1 サイクル)。意味判定はトリガー時のみオンデマンド LLM(watcher_model)。                                                                                                                                                                           | `ralph org watch --org-id X`                                                                                                  |
+| `start`   | headless lead 座席を spawn する糖衣(`spawn --role lead` 相当。`lead.md` 雛形にタスクを展開)。lead も他の座席と同じ AC-2b ゲートの対象(autonomous 既定では `--scope` 必須)。                                                                                                                                                                                                         | `ralph org start --org-id X --cwd . --scope "org-a 全体の編成・統括" "<task>"`                                                |
 
 ## 編成パターン
 
 タスクの性質から編成パターンを選ぶ。迷ったら小さい方(Solo)から始める。
 
-| パターン | 座席数 | 概要 | 適用目安 |
-|---|---|---|---|
-| **Solo** | 0 | herdr/agmsg を使わず、Lead(現セッション)が直接実装する。 | 単一ファイル・単一責務の小さな変更。座席編成のオーバーヘッドが変更コストを上回る場合。 |
-| **Leaded** | 1 | Lead が reviewer もしくは qa を 1 座席立て、実装は Lead 自身か既存フローに任せつつ、レビュー/検証だけを座席に委譲する。 | 実装は完了しているが第三者視点のレビューやテスト実行が要る場合。 |
-| **Parallel** | 2+ | 独立したスコープを持つ複数座席を並行 spawn し、Lead が TASK を配って RESULT を集約する。 | Affected files が座席間で重ならないときに限る。重なる場合は競合・上書きのリスクがあるため Leaded か逐次実行に落とす。 |
+| パターン     | 座席数 | 概要                                                                                                                    | 適用目安                                                                                                              |
+| ------------ | ------ | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Solo**     | 0      | herdr/agmsg を使わず、Lead(現セッション)が直接実装する。                                                                | 単一ファイル・単一責務の小さな変更。座席編成のオーバーヘッドが変更コストを上回る場合。                                |
+| **Leaded**   | 1      | Lead が reviewer もしくは qa を 1 座席立て、実装は Lead 自身か既存フローに任せつつ、レビュー/検証だけを座席に委譲する。 | 実装は完了しているが第三者視点のレビューやテスト実行が要る場合。                                                      |
+| **Parallel** | 2+     | 独立したスコープを持つ複数座席を並行 spawn し、Lead が TASK を配って RESULT を集約する。                                | Affected files が座席間で重ならないときに限る。重なる場合は競合・上書きのリスクがあるため Leaded か逐次実行に落とす。 |
 
 判断の目安: タスクを分類し、(a) 単一ファイル・低リスク → Solo、(b) 実装は
 定まっているがレビュー/QA の第三者視点が要る → Leaded、(c) スコープが明確
@@ -87,7 +88,7 @@ receipts / 役割雛形)を使うため、手順は共通。
   この skill の動詞リファレンスに従って `ralph org` を実行し座席を編成する。
   ユーザーとの対話を続けながら編成できるため、通常はこちらを使う。
 - **(B) headless**: `ralph org start --org-id X --cwd . --scope "<担当範囲>"
-  "<task>"` で lead 座席を herdr pane 内の常駐セッションとして起動する
+"<task>"` で lead 座席を herdr pane 内の常駐セッションとして起動する
   (`--scope` は他の座席と同じ AC-2b ゲートの対象。省略したい場合のみ
   `--allow-unscoped` を明示する)。`ralph` バイナリに埋め込まれた lead 用の
   役割プロンプト雛形にタスクとエンベロープ要約が展開され、起動した lead が

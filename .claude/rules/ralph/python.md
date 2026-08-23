@@ -1,7 +1,8 @@
 ---
 paths:
-  - "**/*.py"
+  - '**/*.py'
 ---
+
 # Python rules
 
 - Prefer clear module boundaries and explicit imports.

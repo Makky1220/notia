@@ -16,23 +16,23 @@ Each event is one JSON line appended to a per-task file under `events/`.
 
 ### Fields
 
-| Field | Type | Required | Values / Notes |
-|-------|------|----------|----------------|
-| `schema` | integer | yes | Always `1` for schema v1. Bumps on breaking change. |
-| `ts` | string | yes | ISO8601 UTC timestamp (e.g. `2026-07-13T01:23:45Z`). |
-| `run_id` | string | historical for `source:pipeline`; optional for `source:skill\|backfill` | Per-pipeline-invocation identifier (`<ts>-<pid>`). Historically constant across all events in one `ralph-pipeline.sh` run (that writer is retired). Omitted when written by a skill agent or by `ralph insights backfill` (no single run context). |
-| `slug` | string | yes | Task slug (matches plan file basename, e.g. `ralph-insights`). |
-| `flow` | string | yes | `standard` or `loop`. `loop` is historical only (written by the retired Ralph Loop pipeline). All current skill-emitted events use `standard`. |
-| `phase` | string | yes | Phase name: `implement`, `self_review`, `verify`, `test`, `sync_docs`, `cross_review`, `pr`. |
-| `cycle` | integer | yes | 1-based outer cycle number. Default: `1` when `--cycle` is omitted from `insights-append.sh`. |
-| `verdict` | string | yes | `pass`, `fail`, `complete`, `action_required`, or `n/a`. |
-| `findings` | object | yes | `{"critical": N, "high": N, "medium": N, "low": N}`. Use `0` for phases where findings are not applicable. |
-| `triage` | object | yes | `{"action_required": N, "worth_considering": N, "dismissed": N}`. Use `0` for non-cross-review phases. |
-| `driver` | string | historical for `source:pipeline`; optional for `source:skill\|backfill` | `claude` or `codex`. Only ever emitted by the retired pipeline writer; current skill-emitted events omit it. |
-| `requested_model` | string | historical for `source:pipeline`; optional for `source:skill\|backfill` | Model requested for this phase (e.g. `sonnet`, `opus`). Historical field, see `driver`. |
-| `effective_model` | string | historical for `source:pipeline`; optional for `source:skill\|backfill` | Model actually used. Equals `requested_model` for the Claude driver; `codex-default` for the Codex driver. Historical field, see `driver`. |
-| `honored` | boolean | historical for `source:pipeline`; optional for `source:skill\|backfill` | `true` if `effective_model == requested_model`. `false` for Codex driver (known gap). Historical field, see `driver`. |
-| `source` | string | yes | `pipeline` (historical only — written by the now-retired `ralph-pipeline.sh`), `skill` (written by a post-implementation skill agent — the only live writer today), or `backfill` (written by `ralph insights backfill`). |
+| Field             | Type    | Required                                                                | Values / Notes                                                                                                                                                                                                                                     |
+| ----------------- | ------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema`          | integer | yes                                                                     | Always `1` for schema v1. Bumps on breaking change.                                                                                                                                                                                                |
+| `ts`              | string  | yes                                                                     | ISO8601 UTC timestamp (e.g. `2026-07-13T01:23:45Z`).                                                                                                                                                                                               |
+| `run_id`          | string  | historical for `source:pipeline`; optional for `source:skill\|backfill` | Per-pipeline-invocation identifier (`<ts>-<pid>`). Historically constant across all events in one `ralph-pipeline.sh` run (that writer is retired). Omitted when written by a skill agent or by `ralph insights backfill` (no single run context). |
+| `slug`            | string  | yes                                                                     | Task slug (matches plan file basename, e.g. `ralph-insights`).                                                                                                                                                                                     |
+| `flow`            | string  | yes                                                                     | `standard` or `loop`. `loop` is historical only (written by the retired Ralph Loop pipeline). All current skill-emitted events use `standard`.                                                                                                     |
+| `phase`           | string  | yes                                                                     | Phase name: `implement`, `self_review`, `verify`, `test`, `sync_docs`, `cross_review`, `pr`.                                                                                                                                                       |
+| `cycle`           | integer | yes                                                                     | 1-based outer cycle number. Default: `1` when `--cycle` is omitted from `insights-append.sh`.                                                                                                                                                      |
+| `verdict`         | string  | yes                                                                     | `pass`, `fail`, `complete`, `action_required`, or `n/a`.                                                                                                                                                                                           |
+| `findings`        | object  | yes                                                                     | `{"critical": N, "high": N, "medium": N, "low": N}`. Use `0` for phases where findings are not applicable.                                                                                                                                         |
+| `triage`          | object  | yes                                                                     | `{"action_required": N, "worth_considering": N, "dismissed": N}`. Use `0` for non-cross-review phases.                                                                                                                                             |
+| `driver`          | string  | historical for `source:pipeline`; optional for `source:skill\|backfill` | `claude` or `codex`. Only ever emitted by the retired pipeline writer; current skill-emitted events omit it.                                                                                                                                       |
+| `requested_model` | string  | historical for `source:pipeline`; optional for `source:skill\|backfill` | Model requested for this phase (e.g. `sonnet`, `opus`). Historical field, see `driver`.                                                                                                                                                            |
+| `effective_model` | string  | historical for `source:pipeline`; optional for `source:skill\|backfill` | Model actually used. Equals `requested_model` for the Claude driver; `codex-default` for the Codex driver. Historical field, see `driver`.                                                                                                         |
+| `honored`         | boolean | historical for `source:pipeline`; optional for `source:skill\|backfill` | `true` if `effective_model == requested_model`. `false` for Codex driver (known gap). Historical field, see `driver`.                                                                                                                              |
+| `source`          | string  | yes                                                                     | `pipeline` (historical only — written by the now-retired `ralph-pipeline.sh`), `skill` (written by a post-implementation skill agent — the only live writer today), or `backfill` (written by `ralph insights backfill`).                          |
 
 ### Optional fields
 
@@ -44,8 +44,8 @@ Go readers must tolerate absent optional fields and unknown extra fields
 
 Events written by `ralph insights backfill` carry one additional field:
 
-| Field | Type | Notes |
-|-------|------|-------|
+| Field                | Type   | Notes                                                                                                                                                                                       |
+| -------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `source_report_path` | string | Absolute path to the source report file used for deduplication. Present only when `source == "backfill"`. Used as part of the dedup key (`source_report_path + ":" + phase + ":" + cycle`). |
 
 The `source_report_path` field is not emitted by pipeline or skill writers.
@@ -58,13 +58,40 @@ Cross-review triage reports may contain multiple pipeline cycles (each introduce
 Current live event (written by the `/self-review` skill):
 
 ```json
-{"schema":1,"ts":"2026-08-03T01:23:45Z","slug":"ralph-insights","flow":"standard","phase":"self_review","cycle":1,"verdict":"pass","findings":{"critical":0,"high":0,"medium":0,"low":0},"triage":{"action_required":0,"worth_considering":0,"dismissed":0},"source":"skill"}
+{
+  "schema": 1,
+  "ts": "2026-08-03T01:23:45Z",
+  "slug": "ralph-insights",
+  "flow": "standard",
+  "phase": "self_review",
+  "cycle": 1,
+  "verdict": "pass",
+  "findings": { "critical": 0, "high": 0, "medium": 0, "low": 0 },
+  "triage": { "action_required": 0, "worth_considering": 0, "dismissed": 0 },
+  "source": "skill"
+}
 ```
 
 Historical event (written by the now-retired `ralph-pipeline.sh`; still readable):
 
 ```json
-{"schema":1,"ts":"2026-07-13T01:23:45Z","run_id":"20260713T012345Z-12345","slug":"ralph-insights","flow":"loop","phase":"self_review","cycle":1,"verdict":"pass","findings":{"critical":0,"high":0,"medium":0,"low":0},"triage":{"action_required":0,"worth_considering":0,"dismissed":0},"driver":"claude","requested_model":"opus","effective_model":"opus","honored":true,"source":"pipeline"}
+{
+  "schema": 1,
+  "ts": "2026-07-13T01:23:45Z",
+  "run_id": "20260713T012345Z-12345",
+  "slug": "ralph-insights",
+  "flow": "loop",
+  "phase": "self_review",
+  "cycle": 1,
+  "verdict": "pass",
+  "findings": { "critical": 0, "high": 0, "medium": 0, "low": 0 },
+  "triage": { "action_required": 0, "worth_considering": 0, "dismissed": 0 },
+  "driver": "claude",
+  "requested_model": "opus",
+  "effective_model": "opus",
+  "honored": true,
+  "source": "pipeline"
+}
 ```
 
 ## File layout

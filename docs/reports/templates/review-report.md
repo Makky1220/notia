@@ -1,4 +1,4 @@
-# Review report: __TITLE__
+# Review report: **TITLE**
 
 - Date:
 - Plan:
@@ -10,7 +10,7 @@
 ## Findings
 
 | Severity | Area | Finding | Evidence | Recommendation |
-| --- | --- | --- | --- | --- |
+| -------- | ---- | ------- | -------- | -------------- |
 
 ## Positive notes
 

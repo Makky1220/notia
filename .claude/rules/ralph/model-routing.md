@@ -5,12 +5,12 @@ tasks. Delegation timing/order lives in `subagent-policy.md`.
 
 ## Tier table
 
-| Seat | Model | Examples |
-|------|-------|----------|
-| Orchestrator (main session) | session model (user's choice) | planning, decomposition, arbitration, final review |
-| Judgment seats | `opus` | security-sensitive review (`reviewer`), design trade-offs, ambiguous root-cause debugging |
-| Procedural seats | `sonnet` | scoped implementation, spec/static verification (`verifier`), test execution (`tester`), doc sync (`doc-maintainer`) |
-| Bulk mechanical work | `haiku` | grep/file inventory, log scanning, large read-only sweeps |
+| Seat                        | Model                         | Examples                                                                                                             |
+| --------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Orchestrator (main session) | session model (user's choice) | planning, decomposition, arbitration, final review                                                                   |
+| Judgment seats              | `opus`                        | security-sensitive review (`reviewer`), design trade-offs, ambiguous root-cause debugging                            |
+| Procedural seats            | `sonnet`                      | scoped implementation, spec/static verification (`verifier`), test execution (`tester`), doc sync (`doc-maintainer`) |
+| Bulk mechanical work        | `haiku`                       | grep/file inventory, log scanning, large read-only sweeps                                                            |
 
 Quality is preserved by plan artifacts, not by model tier: when delegating,
 the prompt must carry acceptance criteria, exact verification commands, and a
@@ -27,14 +27,14 @@ itself.
 
 **Structured handoff must carry:**
 
-| Field | Required content |
-|-------|-----------------|
-| Plan path | worktree-relative path to the active plan |
-| Slice objective | single-sentence goal |
-| Acceptance criteria | the ACs this slice addresses |
-| Files in scope | exact list; implementer stages only these paths |
-| Exact verification commands | copy-paste ready |
-| Commit message format | conventional format string |
+| Field                       | Required content                                |
+| --------------------------- | ----------------------------------------------- |
+| Plan path                   | worktree-relative path to the active plan       |
+| Slice objective             | single-sentence goal                            |
+| Acceptance criteria         | the ACs this slice addresses                    |
+| Files in scope              | exact list; implementer stages only these paths |
+| Exact verification commands | copy-paste ready                                |
+| Commit message format       | conventional format string                      |
 
 **Report contract (implementer → orchestrator):** changed files, decisions/deviations,
 verification evidence, commit-boundary evidence (`git status --porcelain` +

@@ -75,13 +75,13 @@ Markdownエディタ(CodeMirror 6)で `:` 入力をトリガーにgemojiショ�
 
 ## Impact
 
-| Target | Impact | Severity |
-|--------|--------|----------|
-| `src/renderer/src/hooks/useCodeMirror.ts` | autocompletion 拡張の追加 | medium |
-| `src/renderer/src/lib/`(新規) | 絵文字補完ソース構築ロジック | low |
-| `src/renderer/src/components/editor/Preview/Preview.tsx` | `.use(remarkGemoji)` の移動 | low |
-| `package.json` / `pnpm-lock.yaml` | 3 依存の明示的追加 | low |
-| `editor-theme.ts` または新規 CSS | ポップアップのテーマ調整 | low |
+| Target                                                   | Impact                       | Severity |
+| -------------------------------------------------------- | ---------------------------- | -------- |
+| `src/renderer/src/hooks/useCodeMirror.ts`                | autocompletion 拡張の追加    | medium   |
+| `src/renderer/src/lib/`(新規)                            | 絵文字補完ソース構築ロジック | low      |
+| `src/renderer/src/components/editor/Preview/Preview.tsx` | `.use(remarkGemoji)` の移動  | low      |
+| `package.json` / `pnpm-lock.yaml`                        | 3 依存の明示的追加           | low      |
+| `editor-theme.ts` または新規 CSS                         | ポップアップのテーマ調整     | low      |
 
 ## Dependencies
 
@@ -104,22 +104,22 @@ Markdownエディタ(CodeMirror 6)で `:` 入力をトリガーにgemojiショ�
 
 ### Alternatives considered and trade-offs
 
-| Option | Pros | Cons | Adopted |
-|--------|------|------|---------|
-| 挿入形式: ショートコード `:smile:` | GitHub 互換、ソース/diff 可読性 | プレビュー変換が必要 | ✅ |
-| 挿入形式: Unicode 直接 😀 | プレビュー変換不要 | ソース可読性低下 | ❌ |
-| 挿入形式: 設定で切替 | 柔軟 | MVP としては過剰 | ❌ |
-| マッチング: 前方+部分一致 | 予測可能で十分便利 | - | ✅ |
-| マッチング: fuzzy | 高ヒット率 | ノイズ・複雑化 | ❌ |
-| 適用範囲: コード内も有効 | シンプル | コード内で補完が出る(害小) | ✅ |
-| 適用範囲: syntax tree で無効化 | 正確 | 実装複雑化 | ❌ |
+| Option                             | Pros                            | Cons                       | Adopted |
+| ---------------------------------- | ------------------------------- | -------------------------- | ------- |
+| 挿入形式: ショートコード `:smile:` | GitHub 互換、ソース/diff 可読性 | プレビュー変換が必要       | ✅      |
+| 挿入形式: Unicode 直接 😀          | プレビュー変換不要              | ソース可読性低下           | ❌      |
+| 挿入形式: 設定で切替               | 柔軟                            | MVP としては過剰           | ❌      |
+| マッチング: 前方+部分一致          | 予測可能で十分便利              | -                          | ✅      |
+| マッチング: fuzzy                  | 高ヒット率                      | ノイズ・複雑化             | ❌      |
+| 適用範囲: コード内も有効           | シンプル                        | コード内で補完が出る(害小) | ✅      |
+| 適用範囲: syntax tree で無効化     | 正確                            | 実装複雑化                 | ❌      |
 
 ### 実測による検証(unified パイプライン、2026-08-23)
 
-| 配置 | 本文 `:smile:` | 時刻 `12:30` | インラインコード `` `:smile:` `` |
-|------|---------------|--------------|--------------------------------|
-| A: 現状(rehypeSanitize 後) | 😄 変換 | 保護 | **誤変換される** |
-| B: 推奨(remarkRehype 前) | 😄 変換 | 保護 | リテラル保持 |
+| 配置                       | 本文 `:smile:` | 時刻 `12:30` | インラインコード `` `:smile:` `` |
+| -------------------------- | -------------- | ------------ | -------------------------------- |
+| A: 現状(rehypeSanitize 後) | 😄 変換        | 保護         | **誤変換される**                 |
+| B: 推奨(remarkRehype 前)   | 😄 変換        | 保護         | リテラル保持                     |
 
 ## Security considerations
 

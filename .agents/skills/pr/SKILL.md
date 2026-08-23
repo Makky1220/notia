@@ -2,6 +2,7 @@
 name: pr
 description: Create a pull request after self-review, verify, and test pass. Handles branch push, PR creation, plan archiving, and hand-off. Invoke automatically after /cross-review completes (or is skipped), when self-review, verify, and test reports all exist with passing verdicts.
 ---
+
 Create a PR to hand off completed work for human review and merge.
 
 ## Pre-checks
@@ -61,13 +62,13 @@ Do NOT present the PR as complete unless ALL of the following are true:
 This skill runs under both Claude Code and Codex. The execution mode follows
 the conventions in AGENTS.md and `.codex/AGENTS.override.md`.
 
-| Aspect | Claude Code | Codex |
-|--------|-------------|-------|
-| Skill invocation | `/skill-name` slash command | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
-| Skill body path | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
-| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates | `.codex/agents/` custom agents when a policy delegates |
-| Structured prompts | `AskUserQuestion` | Numbered options printed to stdout, awaiting a digit reply |
-| Artifacts | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic) |
+| Aspect             | Claude Code                                            | Codex                                                                                                   |
+| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Skill invocation   | `/skill-name` slash command                            | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
+| Skill body path    | `.claude/skills/<name>/SKILL.md`                       | `.agents/skills/<name>/SKILL.md`                                                                        |
+| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates      | `.codex/agents/` custom agents when a policy delegates                                                  |
+| Structured prompts | `AskUserQuestion`                                      | Numbered options printed to stdout, awaiting a digit reply                                              |
+| Artifacts          | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic)                                                                                     |
 
 The drift check (`./scripts/check-skill-sync.sh`) cross-checks both bodies and
 invocation metadata — editing only one side will fail CI.

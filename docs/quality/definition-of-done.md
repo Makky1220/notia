@@ -45,6 +45,7 @@ status, manifest events, watchdog alerts).
 ## For risky or broad changes
 
 Add:
+
 - [ ] Walkthrough included in PR or `docs/reports/`
 - [ ] Rollback note or recovery path
 - [ ] Known follow-ups or tech debt recorded

@@ -1,4 +1,4 @@
-# Walkthrough: __TITLE__
+# Walkthrough: **TITLE**
 
 - Date:
 - Plan:

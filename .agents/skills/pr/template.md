@@ -42,7 +42,7 @@
 ## Related links
 
 - Plan: `docs/plans/archive/<slug>.md`
-- Closes #__ISSUE__
+- Closes #**ISSUE**
 
 <!--
 Issue reference rule:

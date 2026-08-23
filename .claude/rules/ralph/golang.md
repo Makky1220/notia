@@ -1,9 +1,10 @@
 ---
 paths:
-  - "**/*.go"
-  - "go.mod"
-  - "go.sum"
+  - '**/*.go'
+  - 'go.mod'
+  - 'go.sum'
 ---
+
 # Go rules
 
 - Prefer flat package layouts with clear naming over deep nesting.

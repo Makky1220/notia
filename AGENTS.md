@@ -16,9 +16,11 @@
 - **Lint**: `pnpm run lint`
 
 <!-- BEGIN RALPH MANAGED (ralph:agents-md) -->
+
 ## Mission
 
 Build coding-agent workflows that are:
+
 - reliable
 - inspectable
 - evidence-backed

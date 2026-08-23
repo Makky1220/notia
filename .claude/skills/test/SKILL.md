@@ -3,6 +3,7 @@ name: test
 description: Run behavioral tests (unit, integration, regression) and produce a test report. Tests must pass before PR creation. Invoke automatically after /verify completes.
 allowed-tools: Read, Grep, Glob, Bash, Write
 ---
+
 Run tests and write a report to `docs/reports/`.
 
 ## Preferred flow
@@ -26,6 +27,7 @@ Run tests and write a report to `docs/reports/`.
 ## Gate
 
 **Tests must pass before PR creation.** If any test fails:
+
 - Record the failure in the report
 - Do NOT proceed to /pr
 - Propose a fix or flag the failure for human decision
@@ -46,6 +48,7 @@ Run tests and write a report to `docs/reports/`.
 ## Insight event (best-effort)
 
 After writing the report, append one insight event (errors are non-fatal):
+
 ```
 ./scripts/insights-append.sh --slug <slug> --flow standard --phase test \
   --verdict <pass|fail> --source skill || true
@@ -56,13 +59,13 @@ After writing the report, append one insight event (errors are non-fatal):
 This skill runs under both Claude Code and Codex. The execution mode follows
 the conventions in AGENTS.md and `.codex/AGENTS.override.md`.
 
-| Aspect | Claude Code | Codex |
-|--------|-------------|-------|
-| Skill invocation | `/skill-name` slash command | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
-| Skill body path | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
-| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates | `.codex/agents/` custom agents when a policy delegates |
-| Structured prompts | `AskUserQuestion` | Numbered options printed to stdout, awaiting a digit reply |
-| Artifacts | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic) |
+| Aspect             | Claude Code                                            | Codex                                                                                                   |
+| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Skill invocation   | `/skill-name` slash command                            | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
+| Skill body path    | `.claude/skills/<name>/SKILL.md`                       | `.agents/skills/<name>/SKILL.md`                                                                        |
+| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates      | `.codex/agents/` custom agents when a policy delegates                                                  |
+| Structured prompts | `AskUserQuestion`                                      | Numbered options printed to stdout, awaiting a digit reply                                              |
+| Artifacts          | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic)                                                                                     |
 
 The drift check (`./scripts/check-skill-sync.sh`) cross-checks both bodies and
 invocation metadata — editing only one side will fail CI.

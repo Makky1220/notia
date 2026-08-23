@@ -1,4 +1,4 @@
-# Test report: __TITLE__
+# Test report: **TITLE**
 
 - Date:
 - Plan:
@@ -9,7 +9,7 @@
 ## Test execution
 
 | Suite / Command | Tests | Passed | Failed | Skipped | Duration |
-| --- | --- | --- | --- | --- | --- |
+| --------------- | ----- | ------ | ------ | ------- | -------- |
 
 ## Coverage
 
@@ -21,12 +21,12 @@
 ## Failure analysis
 
 | Test | Error | Root cause | Proposed fix |
-| --- | --- | --- | --- |
+| ---- | ----- | ---------- | ------------ |
 
 ## Regression checks
 
 | Previously broken behavior | Status | Evidence |
-| --- | --- | --- |
+| -------------------------- | ------ | -------- |
 
 ## Test gaps
 

@@ -37,14 +37,14 @@ Markdownエディタ(CodeMirror 6)で `:` 入力をトリガーにgemojiショ�
 
 ## Affected areas
 
-| Target | Change |
-|--------|--------|
-| `package.json` / `pnpm-lock.yaml` | 3 依存の明示的追加 |
-| `src/renderer/src/components/editor/Preview/Preview.tsx` | `.use(remarkGemoji)` 移動 |
-| `src/renderer/src/lib/`(新規) | 絵文字補完ソース構築ロジック |
-| `src/renderer/src/hooks/useCodeMirror.ts` | autocompletion 拡張登録 |
-| `src/renderer/src/components/editor/editor-theme.ts`(または新規CSS) | ポップアップテーマ |
-| `src/renderer/src/components/editor/Editor/Editor.stories.tsx` | インタラクションテスト |
+| Target                                                              | Change                       |
+| ------------------------------------------------------------------- | ---------------------------- |
+| `package.json` / `pnpm-lock.yaml`                                   | 3 依存の明示的追加           |
+| `src/renderer/src/components/editor/Preview/Preview.tsx`            | `.use(remarkGemoji)` 移動    |
+| `src/renderer/src/lib/`(新規)                                       | 絵文字補完ソース構築ロジック |
+| `src/renderer/src/hooks/useCodeMirror.ts`                           | autocompletion 拡張登録      |
+| `src/renderer/src/components/editor/editor-theme.ts`(または新規CSS) | ポップアップテーマ           |
+| `src/renderer/src/components/editor/Editor/Editor.stories.tsx`      | インタラクションテスト       |
 
 ## Design decisions
 
@@ -90,13 +90,13 @@ spec の受け入れ基準を引き継ぐ:
 
 ## Risks and mitigations
 
-| Risk | Impact | Mitigation |
-|------|--------|------------|
-| bundle サイズ増(~200KB) | 起動時間わずかに増加 | 許容を明記。将来 dynamic import 化は別課題 |
-| プラグイン移動により既存ノートの見え方が変わる(インラインコード内ショートコードが絵文字→リテラルへ) | 表示修正(バグ修正として意図的) | PR 説明に明記 |
-| main が既にクリーンインストール破損状態 | 他開発者の環境構築失敗 | スライス1を最優先で修正 |
-| ポップアップのテーマ不整合/z-index 問題 | UI 品質低下 | editor-theme で変数指定し Story で目視確認 |
-| 候補数が多く入力中のパフォーマンス低下 | 体験劣化 | CM 標準の maxRenderedOptions とフィルタで抑制、必要なら計測 |
+| Risk                                                                                                | Impact                         | Mitigation                                                  |
+| --------------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------- |
+| bundle サイズ増(~200KB)                                                                             | 起動時間わずかに増加           | 許容を明記。将来 dynamic import 化は別課題                  |
+| プラグイン移動により既存ノートの見え方が変わる(インラインコード内ショートコードが絵文字→リテラルへ) | 表示修正(バグ修正として意図的) | PR 説明に明記                                               |
+| main が既にクリーンインストール破損状態                                                             | 他開発者の環境構築失敗         | スライス1を最優先で修正                                     |
+| ポップアップのテーマ不整合/z-index 問題                                                             | UI 品質低下                    | editor-theme で変数指定し Story で目視確認                  |
+| 候補数が多く入力中のパフォーマンス低下                                                              | 体験劣化                       | CM 標準の maxRenderedOptions とフィルタで抑制、必要なら計測 |
 
 ## Rollout or rollback notes
 
