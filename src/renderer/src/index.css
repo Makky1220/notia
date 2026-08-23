@@ -69,9 +69,6 @@
     --app-font-editor:
       ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas,
       'Liberation Mono', monospace;
-    --app-font-mono:
-      ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas,
-      'Liberation Mono', monospace;
     --app-editor-font-size: 14px;
   }
 
