@@ -51,6 +51,28 @@ export const codeEditorTheme = EditorView.theme({
       scrollbarColor: 'var(--app-text-secondary) transparent',
     },
   },
+  '.cm-tooltip.cm-tooltip-autocomplete': {
+    border: '1px solid var(--app-border-strong)',
+    borderRadius: '6px',
+    backgroundColor: 'var(--app-surface)',
+    color: 'var(--app-text-primary)',
+    overflow: 'hidden',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': {
+    fontFamily: 'var(--app-font-ui)',
+    maxHeight: '16em',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
+    padding: '3px 8px',
+    lineHeight: '1.5',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': {
+    backgroundColor: 'var(--app-surface-hover)',
+    color: 'var(--app-text-primary)',
+  },
+  '.cm-completionLabel': {
+    color: 'var(--app-text-primary)',
+  },
 });
 
 export const editorHighlightStyle = HighlightStyle.define([
