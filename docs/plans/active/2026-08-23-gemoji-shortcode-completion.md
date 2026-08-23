@@ -115,7 +115,7 @@ spec の受け入れ基準を引き継ぐ:
 ## Progress checklist
 
 - [x] Plan reviewed
-- [x] Branch created (docs/spec-gemoji-shortcode-completion)
+- [x] Branch created (feat/gemoji-shortcode-completion)
 - [x] Implementation started(スライス1〜4 完了、コミット 3d69b38 / 56198b3 / 8c40d21 / 14e5478)
 - [x] Review artifact created(docs/reports/self-review-2026-08-23-gemoji-shortcode-completion.md)
 - [x] Verification artifact created(docs/reports/verify-2026-08-23-gemoji-shortcode-completion.md)
