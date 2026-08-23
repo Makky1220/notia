@@ -2,6 +2,7 @@
 name: plan
 description: Create or refresh a scoped implementation plan before risky, ambiguous, long-running, or multi-file work. Accepts an optional GitHub issue number or URL for context pre-fill. Resolves high-leverage implementation forks with the user before finalizing. Ensures a clean-base task worktree before writing plan artifacts.
 ---
+
 Create or update a plan in `docs/plans/active/` from an isolated task
 worktree.
 
@@ -66,15 +67,15 @@ worktree.
     a. Run `./scripts/codex-check.sh` via Bash.
     b. If exit 1 (not available): note "Codex not available — skipping plan advisory" and proceed to completion.
     c. If exit 0 (available): invoke Codex to adversarially review the plan via Bash:
-       `codex exec --sandbox read-only "You are an adversarial plan reviewer. Your job is to break confidence in this plan, not to validate it. Default to skepticism — assume the plan can fail in subtle, high-cost ways until evidence says otherwise. Review for: (1) blind spots and missing risks — what failure modes are not addressed? (2) scope concerns — too broad, too narrow, or poorly bounded? (3) acceptance criteria gaps — can each criterion be verified deterministically? (4) design decision weaknesses — are there simpler or safer alternatives? (5) rollback and partial-failure scenarios — what happens if implementation stalls halfway? Report only material findings. Each finding must answer: What can go wrong? Why is this plan vulnerable? What is the likely impact? What concrete change would reduce the risk? Number each finding with severity [HIGH/MEDIUM/LOW]. Prefer one strong finding over several weak ones. If the plan looks solid, say so directly with no findings. Here is the plan file to review: docs/plans/active/<plan-file>"`
+    `codex exec --sandbox read-only "You are an adversarial plan reviewer. Your job is to break confidence in this plan, not to validate it. Default to skepticism — assume the plan can fail in subtle, high-cost ways until evidence says otherwise. Review for: (1) blind spots and missing risks — what failure modes are not addressed? (2) scope concerns — too broad, too narrow, or poorly bounded? (3) acceptance criteria gaps — can each criterion be verified deterministically? (4) design decision weaknesses — are there simpler or safer alternatives? (5) rollback and partial-failure scenarios — what happens if implementation stalls halfway? Report only material findings. Each finding must answer: What can go wrong? Why is this plan vulnerable? What is the likely impact? What concrete change would reduce the risk? Number each finding with severity [HIGH/MEDIUM/LOW]. Prefer one strong finding over several weak ones. If the plan looks solid, say so directly with no findings. Here is the plan file to review: docs/plans/active/<plan-file>"`
     d. Present Codex findings to the user as a numbered list.
     e. If Codex returned no actionable findings: note "Codex: no findings" and proceed to completion.
     f. If findings exist, use AskUserQuestion:
-       - Question: "Codex returned findings on the plan. How do you want to proceed?"
-       - Options:
-         1. Update plan — edit plan per relevant findings, then re-display
-         2. Acknowledge findings, continue — proceed without changes
-    g. After user decision, state that `/work` is the next skill to invoke.
+    - Question: "Codex returned findings on the plan. How do you want to proceed?"
+    - Options:
+      1. Update plan — edit plan per relevant findings, then re-display
+      2. Acknowledge findings, continue — proceed without changes
+         g. After user decision, state that `/work` is the next skill to invoke.
 
 ## Output
 
@@ -97,13 +98,13 @@ Before asking the user for confirmation or choices during planning, first check 
 This skill runs under both Claude Code and Codex. The execution mode follows
 the conventions in AGENTS.md and `.codex/AGENTS.override.md`.
 
-| Aspect | Claude Code | Codex |
-|--------|-------------|-------|
-| Skill invocation | `/skill-name` slash command | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
-| Skill body path | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
-| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates | `.codex/agents/` custom agents when a policy delegates |
-| Structured prompts | `AskUserQuestion` | Numbered options printed to stdout, awaiting a digit reply |
-| Artifacts | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic) |
+| Aspect             | Claude Code                                            | Codex                                                                                                   |
+| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Skill invocation   | `/skill-name` slash command                            | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
+| Skill body path    | `.claude/skills/<name>/SKILL.md`                       | `.agents/skills/<name>/SKILL.md`                                                                        |
+| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates      | `.codex/agents/` custom agents when a policy delegates                                                  |
+| Structured prompts | `AskUserQuestion`                                      | Numbered options printed to stdout, awaiting a digit reply                                              |
+| Artifacts          | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic)                                                                                     |
 
 The drift check (`./scripts/check-skill-sync.sh`) cross-checks both bodies and
 invocation metadata — editing only one side will fail CI.

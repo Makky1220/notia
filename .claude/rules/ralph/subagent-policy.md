@@ -7,12 +7,12 @@ When and how to delegate work to subagents. Pipeline order is defined in `post-i
 After `/work` completes, run the post-implementation pipeline through the
 phase-specific subagents below:
 
-| Step | Subagent | Skill | Purpose |
-|------|----------|-------|---------|
-| 1 | `reviewer` | `/self-review` | Diff quality |
-| 2 | `verifier` | `/verify` | Spec compliance + static analysis |
-| 3 | `tester` | `/test` | Behavioral tests |
-| 4 | `doc-maintainer` | `/sync-docs` | Documentation sync |
+| Step | Subagent         | Skill          | Purpose                           |
+| ---- | ---------------- | -------------- | --------------------------------- |
+| 1    | `reviewer`       | `/self-review` | Diff quality                      |
+| 2    | `verifier`       | `/verify`      | Spec compliance + static analysis |
+| 3    | `tester`         | `/test`        | Behavioral tests                  |
+| 4    | `doc-maintainer` | `/sync-docs`   | Documentation sync                |
 
 Steps 1–3 run sequentially (output of one informs the next). Step 4 runs after
 tests pass. After step 4, `/cross-review` runs inline (optional), then `/pr`.
@@ -75,7 +75,7 @@ whether slices were delegated or implemented inline.
 
 ## Cross-review triage — always inline
 
-`/cross-review` triage runs in the main context (not delegated to a subagent) because triage accuracy depends on implementation context — knowing *why* the code was written that way, what design decisions were made, what the plan's non-goals are, and what the self-review already addressed. A subagent would lack this context and produce unreliable classifications (more false negatives in DISMISSED, more false positives in ACTION_REQUIRED).
+`/cross-review` triage runs in the main context (not delegated to a subagent) because triage accuracy depends on implementation context — knowing _why_ the code was written that way, what design decisions were made, what the plan's non-goals are, and what the self-review already addressed. A subagent would lack this context and produce unreliable classifications (more false negatives in DISMISSED, more false positives in ACTION_REQUIRED).
 
 The triage step reads existing artifacts (plan, self-review report, verify report) and produces `docs/reports/cross-review-triage-<slug>.md`. No new subagent definition is needed.
 

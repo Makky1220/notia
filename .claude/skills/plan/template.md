@@ -1,11 +1,11 @@
-# __TITLE__
+# **TITLE**
 
 - Status: Draft
 - Owner: Claude Code
-- Date: __DATE__
-- Related request: __REQUEST__
-- Related issue: __ISSUE__
-- Type: __TYPE__
+- Date: **DATE**
+- Related request: **REQUEST**
+- Related issue: **ISSUE**
+- Type: **TYPE**
 - Branch: TBD
 
 ## Objective

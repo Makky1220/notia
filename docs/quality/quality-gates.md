@@ -3,6 +3,7 @@
 ## Inner loop: fast and local
 
 Use these for rapid feedback:
+
 - hook guardrails
 - targeted linting
 - targeted type checks
@@ -12,6 +13,7 @@ Use these for rapid feedback:
 ## Outer loop: stricter and broader
 
 Use these in CI or later-stage review:
+
 - wider test suites
 - integration and e2e checks (when implemented)
 - architecture or structure checks
@@ -29,6 +31,7 @@ Use these in CI or later-stage review:
 - plan and docs sync if behavior changed
 
 `run-static-verify.sh` and `run-test.sh` must stay non-overlapping:
+
 - static mode runs format checks, linters, static analyzers, type checks,
   syntax checks, and drift checks; it must not run behavioral tests
 - test mode runs behavioral unit, integration, and regression tests; it must not
@@ -54,6 +57,7 @@ Use these in CI or later-stage review:
 ### Not yet implemented in CI
 
 The following are aspirational gates listed for future adoption:
+
 - broader test coverage (unit, integration, e2e)
 - dependency vulnerability scans and broader security scans beyond secret leak detection
 - org or repo-specific policy checks
@@ -63,12 +67,12 @@ The following are aspirational gates listed for future adoption:
 Autonomous multi-seat execution (org runtime, `ralph org` verbs) enforces its
 own gates deterministically, independent of any LLM judgment:
 
-| Gate | Mechanism | On failure |
-|------|-----------|------------|
-| Envelope validation | model pool / role pool / `max_seats` checked by `ralph org spawn` | Spawn rejected, recorded in manifest |
-| Budget enforcement | wall-clock and fix-round ceilings enforced by the watchdog pulse layer | Seat cut off without LLM judgment, manifest event + lead notification |
-| Quality pipeline gate | impl exit checks → QA (`run-static-verify.sh` / `run-test.sh`) → reviewer → lead arbitration | QA fail routes back to impl before reviewer sees it |
-| Fix-round cap | envelope-enforced ceiling on reviewer↔impl rounds | Cap reached routes to lead arbitration instead of auto-continuing |
+| Gate                  | Mechanism                                                                                    | On failure                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Envelope validation   | model pool / role pool / `max_seats` checked by `ralph org spawn`                            | Spawn rejected, recorded in manifest                                  |
+| Budget enforcement    | wall-clock and fix-round ceilings enforced by the watchdog pulse layer                       | Seat cut off without LLM judgment, manifest event + lead notification |
+| Quality pipeline gate | impl exit checks → QA (`run-static-verify.sh` / `run-test.sh`) → reviewer → lead arbitration | QA fail routes back to impl before reviewer sees it                   |
+| Fix-round cap         | envelope-enforced ceiling on reviewer↔impl rounds                                            | Cap reached routes to lead arbitration instead of auto-continuing     |
 
 See `.claude/rules/ralph/agent-messaging.md` for the org runtime protocol and
 `.harness/state/org/manifest.jsonl` for the append-only audit trail.

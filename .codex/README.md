@@ -18,6 +18,7 @@ the same artifacts no matter which agent drove the work.
 
    Without trust, `model`, `sandbox_mode`, `approval_policy`, and project
    hooks are silently ignored.
+
 3. **Verify the setup**:
 
    ```sh
@@ -49,13 +50,13 @@ will not run the ralph skill.
 
 ## How Codex differs from Claude Code in this harness
 
-| Concern | Claude Code | Codex |
-|---------|-------------|-------|
-| Skill invocation | `/skill-name` slash | `$skill-name` mention or `/skills` menu |
-| Subagents in `/work` post-impl | `Task(subagent_type=...)` calls | `.codex/agents/` custom agents with the same phase roles |
-| Interactive choices | `AskUserQuestion` | Numbered prompt + single-digit reply |
-| Cross-model second opinion | `/cross-review` calls `codex exec review` | `/cross-review` calls `claude -p` |
-| Org seat permission policy | `ralph.toml` `[org.permissions] default = "autonomous"` (or `"edits"` / `"guarded"`; per-role overrides supported) | same enum, mapped to Codex's own `sandbox_mode` + `approval_policy` flags |
+| Concern                        | Claude Code                                                                                                        | Codex                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Skill invocation               | `/skill-name` slash                                                                                                | `$skill-name` mention or `/skills` menu                                   |
+| Subagents in `/work` post-impl | `Task(subagent_type=...)` calls                                                                                    | `.codex/agents/` custom agents with the same phase roles                  |
+| Interactive choices            | `AskUserQuestion`                                                                                                  | Numbered prompt + single-digit reply                                      |
+| Cross-model second opinion     | `/cross-review` calls `codex exec review`                                                                          | `/cross-review` calls `claude -p`                                         |
+| Org seat permission policy     | `ralph.toml` `[org.permissions] default = "autonomous"` (or `"edits"` / `"guarded"`; per-role overrides supported) | same enum, mapped to Codex's own `sandbox_mode` + `approval_policy` flags |
 
 `scripts/check-skill-sync.sh` keeps the `.claude/skills/` and `.agents/skills/`
 trees in lock-step. CI fails on drift, so fix both sides whenever you change

@@ -15,14 +15,14 @@ No step may be skipped. If any step triggers a fix-and-revalidate cycle (e.g., c
 Both Claude Code and Codex run the same canonical order, but the execution
 model differs:
 
-| Step | Claude Code (`/work`) | Codex |
-|------|------------------------|-------|
-| `/self-review` | `Task(subagent_type="reviewer")` | `.codex/agents/reviewer.toml` custom agent |
-| `/verify` | `Task(subagent_type="verifier")` | `.codex/agents/verifier.toml` custom agent |
-| `/test` | `Task(subagent_type="tester")` | `.codex/agents/tester.toml` custom agent |
-| `/sync-docs` | `Task(subagent_type="doc-maintainer")` | `.codex/agents/doc-maintainer.toml` custom agent |
-| `/cross-review` | inline; calls `codex exec review` | inline; calls `claude -p` reviewer prompt |
-| `/pr` | inline | inline |
+| Step            | Claude Code (`/work`)                  | Codex                                            |
+| --------------- | -------------------------------------- | ------------------------------------------------ |
+| `/self-review`  | `Task(subagent_type="reviewer")`       | `.codex/agents/reviewer.toml` custom agent       |
+| `/verify`       | `Task(subagent_type="verifier")`       | `.codex/agents/verifier.toml` custom agent       |
+| `/test`         | `Task(subagent_type="tester")`         | `.codex/agents/tester.toml` custom agent         |
+| `/sync-docs`    | `Task(subagent_type="doc-maintainer")` | `.codex/agents/doc-maintainer.toml` custom agent |
+| `/cross-review` | inline; calls `codex exec review`      | inline; calls `claude -p` reviewer prompt        |
+| `/pr`           | inline                                 | inline                                           |
 
 Reports go to `docs/reports/` (CLI-neutral path) so the pipeline cycle counter
 and PR pre-checks behave identically. The driver detection used by
@@ -30,14 +30,14 @@ and PR pre-checks behave identically. The driver detection used by
 
 ## Step responsibilities
 
-| Step | Agent | Purpose | Stop condition |
-|------|-------|---------|----------------|
-| `/self-review` | `reviewer` | Diff quality only; no tests/static/spec/doc-drift/broad audit | CRITICAL findings |
-| `/verify` | `verifier` | Spec compliance + static analysis via `./scripts/run-static-verify.sh`; changed-language scope by default; no tests | Fail verdict |
-| `/test` | `tester` | Behavioral tests via `./scripts/run-test.sh`; changed-language scope by default; no static analysis | Fail verdict |
-| `/sync-docs` | `doc-maintainer` | Documentation sync | — |
-| `/cross-review` | inline | Cross-model second opinion using pinned plan/worktree state | ACTION_REQUIRED triggers re-run |
-| `/pr` | inline | PR creation + plan archival + task worktree/local branch cleanup | — |
+| Step            | Agent            | Purpose                                                                                                             | Stop condition                  |
+| --------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `/self-review`  | `reviewer`       | Diff quality only; no tests/static/spec/doc-drift/broad audit                                                       | CRITICAL findings               |
+| `/verify`       | `verifier`       | Spec compliance + static analysis via `./scripts/run-static-verify.sh`; changed-language scope by default; no tests | Fail verdict                    |
+| `/test`         | `tester`         | Behavioral tests via `./scripts/run-test.sh`; changed-language scope by default; no static analysis                 | Fail verdict                    |
+| `/sync-docs`    | `doc-maintainer` | Documentation sync                                                                                                  | —                               |
+| `/cross-review` | inline           | Cross-model second opinion using pinned plan/worktree state                                                         | ACTION_REQUIRED triggers re-run |
+| `/pr`           | inline           | PR creation + plan archival + task worktree/local branch cleanup                                                    | —                               |
 
 ## Re-run after cross-review ACTION_REQUIRED fix
 
@@ -62,6 +62,7 @@ See `.claude/rules/ralph/subagent-policy.md` for execution model details.
 ## Where this order is referenced
 
 If you update this order, update all of these locations:
+
 - `.claude/skills/work/SKILL.md` (Step 13)
 - `.claude/skills/cross-review/SKILL.md` (Case A and Case B re-run)
 - `.claude/rules/ralph/subagent-policy.md` (Post-implementation pipeline table)

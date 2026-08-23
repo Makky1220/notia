@@ -29,9 +29,9 @@ export const Preview = ({ doc, onCheckboxToggle }: Props) => {
         const file = await unified()
           .use(remarkParse)
           .use(remarkGfm)
+          .use(remarkGemoji)
           .use(remarkRehype)
           .use(rehypeSanitize)
-          .use(remarkGemoji)
           .use(rehypeKatex)
           .use(rehypeTaskCheckbox)
           .use(rehypeReact, {

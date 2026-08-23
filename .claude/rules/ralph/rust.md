@@ -1,8 +1,9 @@
 ---
 paths:
-  - "**/*.rs"
-  - "Cargo.toml"
+  - '**/*.rs'
+  - 'Cargo.toml'
 ---
+
 # Rust rules
 
 - Keep ownership and error boundaries explicit.

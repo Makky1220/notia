@@ -8,6 +8,7 @@ description: >
   Findings are triaged by the driving CLI using implementation context before
   presentation to the user.
 ---
+
 Provide a cross-model second opinion on the current diff before PR creation.
 
 ## Goals
@@ -21,12 +22,12 @@ Provide a cross-model second opinion on the current diff before PR creation.
 
 1. **Resolve active plan identity and read cycle counter** (standard flow cap enforcement):
    a. Read `.harness/state/standard-pipeline/active-plan.json` to get the pinned plan path.
-      - **If present**: proceed to step 1.b (persisted-identity mode).
-      - **If missing**: warn the user and continue in **fallback mode** — no persisted identity. In fallback mode: skip step 1.b entirely (do NOT read or create `cycle-count.json`, to avoid reusing stale counters from other plans or leaking orphan state) and set `cycle=1`, `cap=∞` for step 7 (cap cannot be enforced).
-   b. (Persisted-identity mode only) Confirm `active-plan.json` includes the task worktree metadata written by `/work`: `plan_path`, `worktree_path`, `branch`, and `worktree_state_id`. If `plan_path` no longer exists, try `./scripts/ralph-worktree.sh resume --id <worktree_state_id>` and recover the plan from the recorded canonical reference before falling back. Do not rescan `docs/plans/active/` while valid pinned state exists.
-   c. (Persisted-identity mode only) Read `.harness/state/standard-pipeline/cycle-count.json`. If its `plan_path` matches `active-plan.json`, use its `cycle`. If missing, initialize `{"plan_path": "<path>", "cycle": 1}` (first /cross-review run of this plan). If its `plan_path` does **not** match, warn and treat as fallback mode for this run (do not overwrite — `/work` is responsible for resolving mismatched state).
-   d. Read `RALPH_STANDARD_MAX_PIPELINE_CYCLES` by sourcing `./scripts/ralph-config.sh` in a subshell (default `2`).
-   e. Record the current cycle number and the cap for use in Step 7.
+   - **If present**: proceed to step 1.b (persisted-identity mode).
+   - **If missing**: warn the user and continue in **fallback mode** — no persisted identity. In fallback mode: skip step 1.b entirely (do NOT read or create `cycle-count.json`, to avoid reusing stale counters from other plans or leaking orphan state) and set `cycle=1`, `cap=∞` for step 7 (cap cannot be enforced).
+     b. (Persisted-identity mode only) Confirm `active-plan.json` includes the task worktree metadata written by `/work`: `plan_path`, `worktree_path`, `branch`, and `worktree_state_id`. If `plan_path` no longer exists, try `./scripts/ralph-worktree.sh resume --id <worktree_state_id>` and recover the plan from the recorded canonical reference before falling back. Do not rescan `docs/plans/active/` while valid pinned state exists.
+     c. (Persisted-identity mode only) Read `.harness/state/standard-pipeline/cycle-count.json`. If its `plan_path` matches `active-plan.json`, use its `cycle`. If missing, initialize `{"plan_path": "<path>", "cycle": 1}` (first /cross-review run of this plan). If its `plan_path` does **not** match, warn and treat as fallback mode for this run (do not overwrite — `/work` is responsible for resolving mismatched state).
+     d. Read `RALPH_STANDARD_MAX_PIPELINE_CYCLES` by sourcing `./scripts/ralph-config.sh` in a subshell (default `2`).
+     e. Record the current cycle number and the cap for use in Step 7.
 
    **Hard prohibition**: Do NOT rediscover the plan by rescanning `docs/plans/active/` once `active-plan.json` exists. Always consume the persisted path and worktree state. This prevents cross-plan counter leakage when multiple plans coexist.
 
@@ -34,13 +35,13 @@ Provide a cross-model second opinion on the current diff before PR creation.
    The skill must call the CLI other than the one currently driving the work.
 
    a. **Determine driver**:
-      - **Explicit override**: read env `RALPH_PRIMARY_CLI`. Accepts `claude` or `codex` (case-insensitive). Anything else falls through to auto-detect.
-      - **Auto-detect** (when no override):
-        - If `which codex` succeeds AND `which claude` does not → driver = `codex`.
-        - If `which claude` succeeds AND `which codex` does not → driver = `claude`.
-        - If both succeed → driver = `claude` (back-compat default; the skill body originally only ran in Claude).
-        - If neither succeeds → skip with note "no review CLI available — proceeding to /pr".
-   b. **Determine reviewer**: source `scripts/xreview-helpers.sh` and call `pick_reviewer` with the driver from step 2.a to get the opposite CLI: `. scripts/xreview-helpers.sh; REVIEWER=$(pick_reviewer "$DRIVER")`. This keeps the "reviewer is always the driver's opposite" mapping in one grep-able, unit-tested place (`tests/test-xreview-helpers.sh`) instead of duplicating it inline.
+   - **Explicit override**: read env `RALPH_PRIMARY_CLI`. Accepts `claude` or `codex` (case-insensitive). Anything else falls through to auto-detect.
+   - **Auto-detect** (when no override):
+     - If `which codex` succeeds AND `which claude` does not → driver = `codex`.
+     - If `which claude` succeeds AND `which codex` does not → driver = `claude`.
+     - If both succeed → driver = `claude` (back-compat default; the skill body originally only ran in Claude).
+     - If neither succeeds → skip with note "no review CLI available — proceeding to /pr".
+       b. **Determine reviewer**: source `scripts/xreview-helpers.sh` and call `pick_reviewer` with the driver from step 2.a to get the opposite CLI: `. scripts/xreview-helpers.sh; REVIEWER=$(pick_reviewer "$DRIVER")`. This keeps the "reviewer is always the driver's opposite" mapping in one grep-able, unit-tested place (`tests/test-xreview-helpers.sh`) instead of duplicating it inline.
 
    Record the resolved driver and reviewer for the rest of the skill. Both must be reported in the triage report header.
 
@@ -58,7 +59,7 @@ Provide a cross-model second opinion on the current diff before PR creation.
    Both paths must produce findings with: severity (HIGH/MEDIUM/LOW), affected file/line refs, what-can-go-wrong, recommended fix.
 
 5. **Triage findings** (noise reduction):
-   Triage each finding using implementation context. This step runs inline (main context) because triage value depends on knowing *why* the code was written that way.
+   Triage each finding using implementation context. This step runs inline (main context) because triage value depends on knowing _why_ the code was written that way.
 
    **Load triage context:**
    - Read the active plan using the path recorded in `active-plan.json` from Step 1 — do not rescan `docs/plans/active/`. If `active-plan.json` is absent (fallback mode), use the path resolved in Step 1's fallback.
@@ -74,14 +75,15 @@ Provide a cross-model second opinion on the current diff before PR creation.
    - **Axis 2 — Worth fixing?**: Given the plan's scope, non-goals, existing mitigations (from self-review), and cost-benefit, should this be addressed now?
 
    **Classification rules:**
-   | Axis 1: Real issue | Axis 2: Worth fixing | Classification |
-   |---------------------|----------------------|----------------|
-   | Yes | Yes | `ACTION_REQUIRED` |
-   | Yes | Debatable | `WORTH_CONSIDERING` |
-   | Debatable | Yes | `WORTH_CONSIDERING` |
-   | Debatable | Debatable | `WORTH_CONSIDERING` |
-   | No | — | `DISMISSED` |
-   | — | No (out of scope, already addressed) | `DISMISSED` |
+
+   | Axis 1: Real issue | Axis 2: Worth fixing                 | Classification      |
+   | ------------------ | ------------------------------------ | ------------------- |
+   | Yes                | Yes                                  | `ACTION_REQUIRED`   |
+   | Yes                | Debatable                            | `WORTH_CONSIDERING` |
+   | Debatable          | Yes                                  | `WORTH_CONSIDERING` |
+   | Debatable          | Debatable                            | `WORTH_CONSIDERING` |
+   | No                 | —                                    | `DISMISSED`         |
+   | —                  | No (out of scope, already addressed) | `DISMISSED`         |
 
    **Conservative principle**: When uncertain, classify upward: DISMISSED → WORTH_CONSIDERING → ACTION_REQUIRED. Never silently drop findings.
 
@@ -152,23 +154,25 @@ Provide a cross-model second opinion on the current diff before PR creation.
 
 ## CLI execution modes
 
-| Aspect | Claude Code (driver = claude) | Codex (driver = codex) |
-|--------|-------------------------------|------------------------|
-| Reviewer invocation | `codex exec review --base "$BASE"` | `claude -p --model "${RALPH_CLAUDE_REVIEWER_MODEL:-opus}" --permission-mode auto --output-format json` (adversarial reviewer prompt) |
-| Step 8 user dialog | Structured choices via `AskUserQuestion` | Numbered options printed to stdout, awaiting a digit 1–3 |
-| Triage execution | inline (main context) | inline — chained within a single agent |
-| Output file | `docs/reports/cross-review-triage-<slug>.md` | Same |
+| Aspect              | Claude Code (driver = claude)                | Codex (driver = codex)                                                                                                               |
+| ------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Reviewer invocation | `codex exec review --base "$BASE"`           | `claude -p --model "${RALPH_CLAUDE_REVIEWER_MODEL:-opus}" --permission-mode auto --output-format json` (adversarial reviewer prompt) |
+| Step 8 user dialog  | Structured choices via `AskUserQuestion`     | Numbered options printed to stdout, awaiting a digit 1–3                                                                             |
+| Triage execution    | inline (main context)                        | inline — chained within a single agent                                                                                               |
+| Output file         | `docs/reports/cross-review-triage-<slug>.md` | Same                                                                                                                                 |
 
 Driver / reviewer detection reuses the Step 2 logic, which sources `scripts/xreview-helpers.sh` and calls `pick_reviewer` to compute the reviewer from the resolved driver. Exporting `RALPH_PRIMARY_CLI` makes the choice unambiguous. Step 6's count verification sources the same file's `count_triage_findings` (fake-CLI-free regression coverage for both helpers lives in `tests/test-xreview-helpers.sh`).
 
 ## Insight event (best-effort)
 
 After writing the triage report (Step 6), append one insight event (errors are non-fatal):
+
 ```
 ./scripts/insights-append.sh --slug <slug> --flow standard --phase cross_review \
   --verdict <pass|action_required> --action-required <N> --worth-considering <N> \
   --dismissed <N> --source skill || true
 ```
+
 Use `--verdict action_required` when ACTION_REQUIRED findings exist; `pass` otherwise.
 
 ## What /cross-review does NOT do

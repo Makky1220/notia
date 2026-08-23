@@ -1,10 +1,11 @@
 ---
 paths:
-  - "**/*.tf"
-  - "**/*.tofu"
-  - "**/*.tftest.hcl"
-  - "**/.terraform.lock.hcl"
+  - '**/*.tf'
+  - '**/*.tofu'
+  - '**/*.tftest.hcl'
+  - '**/.terraform.lock.hcl'
 ---
+
 # Terraform / OpenTofu rules
 
 - Keep modules small and composable; group related resources into a module rather than dumping into the root.

@@ -1,7 +1,8 @@
 ---
 paths:
-  - "docs/plans/**/*.md"
+  - 'docs/plans/**/*.md'
 ---
+
 # Planning rules
 
 - Plans should define objective, scope, non-goals, acceptance criteria, verify plan, test plan, risks, and evidence.

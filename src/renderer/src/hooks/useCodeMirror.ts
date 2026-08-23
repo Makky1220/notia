@@ -1,3 +1,4 @@
+import { autocompletion } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import {
@@ -20,6 +21,7 @@ import {
   codeEditorTheme,
   editorHighlightStyle,
 } from '#renderer/components/editor/editor-theme';
+import { emojiCompletionSource } from '#renderer/lib/emoji-completion';
 
 interface Props {
   initialDoc: string;
@@ -63,6 +65,7 @@ const useCodeMirror = (props: Props) => {
             codeLanguages: languages,
             addKeymap: true,
           }),
+          autocompletion({ override: [emojiCompletionSource] }),
           codeEditorTheme,
           EditorView.lineWrapping,
           EditorView.updateListener.of((update) => {

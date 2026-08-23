@@ -1,6 +1,7 @@
 ## Mission
 
 Build coding-agent workflows that are:
+
 - reliable
 - inspectable
 - evidence-backed

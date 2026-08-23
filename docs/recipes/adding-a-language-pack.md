@@ -30,7 +30,7 @@ Worked example: adding a Terraform / OpenTofu pack (`packs/languages/terraform/`
    `ralph pack add` requires a v2-layout project (`.ralph/manifest.toml` with
    `meta.layout = "v2"`) and rejects a legacy (pre-v2) manifest fail-closed
    with zero writes, pointing the operator at `ralph upgrade` first. `ralph
-   upgrade` accepts a legacy layout directly: it runs a one-time, confirmed
+upgrade` accepts a legacy layout directly: it runs a one-time, confirmed
    migration to v2 (preview, git-clean precondition, `y`/`N` confirmation —
    `--yes`/`--dry-run` available) before continuing into the ordinary v2
    upgrade — see `ralph help upgrade`.
@@ -64,6 +64,7 @@ Worked example: adding a Terraform / OpenTofu pack (`packs/languages/terraform/`
 7. Document any required environment or toolchain assumptions in the pack's `README.md`.
 
 Keep the pack focused on:
+
 - verification
 - common contracts
 - naming and structure conventions

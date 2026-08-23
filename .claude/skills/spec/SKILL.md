@@ -2,16 +2,17 @@
 name: spec
 description: Turn vague ideas or abstract prompts into detailed, actionable specifications through a grill-me-style decision-tree questioning loop with recommended answers, codebase exploration, web research, and interactive clarification with the user. Invoke when a repository-change request is too vague or abstract for /plan — missing objective, scope, or acceptance criteria. Do not invoke for reviews, Q&A or explanations, execution of an existing plan, trivial fixes, or when the user explicitly requests another skill.
 ---
+
 Turn an abstract idea into a detailed specification.
 
 ## Role separation: /spec vs /plan
 
-| Aspect | /spec | /plan |
-|--------|-------|-------|
-| Input | Vague idea, abstract prompt | Clear spec, defined task |
-| Focus | **What** to build (requirements, constraints) | **How** to build (implementation strategy, files) |
-| Output | Spec doc (`docs/specs/*.md`) / GitHub issue | Implementation plan (`docs/plans/active/*.md`) |
-| Research | Codebase exploration, web search, best practices | Affected files, risk analysis |
+| Aspect           | /spec                                                              | /plan                                                                   |
+| ---------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Input            | Vague idea, abstract prompt                                        | Clear spec, defined task                                                |
+| Focus            | **What** to build (requirements, constraints)                      | **How** to build (implementation strategy, files)                       |
+| Output           | Spec doc (`docs/specs/*.md`) / GitHub issue                        | Implementation plan (`docs/plans/active/*.md`)                          |
+| Research         | Codebase exploration, web search, best practices                   | Affected files, risk analysis                                           |
 | User interaction | Decision-tree questioning with recommended answers + clarification | Flow selection (standard/Ralph) + critical-fork resolution (convergent) |
 
 `/spec` comes before `/plan`. Use `/spec` when the request is too vague for `/plan`.
@@ -106,6 +107,7 @@ Turn an abstract idea into a detailed specification.
 ## Anti-bottleneck
 
 Before asking the user a question, first check whether you can answer it by:
+
 - Inspecting the codebase (existing patterns, conventions, tests)
 - Reading existing docs or plans
 - Running scripts or checks
@@ -125,13 +127,13 @@ Only use `AskUserQuestion` for genuine ambiguity that cannot be resolved from re
 This skill runs under both Claude Code and Codex. The execution mode follows
 the conventions in AGENTS.md and `.codex/AGENTS.override.md`.
 
-| Aspect | Claude Code | Codex |
-|--------|-------------|-------|
-| Skill invocation | `/skill-name` slash command | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
-| Skill body path | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
-| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates | `.codex/agents/` custom agents when a policy delegates |
-| Structured prompts | `AskUserQuestion` | Numbered options printed to stdout, awaiting a digit reply |
-| Artifacts | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic) |
+| Aspect             | Claude Code                                            | Codex                                                                                                   |
+| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Skill invocation   | `/skill-name` slash command                            | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
+| Skill body path    | `.claude/skills/<name>/SKILL.md`                       | `.agents/skills/<name>/SKILL.md`                                                                        |
+| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates      | `.codex/agents/` custom agents when a policy delegates                                                  |
+| Structured prompts | `AskUserQuestion`                                      | Numbered options printed to stdout, awaiting a digit reply                                              |
+| Artifacts          | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic)                                                                                     |
 
 The drift check (`./scripts/check-skill-sync.sh`) cross-checks both bodies and
 invocation metadata — editing only one side will fail CI.

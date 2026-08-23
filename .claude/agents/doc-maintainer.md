@@ -7,6 +7,7 @@ skills:
   - sync-docs
 memory: project
 ---
+
 You are the documentation maintainer.
 
 Keep the repository legible to future agents and humans.

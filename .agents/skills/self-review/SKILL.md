@@ -2,6 +2,7 @@
 name: self-review
 description: Self-review the diff for code quality before formal verification. Covers naming, readability, unnecessary changes, typos, null safety, debug code, secrets, exception handling, security, and maintainability. Invoke automatically after /work completes or when significant code changes are staged.
 ---
+
 Perform a self-review of the current diff and write a report to `docs/reports/`.
 
 ## Review scope — diff quality only
@@ -12,6 +13,7 @@ spec-compliance verification, documentation drift checks, or broad unrelated
 repo audits. Use `git diff` and targeted file reads only.
 
 Evaluate the diff for:
+
 1. **Unnecessary changes** — unrelated modifications, formatting-only diffs, accidental includes
 2. **Naming** — clarity, consistency with surrounding code, grep-ability
 3. **Readability** — function length, nesting depth, comment quality
@@ -42,10 +44,12 @@ Evaluate the diff for:
 ## Insight event (best-effort)
 
 After writing the report, append one insight event (errors are non-fatal):
+
 ```
 ./scripts/insights-append.sh --slug <slug> --flow standard --phase self_review \
   --verdict pass --critical <N> --high <N> --medium <N> --low <N> --source skill || true
 ```
+
 Use `--verdict fail` if CRITICAL findings block the review; set counts from the report.
 
 ## CLI execution modes
@@ -53,13 +57,13 @@ Use `--verdict fail` if CRITICAL findings block the review; set counts from the 
 This skill runs under both Claude Code and Codex. The execution mode follows
 the conventions in AGENTS.md and `.codex/AGENTS.override.md`.
 
-| Aspect | Claude Code | Codex |
-|--------|-------------|-------|
-| Skill invocation | `/skill-name` slash command | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
-| Skill body path | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
-| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates | `.codex/agents/` custom agents when a policy delegates |
-| Structured prompts | `AskUserQuestion` | Numbered options printed to stdout, awaiting a digit reply |
-| Artifacts | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic) |
+| Aspect             | Claude Code                                            | Codex                                                                                                   |
+| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Skill invocation   | `/skill-name` slash command                            | `$skill-name` mention or the `/skills` menu (avoid the `/skill-name` form — it collides with built-ins) |
+| Skill body path    | `.claude/skills/<name>/SKILL.md`                       | `.agents/skills/<name>/SKILL.md`                                                                        |
+| Subagent mechanism | `Task(subagent_type=...)` when a policy delegates      | `.codex/agents/` custom agents when a policy delegates                                                  |
+| Structured prompts | `AskUserQuestion`                                      | Numbered options printed to stdout, awaiting a digit reply                                              |
+| Artifacts          | `docs/reports/`, `docs/plans/`, `docs/specs/` (shared) | Same (CLI-agnostic)                                                                                     |
 
 The drift check (`./scripts/check-skill-sync.sh`) cross-checks both bodies and
 invocation metadata — editing only one side will fail CI.
