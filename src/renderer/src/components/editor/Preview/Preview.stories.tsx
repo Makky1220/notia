@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 
 import { Preview } from './Preview';
 import { sampleMarkdown } from '../../__fixtures__/mock-data';
@@ -40,5 +40,34 @@ export const PlainText: Story = {
 export const EmptyDocument: Story = {
   args: {
     doc: '',
+  },
+};
+
+export const GemojiShortcodes: Story = {
+  args: {
+    doc: [
+      'Hello :smile: at 12:30 and :thumbsup:',
+      '',
+      'Inline code keeps `:wink:` literal.',
+      '',
+      '```js',
+      "const code = ':smile:';",
+      '```',
+    ].join('\n'),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('Hello 😄 at 12:30 and 👍', undefined, {
+      timeout: 5000,
+    });
+
+    const preview = canvasElement.querySelector('.preview');
+    const body = preview?.querySelector('p');
+    expect(body?.textContent).toBe('Hello 😄 at 12:30 and 👍');
+
+    const inlineCode = preview?.querySelector('p code');
+    expect(inlineCode?.textContent).toBe(':wink:');
+
+    expect(preview?.querySelector('pre')?.textContent).toContain("':smile:'");
   },
 };
