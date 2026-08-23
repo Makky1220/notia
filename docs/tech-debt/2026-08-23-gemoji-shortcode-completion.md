@@ -1,0 +1,9 @@
+# Tech debt: gemoji shortcode completion work (2026-08-23)
+
+| Debt item                                                                                                                                                      | Impact                                             | Why deferred                                    | Trigger to pay down                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------- |
+| commit-msg guard rejects `style:` type though AGENTS.md allows it                                                                                              | Harness/doc drift confusion                        | Out of task scope                               | Next harness audit (/audit-harness)                                               |
+| `implementer`/`reviewer` subagent types unavailable ("Unknown agent type") in this CLI session; pipeline falls back to inline execution                        | Slower phases, no context isolation                | Environment limitation                          | When subagent registry is fixed                                                   |
+| storybook/test userEvent shim cannot drive CM6 autocomplete popups reliably; interaction tests require vitest/browser real input + 150ms interactionDelay wait | New editor interaction tests must copy the pattern | Current tests are stable and documented in-code | If Storybook's userEvent becomes CDP-backed or CM changes default keymap behavior |
+
+Source report: docs/reports/self-review-2026-08-23-gemoji-shortcode-completion.md
