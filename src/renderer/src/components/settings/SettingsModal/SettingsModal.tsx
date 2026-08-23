@@ -1,14 +1,11 @@
 import { Check, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-import {
-  detectAvailableFonts,
-  type AvailableFonts,
-} from '#renderer/lib/font-detect';
+import { findMissingFontFamilies } from '#renderer/lib/font-availability';
 import { type FontSettings } from '#renderer/lib/fonts';
 import { getEnabledThemes } from '#renderer/plugins';
 import { Button } from '../../ui/Button';
-import { FontSelect } from '../../ui/FontSelect';
+import { FontInput } from '../../ui/FontInput';
 import { PluginManager } from '../PluginManager';
 
 interface Props {
@@ -31,28 +28,23 @@ export const SettingsModal = ({
   fontSettings,
   onChangeFontSettings,
 }: Props) => {
-  const [availableFonts, setAvailableFonts] = useState<AvailableFonts>({
-    sans: [],
-    serif: [],
-    mono: [],
-  });
   const [themes, setThemes] = useState(getEnabledThemes);
+  const uiMissingFamilies = useMemo(
+    () => findMissingFontFamilies(fontSettings.ui),
+    [fontSettings.ui],
+  );
+  const editorMissingFamilies = useMemo(
+    () => findMissingFontFamilies(fontSettings.editor),
+    [fontSettings.editor],
+  );
 
   useEffect(() => {
     if (open) {
-      setAvailableFonts(detectAvailableFonts());
       setThemes(getEnabledThemes());
     }
   }, [open]);
 
   if (!open) return null;
-
-  const uiFontOptions = [...availableFonts.sans, ...availableFonts.serif];
-  const editorFontOptions = [
-    ...availableFonts.sans,
-    ...availableFonts.serif,
-    ...availableFonts.mono,
-  ];
 
   return (
     <div
@@ -131,9 +123,10 @@ export const SettingsModal = ({
               <label className="text-xs font-medium text-app-text-secondary">
                 UI Font
               </label>
-              <FontSelect
+              <FontInput
                 value={fontSettings.ui}
-                options={uiFontOptions}
+                placeholder={'"Hiragino Sans", "Yu Gothic", sans-serif'}
+                missingFamilies={uiMissingFamilies}
                 onChange={(ui) => onChangeFontSettings({ ...fontSettings, ui })}
               />
               <span
@@ -145,11 +138,12 @@ export const SettingsModal = ({
             </div>
             <div className="flex flex-col gap-2">
               <label className="text-xs font-medium text-app-text-secondary">
-                Editor Font
+                Editor / Preview Font
               </label>
-              <FontSelect
+              <FontInput
                 value={fontSettings.editor}
-                options={editorFontOptions}
+                placeholder={'"SF Mono", Menlo, monospace'}
+                missingFamilies={editorMissingFamilies}
                 onChange={(editor) =>
                   onChangeFontSettings({ ...fontSettings, editor })
                 }
@@ -163,7 +157,7 @@ export const SettingsModal = ({
             </div>
             <div className="flex flex-col gap-2">
               <label className="text-xs font-medium text-app-text-secondary">
-                Editor Font Size (px)
+                Editor / Preview Font Size (px)
               </label>
               <input
                 type="number"
@@ -187,8 +181,12 @@ export const SettingsModal = ({
             </div>
           </div>
           <p className="mt-3 text-xs text-app-text-muted">
-            Installed fonts are listed in the dropdown as you type. Any font
-            family name can also be entered manually.
+            Enter any font name or a comma-separated font family stack (e.g.{' '}
+            {'"'}JetBrains Mono{'"'}, {'"'}Hiragino Sans{'"'}, monospace).
+            Missing fonts automatically fall back to the next available family
+            and are flagged below each field. The editor font and size apply to
+            both the editor pane and the markdown preview, including code
+            blocks.
           </p>
         </div>
       </div>
