@@ -62,13 +62,13 @@ Critical forks: None
 
 spec の受け入れ基準を引き継ぐ:
 
-- [ ] `:thum` 入力で thumbsup 等が候補表示・絞り込みされる
-- [ ] Enter 確定でテキストが `:thumbsup:` に置換され、プレビューで 👍 表示される
-- [ ] `12:30` 等の時刻表記はプレビューで誤変換されない
-- [ ] インラインコード `` `:smile:` `` はプレビューでリテラル保持される
-- [ ] 既存ノートの編集動作に影響しない
-- [ ] 全 Storybook ストーリーテスト通過、a11y 違反の新規増加なし
-- [ ] クリーンインストール(`pnpm install`)後も `pnpm run build` が成功する
+- [x] `:thum` 入力で thumbsup 等が候補表示・絞り込みされる(E2E: EmojiCompletion ストーリーで確認)
+- [x] Enter 確定でテキストが `:thumbsup:` に置換され、プレビューで 👍 表示される(play 関数+Gemoji Shortcodes ストーリーで確認)
+- [x] `12:30` 等の時刻表記はプレビューで誤変換されない(Gemoji Shortcodes ストーリーで本文一致を表明)
+- [x] インラインコード `` `:smile:` `` はプレビューでリテラル保持される(`p code` が `:wink:` を保持)
+- [x] 既存ノートの編集動作に影響しない(既存全ストーリー回帰通過、プラグイン順序変更はショートコード変換のみ影響)
+- [x] 全 Storybook ストーリーテスト通過、a11y 違反の新規増加なし(62/62 passed)
+- [x] クリーンインストール(`pnpm install`)後も `pnpm run build` が成功する(worktree で node_modules 新規作成後に build 成功)
 
 ## Implementation outline
 
@@ -114,9 +114,9 @@ spec の受け入れ基準を引き継ぐ:
 
 ## Progress checklist
 
-- [ ] Plan reviewed
+- [x] Plan reviewed
 - [x] Branch created (docs/spec-gemoji-shortcode-completion)
-- [ ] Implementation started
+- [x] Implementation started(スライス1〜4 完了、コミット 3d69b38 / 56198b3 / 8c40d21 / 14e5478)
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
