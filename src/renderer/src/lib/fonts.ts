@@ -4,8 +4,6 @@ export interface FontSettings {
   size: number;
 }
 
-export const FONT_STORAGE_KEY = 'note-app-fonts';
-
 const UI_FALLBACK_STACK =
   "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Hiragino Sans', 'Noto Sans JP', sans-serif";
 
@@ -52,30 +50,18 @@ function sanitizeSize(value: unknown): number {
   return Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, Math.round(size)));
 }
 
-export function getStoredFontSettings(): FontSettings {
-  try {
-    const raw = localStorage.getItem(FONT_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<FontSettings>;
-      const ui = sanitizeFontName(parsed.ui, DEFAULT_FONT_SETTINGS.ui);
-      const editor = sanitizeFontName(
-        parsed.editor,
-        DEFAULT_FONT_SETTINGS.editor,
-      );
-      return {
-        ui: LEGACY_FONT_NAMES[ui] ?? ui,
-        editor: LEGACY_FONT_NAMES[editor] ?? editor,
-        size: sanitizeSize(parsed.size),
-      };
-    }
-  } catch {
-    // ignore malformed storage and fall back to defaults
-  }
-  return { ...DEFAULT_FONT_SETTINGS };
-}
-
-export function saveFontSettings(settings: FontSettings): void {
-  localStorage.setItem(FONT_STORAGE_KEY, JSON.stringify(settings));
+export function parseFontSettings(value: unknown): FontSettings {
+  const raw =
+    typeof value === 'object' && value !== null
+      ? (value as Partial<FontSettings>)
+      : {};
+  const ui = sanitizeFontName(raw.ui, DEFAULT_FONT_SETTINGS.ui);
+  const editor = sanitizeFontName(raw.editor, DEFAULT_FONT_SETTINGS.editor);
+  return {
+    ui: LEGACY_FONT_NAMES[ui] ?? ui,
+    editor: LEGACY_FONT_NAMES[editor] ?? editor,
+    size: sanitizeSize(raw.size),
+  };
 }
 
 export function applyFontSettings(settings: FontSettings): void {

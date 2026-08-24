@@ -2,12 +2,16 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
-import { applyFontSettings, getStoredFontSettings } from './lib/fonts';
-import { applyPluginStyles, applyTheme, getStoredTheme } from './plugins';
+import { applyFontSettings, DEFAULT_FONT_SETTINGS } from './lib/fonts';
+import {
+  applyPluginStyles,
+  applyTheme,
+  DEFAULT_THEME_ID,
+} from './plugins';
 
 applyPluginStyles();
-applyTheme(getStoredTheme());
-applyFontSettings(getStoredFontSettings());
+applyTheme(DEFAULT_THEME_ID);
+applyFontSettings(DEFAULT_FONT_SETTINGS);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

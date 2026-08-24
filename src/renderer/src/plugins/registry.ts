@@ -1,42 +1,25 @@
 import type { PluginPack, ThemePlugin } from './types';
 
-export const THEME_STORAGE_KEY = 'note-app-theme';
-const DISABLED_PLUGINS_STORAGE_KEY = 'note-app-plugins';
-
 export const DEFAULT_THEME_ID = 'default-dark';
 
 const themes = new Map<string, ThemePlugin>();
 /** パックID => 登録順を保持 */
 const packs = new Map<string, ThemePlugin[]>();
-let disabledIds: Set<string> | null = null;
+let disabledIds = new Set<string>();
+let persistHook: ((ids: string[]) => void) | null = null;
 
-function loadDisabledIds(): Set<string> {
-  if (disabledIds) return disabledIds;
-  disabledIds = new Set();
-  try {
-    const raw = localStorage.getItem(DISABLED_PLUGINS_STORAGE_KEY);
-    if (!raw) return disabledIds;
-    const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      for (const id of parsed) {
-        if (typeof id === 'string') disabledIds.add(id);
-      }
-    }
-  } catch {
-    // 破損している場合はデフォルト(全有効)に戻す
-  }
-  return disabledIds;
+export function configurePluginPersistence(
+  persist: (ids: string[]) => void,
+): void {
+  persistHook = persist;
 }
 
-function persistDisabledIds(): void {
-  try {
-    localStorage.setItem(
-      DISABLED_PLUGINS_STORAGE_KEY,
-      JSON.stringify([...loadDisabledIds()]),
-    );
-  } catch {
-    // 永続化に失敗しても動作は継続
-  }
+export function hydrateDisabledPlugins(ids: readonly string[]): void {
+  disabledIds = new Set(ids);
+}
+
+export function getDisabledPluginIds(): string[] {
+  return [...disabledIds];
 }
 
 export function registerPack(pack: PluginPack): void {
@@ -68,17 +51,16 @@ export function getTheme(id: string): ThemePlugin | undefined {
 }
 
 export function isPluginEnabled(id: string): boolean {
-  return themes.has(id) && !loadDisabledIds().has(id);
+  return themes.has(id) && !disabledIds.has(id);
 }
 
 export function setPluginEnabled(id: string, enabled: boolean): void {
-  const disabled = loadDisabledIds();
   if (enabled) {
-    disabled.delete(id);
+    disabledIds.delete(id);
   } else {
-    disabled.add(id);
+    disabledIds.add(id);
   }
-  persistDisabledIds();
+  persistHook?.(getDisabledPluginIds());
 }
 
 export function getEnabledThemes(): ThemePlugin[] {
@@ -89,22 +71,4 @@ export function getEnabledThemes(): ThemePlugin[] {
 
 export function getDefaultThemeId(): string {
   return DEFAULT_THEME_ID;
-}
-
-export function getStoredTheme(): string {
-  try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved && isPluginEnabled(saved)) return saved;
-  } catch {
-    // localStorage 未初期化などはデフォルトにフォールバック
-  }
-  return DEFAULT_THEME_ID;
-}
-
-export function saveTheme(id: string): void {
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, id);
-  } catch {
-    // 永続化に失敗しても動作は継続
-  }
 }
