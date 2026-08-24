@@ -18,7 +18,7 @@ require_go = false
 # Watchdog) build on a stable foundation. Absent [org] is fully compatible —
 # Load() backfills these exact defaults with no warnings.
 [org]
-driver_pool = ["claude", "codex"]
+driver_pool = ["claude", "codex", "opencode"]
 # model_pool entries are CLI-native model names/aliases, passed verbatim to
 # `claude --model` / `codex --model` (aliases don't go stale like full model
 # IDs would). Each entry's driver must be present in driver_pool above.
@@ -34,9 +34,8 @@ driver_pool = ["claude", "codex"]
 #   ]
 #
 model_pool = [
-  { driver = "claude", model = "opus" },
-  { driver = "claude", model = "sonnet" },
-  { driver = "claude", model = "haiku" },
+  { driver = "opencode", model = "opencode/big-pickle" },
+  { driver = "codex", model = "gpt-oss:latest" },
 ]
 # max_seats caps concurrently spawned seats per org_id namespace.
 max_seats = 5
@@ -77,8 +76,8 @@ codex_verified = false
 # [org.permissions.roles] overrides the default mode per role. A role
 # absent from this table uses [org.permissions].default.
 # Example:
-# [org.permissions.roles]
-# reviewer = "guarded"
+[org.permissions.roles]
+reviewer = "guarded"
 
 [org.budget]
 seat_wall_clock_minutes = 30
