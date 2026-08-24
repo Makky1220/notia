@@ -13,13 +13,13 @@
 
 ## Findings
 
-| Severity | Area                | Finding                                                                                                                                        | Evidence                                   | Recommendation                                              |
-| -------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------- |
-| LOW      | exception-handling  | loadSettings の readFile catch が全 fs エラー(権限不足等)を「ファイル無し」と同一視し、シード/上書きに進む。fail-safe としては受容可能だが区別できない | src/main/settings.ts loadSettings          | 必要になったら EACCES 等を呼び出し元へ返す拡張を検討          |
-| LOW      | maintainability     | 既定テーマID `default-dark` が main(DEFAULT_SETTINGS)と renderer(registry)に二重定義                                                            | src/main/settings.ts, plugins/registry.ts  | tech-debt に記録済み(2026-08-25)。shared エイリアス導入時に解消 |
-| LOW      | null-safety         | IPC ハンドラ登録が createWindow 内パターン(macOS activate 再生成時に再登録例外の潜在リスク)。settings も既存踏襲であり本件で新規導入された問題ではない   | src/main/index.ts createWindow             | 既存ハンドラ群と一括して once-guard 化する別タスクを推奨       |
-| LOW      | unnecessary-change  | なし(diff は計画スコープ内のファイルのみ)                                                                                                         | git diff --stat                            | -                                                           |
-| -        | debug-code/secrets  | console.log・TODO・認証情報の混入なし                                                                                                             | grep 確認                                  | -                                                           |
+| Severity | Area               | Finding                                                                                                                                                | Evidence                                  | Recommendation                                                  |
+| -------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | --------------------------------------------------------------- |
+| LOW      | exception-handling | loadSettings の readFile catch が全 fs エラー(権限不足等)を「ファイル無し」と同一視し、シード/上書きに進む。fail-safe としては受容可能だが区別できない | src/main/settings.ts loadSettings         | 必要になったら EACCES 等を呼び出し元へ返す拡張を検討            |
+| LOW      | maintainability    | 既定テーマID `default-dark` が main(DEFAULT_SETTINGS)と renderer(registry)に二重定義                                                                   | src/main/settings.ts, plugins/registry.ts | tech-debt に記録済み(2026-08-25)。shared エイリアス導入時に解消 |
+| LOW      | null-safety        | IPC ハンドラ登録が createWindow 内パターン(macOS activate 再生成時に再登録例外の潜在リスク)。settings も既存踏襲であり本件で新規導入された問題ではない | src/main/index.ts createWindow            | 既存ハンドラ群と一括して once-guard 化する別タスクを推奨        |
+| LOW      | unnecessary-change | なし(diff は計画スコープ内のファイルのみ)                                                                                                              | git diff --stat                           | -                                                               |
+| -        | debug-code/secrets | console.log・TODO・認証情報の混入なし                                                                                                                  | grep 確認                                 | -                                                               |
 
 ## Positive notes
 

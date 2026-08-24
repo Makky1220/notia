@@ -58,7 +58,9 @@ const opts = () => ({
   let seededDisk: Record<string, unknown> | undefined;
   for (let i = 0; i < 100; i++) {
     try {
-      const parsed = JSON.parse(await fs.readFile(settingsPath, 'utf-8')) as Record<string, unknown>;
+      const parsed = JSON.parse(
+        await fs.readFile(settingsPath, 'utf-8'),
+      ) as Record<string, unknown>;
       if ((parsed as { notesFolder?: string }).notesFolder === legacyNotesDir) {
         seededDisk = parsed;
         break;
@@ -69,7 +71,9 @@ const opts = () => ({
     await new Promise((r) => setTimeout(r, 100));
   }
   assert.ok(seededDisk, 'seeded settings.json not written');
-  const seeded = (await win.evaluate(() => window.api.readSettings())) as AppSettingsShape;
+  const seeded = (await win.evaluate(() =>
+    window.api.readSettings(),
+  )) as AppSettingsShape;
   assert.strictEqual(seeded.notesFolder, legacyNotesDir);
   assert.strictEqual(seeded.themeId, 'nord');
   assert.deepStrictEqual(seeded.disabledPlugins, ['some-plugin']);

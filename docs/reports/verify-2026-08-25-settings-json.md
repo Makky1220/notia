@@ -8,29 +8,29 @@
 
 ## Spec compliance
 
-| Acceptance criterion | Status | Evidence |
-| -------------------- | ------ | -------- |
-| 設定変更が settings.json に反映され再起動後も復元 | verified | E2E PHASE2: updateSettings(themeId/fontSettings)→再起動→readSettings 復元 |
+| Acceptance criterion                                                   | Status   | Evidence                                                                                                                    |
+| ---------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 設定変更が settings.json に反映され再起動後も復元                      | verified | E2E PHASE2: updateSettings(themeId/fontSettings)→再起動→readSettings 復元                                                   |
 | `$XDG_CONFIG_HOME`(未設定時 `~/.config`)/note-app/settings.json に作成 | verified | unit プローブ(XDG オーバーライド)+ E2E 全フェーズで同パス生成を確認。フォールバック分岐は resolveConfigBaseDir のコード確認 |
-| 初回起動時に localStorage 値を引き継ぎ | verified | E2E PHASE1: 4 キー シード + 旧キー削除を同一セッション reload で検証 |
-| 対象 4 キーの localStorage 直参照ゼロ(legacy-settings.ts 除く) | verified | `grep -rn "localStorage" src/renderer/src src/main src/preload` → legacy-settings.ts のみ |
-| 不正 JSON でも起動しデフォルトで復旧(.bak 退避) | verified | E2E PHASE3: `{broken` → .bak 保存 + version 1 で再作成 |
-| lint / format:check / typecheck / build 全通 | verified | run-static-verify.sh exit 0、pnpm run build 成功(実装中 2 回) |
+| 初回起動時に localStorage 値を引き継ぎ                                 | verified | E2E PHASE1: 4 キー シード + 旧キー削除を同一セッション reload で検証                                                        |
+| 対象 4 キーの localStorage 直参照ゼロ(legacy-settings.ts 除く)         | verified | `grep -rn "localStorage" src/renderer/src src/main src/preload` → legacy-settings.ts のみ                                   |
+| 不正 JSON でも起動しデフォルトで復旧(.bak 退避)                        | verified | E2E PHASE3: `{broken` → .bak 保存 + version 1 で再作成                                                                      |
+| lint / format:check / typecheck / build 全通                           | verified | run-static-verify.sh exit 0、pnpm run build 成功(実装中 2 回)                                                               |
 
 ## Static analysis
 
-| Command | Result | Notes |
-| ------- | ------ | ----- |
+| Command                        | Result        | Notes                                                                  |
+| ------------------------------ | ------------- | ---------------------------------------------------------------------- |
 | ./scripts/run-static-verify.sh | pass (exit 0) | oxlint / oxfmt --check / tsc --noEmit / テーマ各プロジェクト型チェック |
-| pnpm run build | pass | electron-vite build(out/ 生成、E2E で使用) |
+| pnpm run build                 | pass          | electron-vite build(out/ 生成、E2E で使用)                             |
 
 ## Documentation drift
 
-| Doc / contract | In sync? | Notes |
-| -------------- | -------- | ----- |
-| README.md | 設定保存場所の言及なし(追記不要と判断) | 設定パスは tech-debt/plan に記録済み |
-| AGENTS.md / .claude/rules/ | 影響なし(アプリ挙動のみの変更) | - |
-| docs/tech-debt/ | 同期済み | 2026-08-25-settings-json-store.md を新規作成済み |
+| Doc / contract             | In sync?                               | Notes                                            |
+| -------------------------- | -------------------------------------- | ------------------------------------------------ |
+| README.md                  | 設定保存場所の言及なし(追記不要と判断) | 設定パスは tech-debt/plan に記録済み             |
+| AGENTS.md / .claude/rules/ | 影響なし(アプリ挙動のみの変更)         | -                                                |
+| docs/tech-debt/            | 同期済み                               | 2026-08-25-settings-json-store.md を新規作成済み |
 
 ## Observational checks
 

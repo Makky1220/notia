@@ -8,11 +8,11 @@
 
 ## Test execution
 
-| Suite | Command | Result |
-| ----- | ------- | ------ |
-| ./scripts/run-test.sh | run-test.sh | プロジェクトに `test` script 未定義のため静的検証のみ実施(既知の tech-debt)。代替として以下を直接実行 |
-| Storybook vitest(browser, chromium headless) | `pnpm exec vitest run --project storybook` | **17 files / 62 tests 全パス(exit 0)** |
-| Electron E2E プローブ(実アプリ 3 起動) | `node --experimental-strip-types docs/evidence/settings-e2e-probe.mts` | **PHASE1/2/3 全パス(exit 0、2 回連続で再現)** |
+| Suite                                        | Command                                                                | Result                                                                                                |
+| -------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| ./scripts/run-test.sh                        | run-test.sh                                                            | プロジェクトに `test` script 未定義のため静的検証のみ実施(既知の tech-debt)。代替として以下を直接実行 |
+| Storybook vitest(browser, chromium headless) | `pnpm exec vitest run --project storybook`                             | **17 files / 62 tests 全パス(exit 0)**                                                                |
+| Electron E2E プローブ(実アプリ 3 起動)       | `node --experimental-strip-types docs/evidence/settings-e2e-probe.mts` | **PHASE1/2/3 全パス(exit 0、2 回連続で再現)**                                                         |
 
 ## Category results
 
@@ -28,7 +28,7 @@
 失敗なし。なお開発中に E2E プローブ自体の不安定性を 2 件発見し修正済み:
 (1) 起動間の localStorage LevelDB フラッシュ依存 → 同一セッション reload 方式へ変更
 (2) 実在しない notesFolder をシードするとアプリが正しく自動クリアするため
-    実在ディレクトリを使用するよう変更(アプリ挙動は旧実装踏襲であり正常)
+実在ディレクトリを使用するよう変更(アプリ挙動は旧実装踏襲であり正常)
 
 ## Skipped
 
