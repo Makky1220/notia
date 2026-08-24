@@ -2,10 +2,20 @@ import assert from 'node:assert';
 import * as fs from 'node:fs/promises';
 import { _electron } from 'playwright';
 
+interface AppSettingsShape {
+  version: number;
+  notesFolder: string;
+  themeId: string;
+  disabledPlugins: string[];
+  fontSettings: { ui: string; editor: string; size: number };
+}
+
 const base = '/tmp/settings-e2e';
 const xdg = `${base}/xdg`;
 const settingsPath = `${xdg}/note-app/settings.json`;
+const legacyNotesDir = `${base}/legacy-notes`;
 await fs.rm(base, { recursive: true, force: true });
+await fs.mkdir(legacyNotesDir, { recursive: true });
 const waitForFile = async (path: string): Promise<void> => {
   for (let i = 0; i < 100; i++) {
     try {
@@ -26,45 +36,56 @@ const opts = () => ({
 
 // --- Phase 1 (AC3): legacy localStorage seed on first run with missing file ---
 {
+  // Single-session seed test: populate legacy keys, remove the file, reload.
+  // Avoids cross-launch localStorage flush timing (LevelDB) entirely.
   const app = await _electron.launch(opts());
   const win = await app.firstWindow();
   await waitForFile(settingsPath);
-  // profile-localStorage is isolated by --user-data-dir; populate legacy keys,
-  // drop the bootstrap-written file so the NEXT launch takes the seed path
-  await win.evaluate(() => {
-    localStorage.setItem('note-app-folder', '/tmp/legacy-notes');
+  await win.evaluate((dir) => {
+    localStorage.setItem('note-app-folder', dir);
     localStorage.setItem('note-app-theme', 'nord');
     localStorage.setItem('note-app-plugins', JSON.stringify(['some-plugin']));
     localStorage.setItem(
       'note-app-fonts',
       JSON.stringify({ ui: 'Hiragino Sans', editor: 'Menlo', size: 18 }),
     );
-  });
-  await app.close();
-  await fs.rm(`${settingsPath}`);
-}
-
-{
-  const app = await _electron.launch(opts());
-  const win = await app.firstWindow();
-  await win.waitForFunction(
-    () => window.api !== undefined && window.api.readSettings !== undefined,
-  );
-  // bootstrap writes the seeded file asynchronously; wait until it lands
-  await waitForFile(settingsPath);
-  const seeded = await win.evaluate(() => window.api.readSettings());
-  assert.strictEqual(seeded.notesFolder, '/tmp/legacy-notes');
+  }, legacyNotesDir);
+  await fs.rm(settingsPath);
+  // NOTE: the app clears a persisted notesFolder that no longer exists on disk
+  // (pre-existing behavior), so the legacy seed must point to a real directory.
+  await win.reload();
+  // bootstrap re-runs on mount: file absent -> seeds from localStorage -> clears keys
+  let seededDisk: Record<string, unknown> | undefined;
+  for (let i = 0; i < 100; i++) {
+    try {
+      const parsed = JSON.parse(await fs.readFile(settingsPath, 'utf-8')) as Record<string, unknown>;
+      if ((parsed as { notesFolder?: string }).notesFolder === legacyNotesDir) {
+        seededDisk = parsed;
+        break;
+      }
+    } catch {
+      /* retry */
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(seededDisk, 'seeded settings.json not written');
+  const seeded = (await win.evaluate(() => window.api.readSettings())) as AppSettingsShape;
+  assert.strictEqual(seeded.notesFolder, legacyNotesDir);
   assert.strictEqual(seeded.themeId, 'nord');
   assert.deepStrictEqual(seeded.disabledPlugins, ['some-plugin']);
   assert.strictEqual(seeded.fontSettings.ui, 'Hiragino Sans');
   assert.strictEqual(seeded.fontSettings.editor, 'Menlo');
   assert.strictEqual(seeded.fontSettings.size, 18);
-  const leftovers = await win.evaluate(() => [
-    localStorage.getItem('note-app-folder'),
-    localStorage.getItem('note-app-theme'),
-    localStorage.getItem('note-app-plugins'),
-    localStorage.getItem('note-app-fonts'),
-  ]);
+  let leftovers: (string | null)[] = ['x'];
+  for (let i = 0; i < 100 && leftovers.some((v) => v !== null); i++) {
+    leftovers = await win.evaluate(() => [
+      localStorage.getItem('note-app-folder'),
+      localStorage.getItem('note-app-theme'),
+      localStorage.getItem('note-app-plugins'),
+      localStorage.getItem('note-app-fonts'),
+    ]);
+    await new Promise((r) => setTimeout(r, 50));
+  }
   assert.deepStrictEqual(leftovers, [null, null, null, null]);
   await app.close();
   console.log('PHASE1 seed-migration PASSED');
