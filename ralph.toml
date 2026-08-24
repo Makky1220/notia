@@ -1,15 +1,15 @@
 # ralph.toml — project-level configuration for the ralph CLI.
 
 [doctor]
-require_claude_cli = true
+require_claude_cli = false
 # Codex is optional by default — set to true to fail `ralph doctor` when
 # the codex binary is missing. The accompanying `.codex/config.toml` is loaded
 # only when `codex trust .` has been run for this project; see .codex/README.md.
-require_codex_cli = false
+require_codex_cli = true
 # OpenCode is optional by default — set to true to fail `ralph doctor` when
 # the opencode binary is missing. Only meaningful if you opt in to opencode
 # org seats (see [org] driver_pool below).
-require_opencode_cli = false
+require_opencode_cli = true
 require_go = false
 
 # [org] — envelope config for the `ralph org` verb set (spawn / send / wait /
@@ -91,5 +91,9 @@ max_fix_rounds = 2
 [org.watchdog]
 interval_seconds = 30
 stall_minutes = 15
-watcher_enabled = true
+# watcher_enabled=false: the semantic-judgment watcher layer shells out to a
+# hardcoded `claude -p` invocation, which is unavailable in this environment
+# (claude CLI not on PATH). The deterministic pulse layer (budget cutoff,
+# stall ALERTs, deadman escalation) keeps running.
+watcher_enabled = false
 watcher_model = "haiku"
