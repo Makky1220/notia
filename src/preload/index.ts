@@ -3,6 +3,9 @@ import { electronAPI } from '@electron-toolkit/preload';
 
 // Custom APIs for renderer
 const api = {
+  readSettings: () => ipcRenderer.invoke('read-settings'),
+  updateSettings: (partial: Record<string, unknown>) =>
+    ipcRenderer.invoke('update-settings', partial),
   selectFolder: () => ipcRenderer.invoke('select-folder'),
   readNote: (path: string) => ipcRenderer.invoke('read-note', path),
   createNote: (folderPath: string, title: string) =>
