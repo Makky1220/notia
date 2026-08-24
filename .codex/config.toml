@@ -12,7 +12,9 @@
 # Default model used by Codex when working in this project.
 # ralph runs the post-implementation pipeline sequentially (no multi-agent),
 # so the model must be capable of long-running structured edits.
-model = "gpt-5.5"
+# gpt-oss:latest is served by local Ollama (see ~/.codex/config.toml's
+# [model_providers.ollama]).
+model = "gpt-oss:latest"
 
 # Sandbox mode: danger-full-access allows unrestricted filesystem access.
 # Pair with approval_policy below to gate destructive shell calls.
