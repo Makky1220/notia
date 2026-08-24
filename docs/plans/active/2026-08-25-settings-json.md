@@ -26,7 +26,9 @@
 - レンダラー移行: `lib/folder.ts`・`lib/fonts.ts`・`plugins/registry.ts` の
   localStorage 直参照を IPC 経由に置換、`App.tsx` の初期化を非同期ロードへ変更
 - 初回起動時の 1 回限りシード: settings.json が存在しない場合、
-  現行 localStorage 値を引き継いでからファイルを作成
+  現行 localStorage 値を引き継いでからファイルを作成。
+  シード専用モジュール `src/renderer/src/lib/legacy-settings.ts`
+  (旧キーの読み取りと削除のみ担当)を新設する
 - スキーマ v1: `version`, `notesFolder`, `themeId`, `disabledPlugins`, `fontSettings{ui,editor,size}`
 
 ## Non-goals
@@ -67,6 +69,10 @@
   キー毎 API は呼び出し側が増えるだけなので避ける。設定頻度は低く全件転送で十分。
 - **破損時挙動**: JSON パース失敗時はファイルを `settings.json.bak` へ退避し、
   デフォルト値で再作成(起動クラッシュを防ぐ)。
+- **Deviation note (2026-08-25, /work 中)**: シードはレンダラーからしか読めない
+  localStorage 値を移植するため、旧キー名への参照が `lib/legacy-settings.ts`
+  に限定的に残る。受入基準の「直参照ゼロ」をこの 1 ファイル例外へ修正。
+  同モジュールはシード完了後に旧キーを削除し、将来バージョンで除去予定。
 
 Critical forks: 上記の通り 2 件をユーザー確認済み。残りは合理的デフォルト+明示的仮定で解決。
 
@@ -84,6 +90,7 @@ IPC 統合テストは tech-debt への記録で先送り。unit テスト導入
 - [ ] 初回起動時に既存 localStorage 値が settings.json へ引き継がれる
       (localStorage が空ならデフォルト値)
 - [ ] 移行完了後、対象 4 キーの `localStorage` 直参照がソース内に残らない
+      (例外: シード専用の `lib/legacy-settings.ts` のみ許容。Deviation note 参照)
 - [ ] settings.json が不正 JSON の場合でもアプリが起動し、
       デフォルト値で復旧する(.bak 退避を確認)
 - [ ] `pnpm run lint` / `format:check` / `typecheck` / `build` がすべて通る
