@@ -17,7 +17,6 @@ export const buildEmojiOptions = (): EmojiCompletionOption[] =>
 const EMOJI_OPTIONS: EmojiCompletionOption[] = buildEmojiOptions();
 
 const SHORTCODE_QUERY = /:[A-Za-z0-9_+-]*$/;
-const SHORTCODE_TAIL = /^:?[A-Za-z0-9_+-]*$/;
 
 export const filterEmojiOptions = (query: string): EmojiCompletionOption[] => {
   const normalized = query.toLowerCase();
@@ -52,7 +51,6 @@ export const emojiCompletionSource = (
       apply: `:${option.name}:`,
       type: 'text',
     })),
-    validFor: SHORTCODE_TAIL,
     filter: false,
   };
 };
