@@ -40,11 +40,7 @@ function resolveConfigBaseDir(): string {
 }
 
 export function resolveSettingsPath(): string {
-  return join(
-    resolveConfigBaseDir(),
-    SETTINGS_DIR_NAME,
-    SETTINGS_FILE_NAME,
-  );
+  return join(resolveConfigBaseDir(), SETTINGS_DIR_NAME, SETTINGS_FILE_NAME);
 }
 
 function sanitizeFontName(value: unknown, fallback: string): string {
@@ -54,10 +50,7 @@ function sanitizeFontName(value: unknown, fallback: string): string {
 function sanitizeSize(value: unknown): number {
   const size = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(size)) return DEFAULT_SETTINGS.fontSettings.size;
-  return Math.min(
-    MAX_FONT_SIZE,
-    Math.max(MIN_FONT_SIZE, Math.round(size)),
-  );
+  return Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, Math.round(size)));
 }
 
 function mergeFontSettings(value: unknown): FontSettings {
@@ -89,9 +82,7 @@ export function mergeSettings(value: unknown): AppSettings {
         ? raw.notesFolder
         : DEFAULT_SETTINGS.notesFolder,
     themeId:
-      typeof raw.themeId === 'string'
-        ? raw.themeId
-        : DEFAULT_SETTINGS.themeId,
+      typeof raw.themeId === 'string' ? raw.themeId : DEFAULT_SETTINGS.themeId,
     disabledPlugins: mergeStringArray(raw.disabledPlugins),
     fontSettings: mergeFontSettings(raw.fontSettings),
   };
@@ -125,7 +116,11 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
   const filePath = resolveSettingsPath();
   await fs.mkdir(dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.tmp`;
-  await fs.writeFile(tempPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf-8');
+  await fs.writeFile(
+    tempPath,
+    `${JSON.stringify(settings, null, 2)}\n`,
+    'utf-8',
+  );
   await fs.rename(tempPath, filePath);
 }
 
