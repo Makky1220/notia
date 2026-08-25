@@ -4,6 +4,7 @@ import * as fs from 'fs/promises';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import simpleGit from 'simple-git';
 import icon from '../../resources/icon.png?asset';
+import { loadSettings, updateSettings } from './settings';
 
 const EXCLUDED_DIRS = ['.git', 'node_modules', '.vscode', '.DS_Store'];
 
@@ -40,6 +41,15 @@ async function readDirectoryTree(dirPath: string): Promise<any[]> {
 }
 
 function createWindow(): void {
+  // app settings
+  ipcMain.handle('read-settings', async () => {
+    return await loadSettings();
+  });
+
+  ipcMain.handle('update-settings', async (_, partial: unknown) => {
+    return await updateSettings(partial);
+  });
+
   // Create the browser window.
   const mainWindow = new BrowserWindow({
     width: 1200,

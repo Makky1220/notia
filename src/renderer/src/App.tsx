@@ -6,12 +6,20 @@ import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
 import {
   applyFontSettings,
-  getStoredFontSettings,
-  saveFontSettings,
+  DEFAULT_FONT_SETTINGS,
   type FontSettings,
 } from './lib/fonts';
-import { applyTheme, getStoredTheme, saveTheme } from './plugins';
-import { clearStoredFolder, getStoredFolder, saveFolder } from './lib/folder';
+import {
+  applyTheme,
+  configurePluginPersistence,
+  DEFAULT_THEME_ID,
+  hydrateDisabledPlugins,
+  isPluginEnabled,
+} from './plugins';
+import {
+  clearLegacySettings,
+  readLegacySettingsSeed,
+} from './lib/legacy-settings';
 import {
   type TreeNode,
   type EditorTab,
@@ -33,11 +41,12 @@ function App() {
   );
   const [gitStatus, setGitStatus] = useState<GitStatusResult | null>(null);
   const [isGitRepo, setIsGitRepo] = useState(false);
-  const [themeId, setThemeId] = useState<string>(getStoredTheme);
+  const [themeId, setThemeId] = useState<string>(DEFAULT_THEME_ID);
   const [fontSettings, setFontSettings] = useState<FontSettings>(
-    getStoredFontSettings,
+    DEFAULT_FONT_SETTINGS,
   );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const settingsReadyRef = useRef(false);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeTab = openTabs.find((t) => t.id === activeTabId) ?? null;
@@ -82,19 +91,44 @@ function App() {
   const handleSelectFolder = useCallback(async () => {
     const result = await window.api.selectFolder();
     if (result) {
-      saveFolder(result.folderPath);
+      void window.api.updateSettings({ notesFolder: result.folderPath });
       await loadFolder(result.folderPath);
     }
   }, [loadFolder]);
 
   useEffect(() => {
-    const stored = getStoredFolder();
-    if (!stored) return;
-    loadFolder(stored).catch(() => {
-      clearStoredFolder();
-      setFolderPath('');
-      setFolderTree([]);
-    });
+    let cancelled = false;
+    const bootstrap = async () => {
+      let loaded = await window.api.readSettings();
+      if (!loaded) {
+        const seed = readLegacySettingsSeed();
+        loaded = await window.api.updateSettings(seed);
+        clearLegacySettings();
+      }
+      if (cancelled) return;
+      hydrateDisabledPlugins(loaded.disabledPlugins);
+      configurePluginPersistence((ids) => {
+        void window.api.updateSettings({ disabledPlugins: ids });
+      });
+      const themeValid =
+        loaded.themeId === DEFAULT_THEME_ID || isPluginEnabled(loaded.themeId);
+      settingsReadyRef.current = true;
+      setThemeId(themeValid ? loaded.themeId : DEFAULT_THEME_ID);
+      setFontSettings(loaded.fontSettings);
+      if (loaded.notesFolder) {
+        await loadFolder(loaded.notesFolder).catch(async () => {
+          await window.api.updateSettings({ notesFolder: '' });
+          if (!cancelled) {
+            setFolderPath('');
+            setFolderTree([]);
+          }
+        });
+      }
+    };
+    void bootstrap();
+    return () => {
+      cancelled = true;
+    };
   }, [loadFolder]);
 
   const handleSelectNote = useCallback(
@@ -326,12 +360,16 @@ function App() {
 
   useEffect(() => {
     applyTheme(themeId);
-    saveTheme(themeId);
+    if (settingsReadyRef.current) {
+      void window.api.updateSettings({ themeId });
+    }
   }, [themeId]);
 
   useEffect(() => {
     applyFontSettings(fontSettings);
-    saveFontSettings(fontSettings);
+    if (settingsReadyRef.current) {
+      void window.api.updateSettings({ fontSettings });
+    }
   }, [fontSettings]);
 
   useEffect(() => {

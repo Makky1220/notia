@@ -42,10 +42,28 @@ export interface EditorTab {
 
 export type ViewMode = 'editor' | 'split' | 'preview';
 
+export interface SettingsFont {
+  ui: string;
+  editor: string;
+  size: number;
+}
+
+export interface AppSettings {
+  version: number;
+  notesFolder: string;
+  themeId: string;
+  disabledPlugins: string[];
+  fontSettings: SettingsFont;
+}
+
 declare global {
   interface Window {
     electron: ElectronAPI;
     api: {
+      readSettings: () => Promise<AppSettings | null>;
+      updateSettings: (
+        partial: Record<string, unknown>,
+      ) => Promise<AppSettings>;
       selectFolder: () => Promise<{
         folderPath: string;
         files: NoteFile[];

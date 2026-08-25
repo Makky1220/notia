@@ -2,6 +2,14 @@
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
+## App settings
+
+Settings are stored as JSON at `$XDG_CONFIG_HOME/note-app/settings.json`
+(falls back to `~/.config/note-app/settings.json` when `XDG_CONFIG_HOME` is
+unset). The file holds the notes folder, theme, fonts, and plugin enablement.
+A corrupted file is backed up to `settings.json.bak` and recreated with
+defaults on the next launch.
+
 Currently, two official plugins are available:
 
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
