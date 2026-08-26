@@ -83,11 +83,3 @@ export const EmptyTree: Story = {
     selectedNote: null,
   },
 };
-
-export const CalendarTab: Story = {
-  args: {
-    ...baseArgs,
-    sidebarTab: 'calendar',
-    onSidebarTabChange: fn(),
-  },
-};
