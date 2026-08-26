@@ -54,6 +54,8 @@ const baseArgs = {
   onGitAddRemote: fn(),
   onOpenDiff: fn(),
   onRefreshGitStatus: fn(),
+  onCalendarSelectNote: fn(),
+  onCalendarCreateDailyNote: fn(),
 };
 
 export const FileTab: Story = {
@@ -79,5 +81,13 @@ export const EmptyTree: Story = {
     onSidebarTabChange: fn(),
     folderTree: [],
     selectedNote: null,
+  },
+};
+
+export const CalendarTab: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'calendar',
+    onSidebarTabChange: fn(),
   },
 };
