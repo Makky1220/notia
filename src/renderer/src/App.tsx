@@ -30,7 +30,9 @@ type ViewMode = 'editor' | 'split' | 'preview';
 
 function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [sidebarTab, setSidebarTab] = useState<'file' | 'git'>('file');
+  const [sidebarTab, setSidebarTab] = useState<'file' | 'git' | 'calendar'>(
+    'file',
+  );
   const [viewMode, setViewMode] = useState<ViewMode>('editor');
   const [folderPath, setFolderPath] = useState('');
   const [folderTree, setFolderTree] = useState<TreeNode[]>([]);
@@ -231,6 +233,56 @@ function App() {
     setActiveTabId(newTab.id);
   }, [folderPath, refreshTree]);
 
+  const handleCalendarSelectNote = useCallback(
+    async (notePath: string) => {
+      const existing = openTabs.find(
+        (t) => t.type === 'note' && t.note?.path === notePath,
+      );
+      if (existing) {
+        setActiveTabId(existing.id);
+        return;
+      }
+      const name = notePath.split('/').pop()?.replace('.md', '') ?? '';
+      const note: TreeNode = { name, path: notePath, type: 'file' };
+      const content = await window.api.readNote(notePath);
+      const newTab: EditorTab = {
+        id: `note-${Date.now()}`,
+        type: 'note',
+        note,
+        content,
+      };
+      setOpenTabs((prev) => [...prev, newTab]);
+      setActiveTabId(newTab.id);
+      setSidebarTab('file');
+    },
+    [openTabs],
+  );
+
+  const handleCalendarCreateDailyNote = useCallback(
+    async (dateStr: string) => {
+      if (!folderPath) return;
+      const dailyNote = await window.api.createDailyNoteForDate(
+        folderPath,
+        dateStr,
+      );
+      await refreshTree();
+      const dailyFolderPath = `${folderPath}/daily`;
+      setExpandedFolders((prev) => new Set([...prev, dailyFolderPath]));
+      const fullNote: TreeNode = { ...dailyNote, type: 'file' };
+      const content = await window.api.readNote(dailyNote.path);
+      const newTab: EditorTab = {
+        id: `daily-${Date.now()}`,
+        type: 'note',
+        note: fullNote,
+        content,
+      };
+      setOpenTabs((prev) => [...prev, newTab]);
+      setActiveTabId(newTab.id);
+      setSidebarTab('file');
+    },
+    [folderPath, refreshTree],
+  );
+
   const handleDeleteNode = useCallback(
     async (node: TreeNode) => {
       if (node.type === 'folder') {
@@ -408,6 +460,8 @@ function App() {
         onGitAddRemote={handleGitAddRemote}
         onOpenDiff={handleOpenDiff}
         onRefreshGitStatus={refreshGitStatus}
+        onCalendarSelectNote={handleCalendarSelectNote}
+        onCalendarCreateDailyNote={handleCalendarCreateDailyNote}
       />
       <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <Header
