@@ -162,6 +162,36 @@ function createWindow(): void {
     },
   );
 
+  // list daily note dates
+  ipcMain.handle('list-daily-notes', async (_, folderPath: string) => {
+    const dailyDir = join(folderPath, 'daily');
+    try {
+      const entries = await fs.readdir(dailyDir);
+      return entries
+        .filter((file) => /^\d{4}-\d{2}-\d{2}\.md$/.test(file))
+        .map((file) => file.replace('.md', ''))
+        .sort();
+    } catch {
+      return [];
+    }
+  });
+
+  // create daily note for a specific date
+  ipcMain.handle(
+    'create-daily-note-for-date',
+    async (_, folderPath: string, dateStr: string) => {
+      const dailyDir = join(folderPath, 'daily');
+      await fs.mkdir(dailyDir, { recursive: true });
+      const filePath = join(dailyDir, `${dateStr}.md`);
+      try {
+        await fs.access(filePath);
+      } catch {
+        await fs.writeFile(filePath, `# ${dateStr}\n\n`, 'utf-8');
+      }
+      return { name: dateStr, path: filePath };
+    },
+  );
+
   // create daily note
   ipcMain.handle('create-daily-note', async (_, folderPath: string) => {
     const today = new Date();

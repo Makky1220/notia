@@ -21,6 +21,10 @@ const api = {
     ipcRenderer.invoke('read-directory-tree', dirPath),
   createFolder: (parentPath: string, folderName: string) =>
     ipcRenderer.invoke('create-folder', parentPath, folderName),
+  listDailyNotes: (folderPath: string) =>
+    ipcRenderer.invoke('list-daily-notes', folderPath),
+  createDailyNoteForDate: (folderPath: string, dateStr: string) =>
+    ipcRenderer.invoke('create-daily-note-for-date', folderPath, dateStr),
   createDailyNote: (folderPath: string) =>
     ipcRenderer.invoke('create-daily-note', folderPath),
   deleteFolder: (folderPath: string) =>
