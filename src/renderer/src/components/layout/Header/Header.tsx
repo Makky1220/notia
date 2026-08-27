@@ -15,7 +15,6 @@ interface Props {
 }
 
 export const Header = ({
-  isOpen,
   onMenuClick,
   tabs,
   activeTabId,
@@ -36,11 +35,12 @@ export const Header = ({
       style={{ WebkitAppRegion: 'drag' } as any}
       className="flex h-9 shrink-0 items-center border-b border-app-border bg-app-base select-none"
     >
+      {isMac && (
+        <div className="w-[70px] shrink-0" />
+      )}
       <div
         style={{ WebkitAppRegion: 'no-drag' } as any}
-        className={`flex w-10 items-center justify-center shrink-0 ${
-          !isOpen && isMac ? 'ml-20' : ''
-        }`}
+        className="flex w-10 items-center justify-center shrink-0"
       >
         <Button variant="icon" size="sm" onClick={onMenuClick}>
           <Menu size={18} />
