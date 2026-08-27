@@ -11,13 +11,16 @@ import { type TreeNode, type GitStatusResult } from '#preload/index.d';
 import { TreeItem } from '../TreeItem';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { GitPanel } from '../../git/GitPanel';
+import { DailyCalendar } from '../../calendar/DailyCalendar';
 import { Button } from '../../ui/Button';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  sidebarTab: 'file' | 'git';
-  onSidebarTabChange: (tab: 'file' | 'git') => void;
+  sidebarTab: 'file' | 'git' | 'calendar';
+  onSidebarTabChange: (tab: 'file' | 'git' | 'calendar') => void;
+  onCalendarSelectNote: (path: string) => void;
+  onCalendarCreateDailyNote: (dateStr: string) => void;
   folderPath: string;
   folderTree: TreeNode[];
   selectedNote: TreeNode | null;
@@ -71,6 +74,8 @@ export const NoteSidebar = ({
   onGitAddRemote,
   onOpenDiff,
   onRefreshGitStatus,
+  onCalendarSelectNote,
+  onCalendarCreateDailyNote,
 }: Props) => {
   const [contextMenu, setContextMenu] = useState<{
     position: { x: number; y: number };
@@ -129,6 +134,18 @@ export const NoteSidebar = ({
             >
               <GitBranch size={14} />
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onSidebarTabChange('calendar')}
+              className={`rounded-t ${
+                sidebarTab === 'calendar'
+                  ? 'text-app-accent border-b-2 border-app-accent'
+                  : ''
+              }`}
+            >
+              <Calendar size={14} />
+            </Button>
           </div>
           <Button
             variant="icon"
@@ -141,7 +158,7 @@ export const NoteSidebar = ({
           </Button>
         </div>
 
-        {sidebarTab === 'file' ? (
+        {sidebarTab === 'file' && (
           <>
             {folderPath && (
               <div className="min-w-[16rem] truncate border-b border-app-border-strong px-4 py-2 text-[10px] text-app-text-muted">
@@ -206,7 +223,9 @@ export const NoteSidebar = ({
               )}
             </div>
           </>
-        ) : (
+        )}
+
+        {sidebarTab === 'git' && (
           <div className="min-w-[16rem] flex-1 overflow-y-auto">
             <GitPanel
               folderPath={folderPath}
@@ -221,6 +240,16 @@ export const NoteSidebar = ({
               onAddRemote={onGitAddRemote}
               onOpenDiff={onOpenDiff}
               onRefreshStatus={onRefreshGitStatus}
+            />
+          </div>
+        )}
+
+        {sidebarTab === 'calendar' && (
+          <div className="min-w-[16rem] flex-1 overflow-y-auto">
+            <DailyCalendar
+              folderPath={folderPath}
+              onSelectNote={onCalendarSelectNote}
+              onCreateDailyNote={onCalendarCreateDailyNote}
             />
           </div>
         )}

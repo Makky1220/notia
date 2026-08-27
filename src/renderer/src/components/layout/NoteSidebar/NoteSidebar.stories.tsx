@@ -54,6 +54,8 @@ const baseArgs = {
   onGitAddRemote: fn(),
   onOpenDiff: fn(),
   onRefreshGitStatus: fn(),
+  onCalendarSelectNote: fn(),
+  onCalendarCreateDailyNote: fn(),
 };
 
 export const FileTab: Story = {

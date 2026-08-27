@@ -76,6 +76,11 @@ declare global {
       resizeWindow: (width: number, height: number) => Promise<void>;
       readDirectoryTree: (dirPath: string) => Promise<TreeNode[]>;
       createFolder: (parentPath: string, folderName: string) => Promise<TreeNode>;
+      listDailyNotes: (folderPath: string) => Promise<string[]>;
+      createDailyNoteForDate: (
+        folderPath: string,
+        dateStr: string,
+      ) => Promise<NoteFile>;
       createDailyNote: (folderPath: string) => Promise<NoteFile>;
       deleteFolder: (folderPath: string) => Promise<boolean>;
       renameFolder: (oldPath: string, newName: string) => Promise<TreeNode>;
