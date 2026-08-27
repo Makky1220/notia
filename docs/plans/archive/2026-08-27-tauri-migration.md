@@ -205,9 +205,15 @@ Electron ベースのノートアプリを Tauri v2 に移行し、アプリサ�
 
 ## Progress checklist
 
-- [ ] Plan reviewed
-- [ ] Branch created (feat/tauri-migration)
-- [ ] Implementation started
+- [x] Plan reviewed
+- [x] Branch created (feat/tauri-migration)
+- [x] Slice 1: Tauri プロジェクト初始化 (d27823c)
+- [x] Slice 2: Rust バックエンド — ファイル操作 (6a8cace)
+- [x] Slice 3: Rust バックエンド — 日次ノート・設定 (35f819a)
+- [x] Slice 4: Rust バックエンド — Git 操作 (86b0eda)
+- [x] Slice 5: フロントエンド接続 (33bc748, d45a78b)
+- [ ] Slice 6: ビルド・パッケージング
+- [ ] Slice 7: クリーンアップ
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
