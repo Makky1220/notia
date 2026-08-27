@@ -2,11 +2,12 @@
 name: cross-review
 description: >
   Optional cross-model second opinion on the current diff. Calls the CLI other
-  than the one currently driving (Claude → Codex; Codex → Claude). Runs inline
-  in the main context (not delegated as subagent) after /sync-docs completes.
-  If the reviewer CLI is unavailable, silently skips and proceeds to /pr.
-  Findings are triaged by the driving CLI using implementation context before
-  presentation to the user.
+  than the one currently driving (Claude → Codex; Codex → Claude). When the
+  driver is opencode, cross-review runs a separate opencode run subprocess with
+  a different model (opencode-opencode). Runs inline in the main context (not
+  delegated as subagent) after /sync-docs completes. If the reviewer CLI is
+  unavailable, silently skips and proceeds to /pr. Findings are triaged by the
+  driving CLI using implementation context before presentation to the user.
 allowed-tools: Read, Grep, Glob, Bash, AskUserQuestion, Write
 ---
 
@@ -36,12 +37,13 @@ Provide a cross-model second opinion on the current diff before PR creation.
    The skill must call the CLI other than the one currently driving the work.
 
    a. **Determine driver**:
-   - **Explicit override**: read env `RALPH_PRIMARY_CLI`. Accepts `claude` or `codex` (case-insensitive). Anything else falls through to auto-detect.
+   - **Explicit override**: read env `RALPH_PRIMARY_CLI`. Accepts `claude`, `codex`, or `opencode` (case-insensitive). Anything else falls through to auto-detect.
    - **Auto-detect** (when no override):
-     - If `which codex` succeeds AND `which claude` does not → driver = `codex`.
-     - If `which claude` succeeds AND `which codex` does not → driver = `claude`.
-     - If both succeed → driver = `claude` (back-compat default; the skill body originally only ran in Claude).
-     - If neither succeeds → skip with note "no review CLI available — proceeding to /pr".
+     - If `which opencode` succeeds AND `which claude` does not AND `which codex` does not → driver = `opencode`.
+     - If `which codex` succeeds AND `which claude` does not AND `which opencode` does not → driver = `codex`.
+     - If `which claude` succeeds AND `which codex` does not AND `which opencode` does not → driver = `claude`.
+     - If multiple succeed → driver = `claude` (back-compat default; the skill body originally only ran in Claude).
+     - If none succeed → skip with note "no review CLI available — proceeding to /pr".
        b. **Determine reviewer**: source `scripts/xreview-helpers.sh` and call `pick_reviewer` with the driver from step 2.a to get the opposite CLI: `. scripts/xreview-helpers.sh; REVIEWER=$(pick_reviewer "$DRIVER")`. This keeps the "reviewer is always the driver's opposite" mapping in one grep-able, unit-tested place (`tests/test-xreview-helpers.sh`) instead of duplicating it inline.
 
    Record the resolved driver and reviewer for the rest of the skill. Both must be reported in the triage report header.
@@ -49,6 +51,7 @@ Provide a cross-model second opinion on the current diff before PR creation.
 3. **Check reviewer availability**:
    - reviewer = `codex`: run `./scripts/codex-check.sh`. If exit 1: note "Codex not available — skipping to /pr" and invoke /pr.
    - reviewer = `claude`: run `command -v claude` via Bash. If not found: note "Claude CLI not available — skipping to /pr" and invoke /pr.
+   - reviewer = `opencode`: run `command -v opencode` via Bash. If not found: note "OpenCode CLI not available — skipping to /pr" and invoke /pr.
 
 4. **Invoke reviewer**:
    - Determine base branch via Bash: `. scripts/xreview-helpers.sh; BASE=$(detect_base_branch)` — resolution order: (1) `$RALPH_XREVIEW_BASE` if set and non-empty (explicit override); (2) `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` with leading `origin/` stripped (repo default branch); (3) `main` if `refs/heads/main` exists, else `master`.
@@ -56,8 +59,9 @@ Provide a cross-model second opinion on the current diff before PR creation.
    - **reviewer = `codex`**: `codex exec review --base "$BASE"`
      The native reviewer analyzes the full diff and returns structured findings with severity, affected files, and recommendations.
    - **reviewer = `claude`**: `claude -p --model "${RALPH_CLAUDE_REVIEWER_MODEL:-opus}" --permission-mode auto --output-format json` with a prompt that instructs Claude to act as an adversarial diff reviewer (see prompt template at the end of this file). (the variable is read from the environment — set it directly or source `scripts/ralph-config.sh`, which exports it; unset falls back to `opus`)
+   - **reviewer = `opencode`**: `opencode run --model "${RALPH_OPENCODE_REVIEWER_MODEL:-opencode/nemotron-3-ultra-free}" --auto --format json` with a prompt that instructs the reviewer to act as an adversarial diff reviewer (see prompt template at the end of this file). Pipe the diff via stdin: `git diff "$BASE...HEAD" | opencode run --model "${RALPH_OPENCODE_REVIEWER_MODEL:-opencode/nemotron-3-ultra-free}" --auto --format json "<adversarial-review-prompt>"`
 
-   Both paths must produce findings with: severity (HIGH/MEDIUM/LOW), affected file/line refs, what-can-go-wrong, recommended fix.
+   All paths must produce findings with: severity (HIGH/MEDIUM/LOW), affected file/line refs, what-can-go-wrong, recommended fix.
 
 5. **Triage findings** (noise reduction):
    Triage each finding using implementation context. This step runs inline (main context) because triage value depends on knowing _why_ the code was written that way.
@@ -155,12 +159,12 @@ Provide a cross-model second opinion on the current diff before PR creation.
 
 ## CLI execution modes
 
-| Aspect              | Claude Code (driver = claude)                | Codex (driver = codex)                                                                                                               |
-| ------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Reviewer invocation | `codex exec review --base "$BASE"`           | `claude -p --model "${RALPH_CLAUDE_REVIEWER_MODEL:-opus}" --permission-mode auto --output-format json` (adversarial reviewer prompt) |
-| Step 8 user dialog  | Structured choices via `AskUserQuestion`     | Numbered options printed to stdout, awaiting a digit 1–3                                                                             |
-| Triage execution    | inline (main context)                        | inline — chained within a single agent                                                                                               |
-| Output file         | `docs/reports/cross-review-triage-<slug>.md` | Same                                                                                                                                 |
+| Aspect              | Claude Code (driver = claude)                | Codex (driver = codex)                                                                                                               | OpenCode (driver = opencode)                                                                                                              |
+| ------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Reviewer invocation | `codex exec review --base "$BASE"`           | `claude -p --model "${RALPH_CLAUDE_REVIEWER_MODEL:-opus}" --permission-mode auto --output-format json` (adversarial reviewer prompt) | `git diff "$BASE"...HEAD \| opencode run --model "${RALPH_OPENCODE_REVIEWER_MODEL:-opencode/nemotron-3-ultra-free}" --auto --format json` |
+| Step 8 user dialog  | Structured choices via `AskUserQuestion`     | Numbered options printed to stdout, awaiting a digit 1–3                                                                             | Structured choices via `AskUserQuestion`                                                                                                  |
+| Triage execution    | inline (main context)                        | inline — chained within a single agent                                                                                               | inline (main context)                                                                                                                     |
+| Output file         | `docs/reports/cross-review-triage-<slug>.md` | Same                                                                                                                                 | Same                                                                                                                                      |
 
 Driver / reviewer detection reuses the Step 2 logic, which sources `scripts/xreview-helpers.sh` and calls `pick_reviewer` to compute the reviewer from the resolved driver. Exporting `RALPH_PRIMARY_CLI` makes the choice unambiguous. Step 6's count verification sources the same file's `count_triage_findings` (fake-CLI-free regression coverage for both helpers lives in `tests/test-xreview-helpers.sh`).
 
@@ -191,6 +195,7 @@ Use `--verdict action_required` when ACTION_REQUIRED findings exist; `pass` othe
 - Do NOT dismiss findings without a documented reason and category
 - Do NOT classify uncertain findings as DISMISSED — use WORTH_CONSIDERING instead
 - Do NOT call the same CLI as the one driving — that defeats the cross-model purpose
+  - **Exception**: opencode-opencode cross-review is allowed. The reviewer runs as a separate `opencode run` subprocess with a different model (via `RALPH_OPENCODE_REVIEWER_MODEL`, default `opencode/nemotron-3-ultra-free`), providing genuine cross-model perspective from the driving model (default `opencode/big-pickle`).
 
 ## Claude reviewer prompt template
 
@@ -208,3 +213,20 @@ finding over several weak ones. If the diff looks solid, say so directly.
 ```
 
 Pipe the diff via stdin or fetch it inside the prompt with `git diff $BASE...HEAD`.
+
+## OpenCode reviewer prompt template
+
+When `reviewer = opencode`, pipe the diff via stdin to `opencode run` with a prompt similar to:
+
+```
+You are an adversarial diff reviewer. Default to skepticism — assume the diff
+can fail in subtle, high-cost ways until evidence says otherwise. Review the
+diff for: (1) correctness issues, (2) security concerns, (3) error handling
+gaps, (4) logic errors, (5) missing test coverage, (6) blind spots specific
+to the change. Report each finding with severity [HIGH/MEDIUM/LOW], affected
+file:line, what can go wrong, why it is vulnerable, likely impact, and
+concrete change to reduce the risk. Prefer one strong finding over several
+weak ones. If the diff looks solid, say so directly.
+```
+
+Invoke as: `git diff $BASE...HEAD | opencode run --model "${RALPH_OPENCODE_REVIEWER_MODEL:-opencode/nemotron-3-ultra-free}" --auto --format json "<prompt>"`

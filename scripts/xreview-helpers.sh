@@ -50,13 +50,16 @@ detect_base_branch() {
   printf 'master\n'
 }
 
-# pick_reviewer [driver] — return the *opposite* CLI of the active driver, so
-# /cross-review always uses a different model than the one doing the
-# implementation work. Prints "codex" or "claude" on stdout.
+# pick_reviewer [driver] — return the reviewer CLI for /cross-review. For
+# claude/codex drivers, returns the opposite CLI so /cross-review always uses a
+# different model than the one doing the implementation work. For opencode
+# drivers, returns "opencode" itself — cross-review uses a separate opencode
+# run subprocess with a different model (see RALPH_OPENCODE_REVIEWER_MODEL).
+# Prints "codex", "claude", or "opencode" on stdout.
 #
-# Args: $1 (optional) = driver ("claude"|"codex", case-insensitive). When
-# omitted, falls back to $RALPH_PRIMARY_CLI, then to "claude" if that is also
-# unset — matching the /cross-review auto-detect default (see
+# Args: $1 (optional) = driver ("claude"|"codex"|"opencode", case-insensitive).
+# When omitted, falls back to $RALPH_PRIMARY_CLI, then to "claude" if that is
+# also unset — matching the /cross-review auto-detect default (see
 # .claude/skills/cross-review/SKILL.md Step 2, which documents
 # RALPH_PRIMARY_CLI as case-insensitive). The driver value is normalized to
 # lowercase before the case branch so "CODEX"/"Claude"/etc. resolve to the
@@ -67,9 +70,10 @@ pick_reviewer() {
   _pr_driver="${1:-${RALPH_PRIMARY_CLI:-claude}}"
   _pr_driver="$(printf '%s' "$_pr_driver" | tr '[:upper:]' '[:lower:]')"
   case "$_pr_driver" in
-    claude) printf 'codex\n'  ;;
-    codex)  printf 'claude\n' ;;
-    *)      printf 'codex\n'  ;;  # safe fallback for an unrecognized driver value
+    claude)   printf 'codex\n'   ;;
+    codex)    printf 'claude\n'  ;;
+    opencode) printf 'opencode\n' ;;
+    *)        printf 'codex\n'   ;;  # safe fallback for an unrecognized driver value
   esac
 }
 
