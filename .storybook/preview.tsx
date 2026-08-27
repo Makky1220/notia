@@ -1,11 +1,11 @@
 import type { Preview } from '@storybook/react-vite';
 import type { Decorator } from '@storybook/react-vite';
-import '../src/renderer/src/index.css';
+import '../src/index.css';
 import {
   applyPluginStyles,
   getDefaultThemeId,
   getEnabledThemes,
-} from '../src/renderer/src/plugins';
+} from '../src/plugins';
 
 const withTheme: Decorator = (Story, context) => {
   const themeId = (context.globals.theme as string) ?? getDefaultThemeId();
