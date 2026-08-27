@@ -15,11 +15,13 @@ Electron ベースのノートアプリを Tauri v2 に移行し、アプリサ�
 ## Scope
 
 ### Phase 1: Tauri プロジェクト初始化
+
 - `tauri init` でプロジェクト構造を生成
 - `tauri.conf.json` の設定（ウィンドウ、権限、ビルド設定）
 - Vite 設定の統合（既存の renderer をそのまま利用）
 
 ### Phase 2: Rust バックエンド（IPC コマンド）
+
 - 25個の IPC チャネルを Tauri command に変換:
   - ファイル操作（10チャンネル）: `std::fs` で実装
   - 日次ノート（3チャンネル）: `std::fs` で実装
@@ -29,11 +31,13 @@ Electron ベースのノートアプリを Tauri v2 に移行し、アプリサ�
   - ウィンドウリサイズ（1チャンネル）: Tauri の `WebviewWindow` API
 
 ### Phase 3: フロントエンド接続
+
 - `window.api.*` 呼び出しを `invoke('command_name', { args })` に置換
 - TypeScript 型定義の更新（`src/types/tauri.d.ts`）
 - Preload の概念削除（Tauri には存在しない）
 
 ### Phase 4: ビルド・パッケージング
+
 - `electron-builder.yml` → `tauri.conf.json` のパッケージング設定変更
 - macOS notarization: Tauri の Apple Developer Account 設定に移行
 - アイコン・リソースの設定
@@ -54,17 +58,17 @@ Electron ベースのノートアプリを Tauri v2 に移行し、アプリサ�
 
 ## Affected areas
 
-| ファイル/ディレクトリ | 変更内容 |
-|----------------------|---------|
-| `src-tauri/` (新規) | Rust バックエンド全体 |
-| `src/renderer/` | `window.api.*` → `invoke()` 置換 |
-| `src/types/tauri.d.ts` (新規) | Tauri command 型定義 |
-| `package.json` | スクリプト・デパスの更新 |
-| `electron.vite.config.ts` | 削除（Vite 設定に統合） |
-| `src/main/` | 削除（Rust に置換） |
-| `src/preload/` | 削除（Tauri には概念なし） |
-| `electron-builder.yml` | 削除 |
-| `tauri.conf.json` (新規) | Tauri 設定 |
+| ファイル/ディレクトリ         | 変更内容                         |
+| ----------------------------- | -------------------------------- |
+| `src-tauri/` (新規)           | Rust バックエンド全体            |
+| `src/renderer/`               | `window.api.*` → `invoke()` 置換 |
+| `src/types/tauri.d.ts` (新規) | Tauri command 型定義             |
+| `package.json`                | スクリプト・デパスの更新         |
+| `electron.vite.config.ts`     | 削除（Vite 設定に統合）          |
+| `src/main/`                   | 削除（Rust に置換）              |
+| `src/preload/`                | 削除（Tauri には概念なし）       |
+| `electron-builder.yml`        | 削除                             |
+| `tauri.conf.json` (新規)      | Tauri 設定                       |
 
 ## Design decisions
 
@@ -100,12 +104,14 @@ Electron ベースのノートアプリを Tauri v2 に移行し、アプリサ�
 ## Implementation outline
 
 ### Slice 1: Tauri プロジェクト初始化
+
 1. `npm create tauri-app` で初期化（React + TypeScript）
 2. `tauri.conf.json` を設定（ウィンドウサイズ、タイトル、バンドルID）
 3. Vite 設定を調整（既存の `src/renderer/` をエントリポイントに）
 4. `pnpm run tauri dev` で空のウィンドウが表示されることを確認
 
 ### Slice 2: Rust バックエンド — ファイル操作
+
 1. `src-tauri/src/commands/file.rs` を作成
 2. 10個のファイル操作コマンドを実装:
    - `read_note`, `create_note`, `save_note`, `delete_note`, `rename_note`
@@ -114,12 +120,14 @@ Electron ベースのノートアプリを Tauri v2 に移行し、アプリサ�
 3. `src-tauri/src/commands/mod.rs` でモジュール登録
 
 ### Slice 3: Rust バックエンド — 日次ノート・設定
+
 1. `src-tauri/src/commands/daily_note.rs` を作成
 2. 3個の日次ノートコマンドを実装
 3. `src-tauri/src/commands/settings.rs` を作成
 4. `tauri-plugin-store` で設定コマンドを実装
 
 ### Slice 4: Rust バックエンド — Git 操作
+
 1. `src-tauri/src/commands/git.rs` を作成
 2. `git2` クレートで 10個の Git コマンドを実装:
    - `git_check`, `git_init`, `git_status`
@@ -128,12 +136,14 @@ Electron ベースのノートアプリを Tauri v2 に移行し、アプリサ�
 3. エラーハンドリングの統一（`GitError` 型）
 
 ### Slice 5: フロントエンド接続
+
 1. `src/types/tauri.d.ts` で TypeScript 型定義を作成
 2. ヘルパー関数 `src/lib/tauri-api.ts` を作成（`invoke` ラッパー）
 3. `App.tsx` と `DailyCalendar.tsx` の `window.api.*` 呼び出しを置換
 4. すべての動作確認
 
 ### Slice 6: ビルド・パッケージング
+
 1. `tauri.conf.json` のバンドル設定を完成
 2. macOS notarization 設定
 3. Windows / Linux ビルド設定
@@ -141,6 +151,7 @@ Electron ベースのノートアプリを Tauri v2 に移行し、アプリサ�
 5. `pnpm run tauri build` で全プラットフォームビルド確認
 
 ### Slice 7: クリーンアップ
+
 1. Electron 関連ファイルの削除（`src/main/`, `src/preload/`, `electron.vite.config.ts`, `electron-builder.yml`）
 2. `package.json` のスクリプト・デパス更新
 3. `README.md` の更新
@@ -185,12 +196,12 @@ Electron ベースのノートアプリを Tauri v2 に移行し、アプリサ�
 
 ## Risks and mitigations
 
-| Risk | Likelihood | Impact | Mitigation |
-|------|-----------|--------|------------|
-| `git2` クレートの学習コスト | Medium | Medium | Tauri の `shell` プラグインで git CLI を呼ぶフォールバックを用意 |
-| macOS notarization の設定複雑化 | Medium | Low | Tauri の公式ドキュメントに従い、段階的に設定 |
-| 既存 Storybook ストーリーの互換性 | Low | Low | Tauri 環境でも Vite が共通のため、大部分は動作する |
-| プラグインシステム（CSS 変数）の動作確認 | Low | Low | レンダラーは従来通りブラウザ環境で動作するため影響なし |
+| Risk                                     | Likelihood | Impact | Mitigation                                                       |
+| ---------------------------------------- | ---------- | ------ | ---------------------------------------------------------------- |
+| `git2` クレートの学習コスト              | Medium     | Medium | Tauri の `shell` プラグインで git CLI を呼ぶフォールバックを用意 |
+| macOS notarization の設定複雑化          | Medium     | Low    | Tauri の公式ドキュメントに従い、段階的に設定                     |
+| 既存 Storybook ストーリーの互換性        | Low        | Low    | Tauri 環境でも Vite が共通のため、大部分は動作する               |
+| プラグインシステム（CSS 変数）の動作確認 | Low        | Low    | レンダラーは従来通りブラウザ環境で動作するため影響なし           |
 
 ## Rollout or rollback notes
 

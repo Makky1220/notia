@@ -20,13 +20,13 @@
 
 ## Findings
 
-| Severity | Area | Finding | Evidence | Recommendation |
-| -------- | ---- | ------- | -------- | -------------- |
-| LOW | maintainability | `resizeWindow` in tauri-api.ts is a no-op stub (lines 87-90) while Rust backend has the actual implementation | tauri-api.ts:87-90 | Wire up to `invoke('resize_window', ...)` |
-| LOW | null-safety | `selectFolder` silently swallows errors and returns null on any failure, not just user cancel | tauri-api.ts:62 | Acceptable — matches Electron behavior |
-| LOW | security | No path traversal validation on file operations (read_note, save_note, delete_note, etc.) | file.rs:107-146 | Acceptable for desktop app — OS filesystem permissions provide boundary |
-| LOW | maintainability | `git_status` function is 140+ lines with deep nesting | git.rs:40-181 | Consider extracting ahead/behind and remote detection into helper functions |
-| LOW | naming | Rust `node_type` field uses `#[serde(rename = "type")]` to match JS convention — good pattern used consistently | file.rs:11-12 | No action needed |
+| Severity | Area            | Finding                                                                                                         | Evidence           | Recommendation                                                              |
+| -------- | --------------- | --------------------------------------------------------------------------------------------------------------- | ------------------ | --------------------------------------------------------------------------- |
+| LOW      | maintainability | `resizeWindow` in tauri-api.ts is a no-op stub (lines 87-90) while Rust backend has the actual implementation   | tauri-api.ts:87-90 | Wire up to `invoke('resize_window', ...)`                                   |
+| LOW      | null-safety     | `selectFolder` silently swallows errors and returns null on any failure, not just user cancel                   | tauri-api.ts:62    | Acceptable — matches Electron behavior                                      |
+| LOW      | security        | No path traversal validation on file operations (read_note, save_note, delete_note, etc.)                       | file.rs:107-146    | Acceptable for desktop app — OS filesystem permissions provide boundary     |
+| LOW      | maintainability | `git_status` function is 140+ lines with deep nesting                                                           | git.rs:40-181      | Consider extracting ahead/behind and remote detection into helper functions |
+| LOW      | naming          | Rust `node_type` field uses `#[serde(rename = "type")]` to match JS convention — good pattern used consistently | file.rs:11-12      | No action needed                                                            |
 
 ## Positive notes
 
@@ -39,10 +39,10 @@
 
 ## Tech debt identified
 
-| Debt item | Impact | Why deferred | Trigger to pay down | Related plan/report |
-| --------- | ------ | ------------ | ------------------- | ------------------- |
-| resizeWindow stub not wired | Low — feature works in Rust but TS wrapper is no-op | Slice 5 minor oversight | When resize feature is tested | tauri-migration plan |
-| Electron files not cleaned up (Slices 6-7) | Medium — old code still present | Deferred to keep PR focused on additive changes | Before final merge | tauri-migration plan |
+| Debt item                                  | Impact                                              | Why deferred                                    | Trigger to pay down           | Related plan/report  |
+| ------------------------------------------ | --------------------------------------------------- | ----------------------------------------------- | ----------------------------- | -------------------- |
+| resizeWindow stub not wired                | Low — feature works in Rust but TS wrapper is no-op | Slice 5 minor oversight                         | When resize feature is tested | tauri-migration plan |
+| Electron files not cleaned up (Slices 6-7) | Medium — old code still present                     | Deferred to keep PR focused on additive changes | Before final merge            | tauri-migration plan |
 
 ## Recommendation
 

@@ -6,10 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const config: StorybookConfig = {
-  stories: [
-    '../src/renderer/**/*.mdx',
-    '../src/renderer/**/*.stories.@(js|jsx|mjs|ts|tsx)',
-  ],
+  stories: ['../src/**/*.mdx', '../src/**/*.stories.@(js|jsx|mjs|ts|tsx)'],
   addons: [
     '@chromatic-com/storybook',
     '@storybook/addon-vitest',
@@ -27,12 +24,8 @@ const config: StorybookConfig = {
     config.resolve.alias = [
       ...(config.resolve.alias ?? []),
       {
-        find: '#renderer',
-        replacement: path.resolve(dirname, '../src/renderer/src'),
-      },
-      {
-        find: '#preload',
-        replacement: path.resolve(dirname, '../src/preload'),
+        find: '@',
+        replacement: path.resolve(dirname, '../src'),
       },
     ];
 
