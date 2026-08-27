@@ -21,8 +21,17 @@ const config: StorybookConfig = {
     config.plugins.push(tailwindcss());
 
     config.resolve ??= {};
+    const existingAlias = config.resolve.alias;
+    const aliasArray = Array.isArray(existingAlias)
+      ? existingAlias
+      : existingAlias
+        ? Object.entries(existingAlias).map(([find, replacement]) => ({
+            find,
+            replacement: replacement as string,
+          }))
+        : [];
     config.resolve.alias = [
-      ...(config.resolve.alias ?? []),
+      ...aliasArray,
       {
         find: '@',
         replacement: path.resolve(dirname, '../src'),
