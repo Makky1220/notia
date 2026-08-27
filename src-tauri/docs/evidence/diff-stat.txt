@@ -1,0 +1,39 @@
+ docs/plans/active/2026-08-27-tauri-migration.md |  214 +
+ package.json                                    |    5 +
+ pnpm-lock.yaml                                  |  134 +
+ src-tauri/.gitignore                            |    4 +
+ src-tauri/Cargo.lock                            | 5344 +++++++++++++++++++++++
+ src-tauri/Cargo.toml                            |   29 +
+ src-tauri/build.rs                              |    3 +
+ src-tauri/capabilities/default.json             |   11 +
+ src-tauri/icons/128x128.png                     |  Bin 0 -> 11059 bytes
+ src-tauri/icons/128x128@2x.png                  |  Bin 0 -> 23137 bytes
+ src-tauri/icons/32x32.png                       |  Bin 0 -> 2225 bytes
+ src-tauri/icons/Square107x107Logo.png           |  Bin 0 -> 9202 bytes
+ src-tauri/icons/Square142x142Logo.png           |  Bin 0 -> 12530 bytes
+ src-tauri/icons/Square150x150Logo.png           |  Bin 0 -> 13032 bytes
+ src-tauri/icons/Square284x284Logo.png           |  Bin 0 -> 25943 bytes
+ src-tauri/icons/Square30x30Logo.png             |  Bin 0 -> 2078 bytes
+ src-tauri/icons/Square310x310Logo.png           |  Bin 0 -> 28507 bytes
+ src-tauri/icons/Square44x44Logo.png             |  Bin 0 -> 3419 bytes
+ src-tauri/icons/Square71x71Logo.png             |  Bin 0 -> 6027 bytes
+ src-tauri/icons/Square89x89Logo.png             |  Bin 0 -> 7551 bytes
+ src-tauri/icons/StoreLogo.png                   |  Bin 0 -> 3971 bytes
+ src-tauri/icons/icon.icns                       |  Bin 0 -> 277003 bytes
+ src-tauri/icons/icon.ico                        |  Bin 0 -> 37710 bytes
+ src-tauri/icons/icon.png                        |  Bin 0 -> 49979 bytes
+ src-tauri/src/commands/daily_note.rs            |   54 +
+ src-tauri/src/commands/file.rs                  |  200 +
+ src-tauri/src/commands/git.rs                   |  383 ++
+ src-tauri/src/commands/mod.rs                   |    4 +
+ src-tauri/src/commands/settings.rs              |  182 +
+ src-tauri/src/lib.rs                            |   50 +
+ src-tauri/src/main.rs                           |    6 +
+ src-tauri/tauri.conf.json                       |   40 +
+ src/renderer/src/global.d.ts                    |   42 +
+ src/renderer/src/lib/tauri-api.ts               |  172 +
+ src/renderer/src/lib/types.ts                   |   45 +
+ src/renderer/src/main.tsx                       |    4 +
+ tsconfig.web.json                               |   27 +-
+ vite.config.ts                                  |   22 +
+ 38 files changed, 6965 insertions(+), 10 deletions(-)
