@@ -6,13 +6,13 @@
 
 ## Static analysis
 
-| Check | Command | Result |
-|-------|---------|--------|
-| Rust compilation | `cargo check` | ✅ pass |
-| Rust lint | `cargo clippy` | ✅ pass (0 warnings) |
-| Vite build | `vite build` | ✅ pass (4310 modules) |
-| ESLint | `oxlint` | ✅ pass (0 errors) |
-| Format check | `oxfmt --check` | ✅ pass |
+| Check            | Command         | Result                 |
+| ---------------- | --------------- | ---------------------- |
+| Rust compilation | `cargo check`   | ✅ pass                |
+| Rust lint        | `cargo clippy`  | ✅ pass (0 warnings)   |
+| Vite build       | `vite build`    | ✅ pass (4310 modules) |
+| ESLint           | `oxlint`        | ✅ pass (0 errors)     |
+| Format check     | `oxfmt --check` | ✅ pass                |
 
 ## Spec compliance
 

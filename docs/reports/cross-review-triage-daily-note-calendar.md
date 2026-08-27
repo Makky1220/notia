@@ -20,17 +20,17 @@
 
 ## ACTION_REQUIRED
 
-| # | Reviewer finding | Triage rationale | Affected file(s) |
+| #   | Reviewer finding | Triage rationale | Affected file(s) |
 | --- | ---------------- | ---------------- | ---------------- |
 
 ## WORTH_CONSIDERING
 
-| # | Reviewer finding | Triage rationale | Affected file(s) |
+| #   | Reviewer finding | Triage rationale | Affected file(s) |
 | --- | ---------------- | ---------------- | ---------------- |
 
 ## DISMISSED
 
-| # | Reviewer finding | Dismissal reason | Category |
+| #   | Reviewer finding | Dismissal reason | Category |
 | --- | ---------------- | ---------------- | -------- |
 
 Categories: false-positive, already-addressed, style-preference, out-of-scope, context-aware-safe

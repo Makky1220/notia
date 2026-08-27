@@ -6,13 +6,13 @@
 
 ## Test results
 
-| Category | Test | Result |
-|----------|------|--------|
-| Build | `cargo check` — Rust compiles | ✅ pass |
-| Build | `cargo clippy` — no warnings | ✅ pass |
-| Build | `vite build` — renderer builds | ✅ pass |
-| Lint | `oxlint` — no JS/TS errors | ✅ pass |
-| Format | `oxfmt --check` — all files formatted | ✅ pass |
+| Category | Test                                  | Result  |
+| -------- | ------------------------------------- | ------- |
+| Build    | `cargo check` — Rust compiles         | ✅ pass |
+| Build    | `cargo clippy` — no warnings          | ✅ pass |
+| Build    | `vite build` — renderer builds        | ✅ pass |
+| Lint     | `oxlint` — no JS/TS errors            | ✅ pass |
+| Format   | `oxfmt --check` — all files formatted | ✅ pass |
 
 ## Regression
 
@@ -23,6 +23,7 @@
 ## Manual verification required
 
 The following can only be verified by running `pnpm run tauri dev`:
+
 - App window launches with correct size (1200x900)
 - File operations work (create, read, save, delete, rename)
 - Folder picker opens native dialog

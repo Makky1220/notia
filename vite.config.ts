@@ -4,19 +4,21 @@ import { resolve } from 'path';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  root: 'src/renderer',
   resolve: {
     alias: {
-      '#renderer': resolve('src/renderer/src'),
+      '@': resolve('src'),
     },
   },
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: '../../out',
+    outDir: 'out',
     emptyOutDir: true,
   },
   server: {
     port: 5173,
     strictPort: true,
+    watch: {
+      ignored: ['**/src-tauri/**'],
+    },
   },
 });

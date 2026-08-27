@@ -12,13 +12,8 @@
     "strict": true,
     "noEmit": true,
     "paths": {
-      "#renderer/*": ["./src/renderer/src/*"]
+      "@/*": ["./src/*"]
     }
   },
-  "include": [
-    "src/renderer/src/env.d.ts",
-    "src/renderer/src/global.d.ts",
-    "src/renderer/src/**/*",
-    "src/renderer/src/**/*.tsx"
-  ]
+  "include": ["src/env.d.ts", "src/global.d.ts", "src/**/*"]
 }

@@ -8,17 +8,17 @@
 
 ## Test results
 
-| Category | Result | Notes |
-| -------- | ------ | ----- |
-| Unit tests | Pass | 62 tests across 17 test files |
-| Integration tests | N/A | No integration test infrastructure configured |
-| Regression tests | Pass | All existing tests continue to pass |
+| Category          | Result | Notes                                         |
+| ----------------- | ------ | --------------------------------------------- |
+| Unit tests        | Pass   | 62 tests across 17 test files                 |
+| Integration tests | N/A    | No integration test infrastructure configured |
+| Regression tests  | Pass   | All existing tests continue to pass           |
 
 ## Findings
 
-| Severity | Finding | Resolution |
-| -------- | ------- | ---------- |
-| — | CalendarTab story caused unhandled rejection (window.api not mocked) | Removed story; CalendarTab requires Electron runtime |
+| Severity | Finding                                                              | Resolution                                           |
+| -------- | -------------------------------------------------------------------- | ---------------------------------------------------- |
+| —        | CalendarTab story caused unhandled rejection (window.api not mocked) | Removed story; CalendarTab requires Electron runtime |
 
 ## Coverage gaps
 

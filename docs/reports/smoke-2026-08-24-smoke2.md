@@ -6,10 +6,10 @@
 
 ## 実行コマンドと結果
 
-| Gate | 結果 | Mode | Scope | 実行チェック数 |
-| --- | --- | --- | --- | --- |
-| `./scripts/run-static-verify.sh` | pass (exit 0) | static | changed (no_changes) | 0 |
-| `./scripts/run-test.sh` | pass (exit 0) | test | changed (no_changes) | 0 |
+| Gate                             | 結果          | Mode   | Scope                | 実行チェック数 |
+| -------------------------------- | ------------- | ------ | -------------------- | -------------- |
+| `./scripts/run-static-verify.sh` | pass (exit 0) | static | changed (no_changes) | 0              |
+| `./scripts/run-test.sh`          | pass (exit 0) | test   | changed (no_changes) | 0              |
 
 ## 詳細
 

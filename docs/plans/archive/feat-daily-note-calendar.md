@@ -39,15 +39,15 @@ Create a visual calendar component that reads daily note filenames (`YYYY-MM-DD.
 
 ## Affected areas
 
-| Area | Files |
-|------|-------|
-| Main process IPC | `src/main/index.ts` — new `list-daily-notes` handler |
-| Preload bridge | `src/preload/index.ts` — expose `listDailyNotes` |
-| Preload types | `src/preload/index.d.ts` — `DailyNoteDate` type, `listDailyNotes` signature |
-| New component | `src/renderer/src/components/calendar/DailyCalendar/DailyCalendar.tsx` |
-| Component index | `src/renderer/src/components/calendar/DailyCalendar/index.ts` |
+| Area                | Files                                                                               |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| Main process IPC    | `src/main/index.ts` — new `list-daily-notes` handler                                |
+| Preload bridge      | `src/preload/index.ts` — expose `listDailyNotes`                                    |
+| Preload types       | `src/preload/index.d.ts` — `DailyNoteDate` type, `listDailyNotes` signature         |
+| New component       | `src/renderer/src/components/calendar/DailyCalendar/DailyCalendar.tsx`              |
+| Component index     | `src/renderer/src/components/calendar/DailyCalendar/index.ts`                       |
 | Sidebar integration | `src/renderer/src/components/layout/NoteSidebar/NoteSidebar.tsx` — add calendar tab |
-| App state | `src/renderer/src/App.tsx` — calendar tab state, pass-through props |
+| App state           | `src/renderer/src/App.tsx` — calendar tab state, pass-through props                 |
 
 ## Design decisions
 
@@ -103,11 +103,11 @@ The calendar placement as a sidebar tab (alongside file tree and git) is the nat
 
 ## Risks and mitigations
 
-| Risk | Impact | Mitigation |
-|------|--------|------------|
-| `daily/` folder doesn't exist yet | Calendar shows empty | Graceful empty state, no crash |
-| Large number of daily notes (years of data) | Slow IPC response | Only read filenames (cheap), no content read |
-| Timezone issues with date parsing | Off-by-one dates | Use local date methods, not UTC/ISO for display |
+| Risk                                        | Impact               | Mitigation                                      |
+| ------------------------------------------- | -------------------- | ----------------------------------------------- |
+| `daily/` folder doesn't exist yet           | Calendar shows empty | Graceful empty state, no crash                  |
+| Large number of daily notes (years of data) | Slow IPC response    | Only read filenames (cheap), no content read    |
+| Timezone issues with date parsing           | Off-by-one dates     | Use local date methods, not UTC/ISO for display |
 
 ## Rollout or rollback notes
 
