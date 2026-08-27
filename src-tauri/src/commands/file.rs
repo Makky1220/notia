@@ -181,3 +181,20 @@ pub fn rename_folder(old_path: String, new_name: String) -> Result<TreeNode, Str
         children: Some(vec![]),
     })
 }
+
+#[tauri::command]
+pub fn resize_window(
+    app: tauri::AppHandle,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    use tauri::Manager;
+    let window = app
+        .get_webview_window("main")
+        .ok_or("Main window not found")?;
+    window
+        .set_size(tauri::LogicalSize::new(width, height))
+        .map_err(|e| e.to_string())?;
+    window.center().map_err(|e| e.to_string())?;
+    Ok(())
+}

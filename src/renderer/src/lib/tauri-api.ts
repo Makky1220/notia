@@ -36,9 +36,7 @@ export const tauriApi = {
     return result ? toCamel(result) : null;
   },
 
-  async updateSettings(
-    partial: Record<string, unknown>,
-  ): Promise<AppSettings> {
+  async updateSettings(partial: Record<string, unknown>): Promise<AppSettings> {
     // Convert camelCase keys to snake_case for Rust
     const snakePartial: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(partial)) {
@@ -70,10 +68,7 @@ export const tauriApi = {
     return invoke<string>('read_note', { filePath: path });
   },
 
-  async createNote(
-    folderPath: string,
-    title: string,
-  ): Promise<NoteFile> {
+  async createNote(folderPath: string, title: string): Promise<NoteFile> {
     return invoke<NoteFile>('create_note', { folderPath, title });
   },
 
@@ -85,10 +80,7 @@ export const tauriApi = {
     return invoke<boolean>('delete_note', { filePath: path });
   },
 
-  async renameNote(
-    oldPath: string,
-    newPath: string,
-  ): Promise<NoteFile> {
+  async renameNote(oldPath: string, newPath: string): Promise<NoteFile> {
     return invoke<NoteFile>('rename_note', { oldPath, newPath });
   },
 
@@ -130,10 +122,7 @@ export const tauriApi = {
     return invoke<boolean>('delete_folder', { folderPath });
   },
 
-  async renameFolder(
-    oldPath: string,
-    newName: string,
-  ): Promise<TreeNode> {
+  async renameFolder(oldPath: string, newName: string): Promise<TreeNode> {
     return invoke<TreeNode>('rename_folder', { oldPath, newName });
   },
 
@@ -149,30 +138,19 @@ export const tauriApi = {
     return invoke<GitStatusResult>('git_status', { folderPath });
   },
 
-  async gitAdd(
-    folderPath: string,
-    files: string[],
-  ): Promise<boolean> {
+  async gitAdd(folderPath: string, files: string[]): Promise<boolean> {
     return invoke<boolean>('git_add', { folderPath, files });
   },
 
-  async gitUnstage(
-    folderPath: string,
-    files: string[],
-  ): Promise<boolean> {
+  async gitUnstage(folderPath: string, files: string[]): Promise<boolean> {
     return invoke<boolean>('git_unstage', { folderPath, files });
   },
 
-  async gitCommit(
-    folderPath: string,
-    message: string,
-  ): Promise<boolean> {
+  async gitCommit(folderPath: string, message: string): Promise<boolean> {
     return invoke<boolean>('git_commit', { folderPath, message });
   },
 
-  async gitPush(
-    folderPath: string,
-  ): Promise<boolean | { error: string }> {
+  async gitPush(folderPath: string): Promise<boolean | { error: string }> {
     return invoke<boolean | { error: string }>('git_push', { folderPath });
   },
 
@@ -180,10 +158,7 @@ export const tauriApi = {
     return invoke<boolean>('git_pull', { folderPath });
   },
 
-  async gitAddRemote(
-    folderPath: string,
-    url: string,
-  ): Promise<boolean> {
+  async gitAddRemote(folderPath: string, url: string): Promise<boolean> {
     return invoke<boolean>('git_add_remote', { folderPath, url });
   },
 
