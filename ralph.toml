@@ -18,7 +18,7 @@ require_go = false
 # Watchdog) build on a stable foundation. Absent [org] is fully compatible —
 # Load() backfills these exact defaults with no warnings.
 [org]
-driver_pool = ["claude", "codex", "opencode"]
+driver_pool = ["opencode"]
 # model_pool entries are CLI-native model names/aliases, passed verbatim to
 # `claude --model` / `codex --model` (aliases don't go stale like full model
 # IDs would). Each entry's driver must be present in driver_pool above.
@@ -35,7 +35,7 @@ driver_pool = ["claude", "codex", "opencode"]
 #
 model_pool = [
   { driver = "opencode", model = "opencode/big-pickle" },
-  { driver = "codex", model = "gpt-oss:latest" },
+  { driver = "opencode", model = "opencode/nemotron-3-ultra-free" },
 ]
 # max_seats caps concurrently spawned seats per org_id namespace.
 max_seats = 5
