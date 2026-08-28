@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { completionStatus } from '@codemirror/autocomplete';
 import type { EditorView } from '@codemirror/view';
-import { expect, fn, waitFor, within } from 'storybook/test';
-import { userEvent } from 'vitest/browser';
+import { expect, fn, waitFor, within, userEvent } from 'storybook/test';
 
 import { Editor } from './Editor';
 
