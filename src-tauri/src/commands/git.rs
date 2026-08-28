@@ -40,13 +40,18 @@ pub fn git_init(folder_path: String) -> Result<bool, String> {
 pub fn git_status(folder_path: String) -> Result<GitStatusResult, String> {
     let repo = open_repo(&folder_path)?;
 
-    // Branch name
-    let head = repo.head().ok();
-    let branch = head
-        .as_ref()
-        .and_then(|h| h.shorthand())
-        .unwrap_or("unknown")
-        .to_string();
+    // Branch name (unborn HEAD でも取得できる)
+    let branch = repo
+        .find_reference("HEAD")
+        .ok()
+        .and_then(|r| r.symbolic_target().map(ToOwned::to_owned))
+        .map(|target| {
+            target
+                .strip_prefix("refs/heads/")
+                .map(ToOwned::to_owned)
+                .unwrap_or(target)
+        })
+        .unwrap_or_else(|| "unknown".to_string());
 
     // Status
     let mut status_opts = git2::StatusOptions::new();
@@ -380,4 +385,40 @@ pub fn git_diff(
     .map_err(|e| e.to_string())?;
 
     Ok(diff_text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn branch_name_is_detected_on_unborn_head() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        repo.set_head("refs/heads/main").unwrap();
+
+        let result = git_status(dir.path().to_str().unwrap().to_string()).unwrap();
+        assert_eq!(result.branch, "main");
+    }
+
+    #[test]
+    fn branch_name_is_detected_on_normal_branch() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = git2::Repository::init(dir.path()).unwrap();
+        repo.set_head("refs/heads/main").unwrap();
+
+        let blobs = dir.path().join("hello.txt");
+        std::fs::write(&blobs, "hi").unwrap();
+        let mut index = repo.index().unwrap();
+        index.add_path(std::path::Path::new("hello.txt")).unwrap();
+        index.write().unwrap();
+        let tree_id = index.write_tree().unwrap();
+        let tree = repo.find_tree(tree_id).unwrap();
+        let sig = repo.signature().unwrap();
+        repo.commit(Some("HEAD"), &sig, &sig, "initial", &tree, &[])
+            .unwrap();
+
+        let result = git_status(dir.path().to_str().unwrap().to_string()).unwrap();
+        assert_eq!(result.branch, "main");
+    }
 }
