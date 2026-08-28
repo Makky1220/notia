@@ -4,6 +4,7 @@ import { Header } from './components/layout/Header';
 import { MarkdownEditor } from './components/editor/MarkdownEditor';
 import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
+import { NewNoteModal } from './components/ui/NewNoteModal';
 import {
   applyFontSettings,
   DEFAULT_FONT_SETTINGS,
@@ -47,7 +48,9 @@ function App() {
   const [fontSettings, setFontSettings] = useState<FontSettings>(
     DEFAULT_FONT_SETTINGS,
   );
+  const [vimMode, setVimMode] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isNewNoteModalOpen, setIsNewNoteModalOpen] = useState(false);
   const settingsReadyRef = useRef(false);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -117,6 +120,7 @@ function App() {
       settingsReadyRef.current = true;
       setThemeId(themeValid ? loaded.themeId : DEFAULT_THEME_ID);
       setFontSettings(loaded.fontSettings);
+      setVimMode(loaded.vimMode);
       if (loaded.notesFolder) {
         await loadFolder(loaded.notesFolder).catch(async () => {
           await window.api.updateSettings({ notesFolder: '' });
@@ -191,22 +195,34 @@ function App() {
     [openTabs, refreshGitStatus],
   );
 
-  const handleCreateNote = useCallback(async () => {
+  const handleCreateNote = useCallback(() => {
     if (!folderPath) return;
-    const title = `note ${Date.now()}`;
-    const newNote = await window.api.createNote(folderPath, title);
-    await refreshTree();
-    const fullNote: TreeNode = { ...newNote, type: 'file' };
-    const content = await window.api.readNote(newNote.path);
-    const newTab: EditorTab = {
-      id: `note-${Date.now()}`,
-      type: 'note',
-      note: fullNote,
-      content,
-    };
-    setOpenTabs((prev) => [...prev, newTab]);
-    setActiveTabId(newTab.id);
-  }, [folderPath, refreshTree]);
+    setIsNewNoteModalOpen(true);
+  }, [folderPath]);
+
+  const handleCreateNoteConfirm = useCallback(
+    async (title: string) => {
+      if (!folderPath || !title.trim()) return;
+      const safeTitle = title.trim().replace(/[/\\]/g, '-');
+      try {
+        const newNote = await window.api.createNote(folderPath, safeTitle);
+        await refreshTree();
+        const fullNote: TreeNode = { ...newNote, type: 'file' };
+        const content = await window.api.readNote(newNote.path);
+        const newTab: EditorTab = {
+          id: `note-${Date.now()}`,
+          type: 'note',
+          note: fullNote,
+          content,
+        };
+        setOpenTabs((prev) => [...prev, newTab]);
+        setActiveTabId(newTab.id);
+      } catch (err) {
+        console.error('Failed to create note:', err);
+      }
+    },
+    [folderPath, refreshTree],
+  );
 
   const handleCreateFolder = useCallback(async () => {
     if (!folderPath) return;
@@ -425,6 +441,12 @@ function App() {
   }, [fontSettings]);
 
   useEffect(() => {
+    if (settingsReadyRef.current) {
+      void window.api.updateSettings({ vimMode });
+    }
+  }, [vimMode]);
+
+  useEffect(() => {
     return () => {
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
     };
@@ -477,6 +499,7 @@ function App() {
           <MarkdownEditor
             activeTab={activeTab}
             viewMode={viewMode}
+            vimEnabled={vimMode}
             onViewModeChange={setViewMode}
             onContentChange={handleContentChange}
             onSave={handleSaveNote}
@@ -498,6 +521,13 @@ function App() {
         onSelectTheme={handleSelectTheme}
         fontSettings={fontSettings}
         onChangeFontSettings={setFontSettings}
+        vimMode={vimMode}
+        onVimModeChange={setVimMode}
+      />
+      <NewNoteModal
+        open={isNewNoteModalOpen}
+        onClose={() => setIsNewNoteModalOpen(false)}
+        onCreate={handleCreateNoteConfirm}
       />
     </div>
   );

@@ -15,6 +15,8 @@ interface Props {
   onSelectTheme: (id: string) => void;
   fontSettings: FontSettings;
   onChangeFontSettings: (settings: FontSettings) => void;
+  vimMode: boolean;
+  onVimModeChange: (enabled: boolean) => void;
 }
 
 const inputClass =
@@ -27,6 +29,8 @@ export const SettingsModal = ({
   onSelectTheme,
   fontSettings,
   onChangeFontSettings,
+  vimMode,
+  onVimModeChange,
 }: Props) => {
   const [themes, setThemes] = useState(getEnabledThemes);
   const uiMissingFamilies = useMemo(
@@ -114,6 +118,33 @@ export const SettingsModal = ({
             activeThemeId={themeId}
             onPluginsChanged={() => setThemes(getEnabledThemes())}
           />
+
+          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+            Editor
+          </p>
+          <div className="flex items-center justify-between rounded-md border border-app-border-strong bg-app-surface px-3 py-2.5">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm text-app-text-primary">Vim Mode</span>
+              <span className="text-xs text-app-text-muted">
+                Use Vim keybindings in the editor
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={vimMode}
+              onClick={() => onVimModeChange(!vimMode)}
+              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors outline-none focus:ring-2 focus:ring-app-accent/50 ${
+                vimMode ? 'bg-app-accent' : 'bg-app-border-strong'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
+                  vimMode ? 'left-4.5' : 'left-0.5'
+                }`}
+              />
+            </button>
+          </div>
 
           <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
             Font

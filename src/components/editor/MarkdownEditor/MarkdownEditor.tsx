@@ -10,6 +10,7 @@ import { DiffView } from '../../git/DiffView';
 interface Props {
   activeTab: EditorTab | null;
   viewMode: ViewMode;
+  vimEnabled?: boolean;
   onContentChange: (tabId: string, content: string) => void;
   onSave: (tabId: string, content: string) => void;
   onRename: (notePath: string, newTitle: string) => void;
@@ -19,6 +20,7 @@ interface Props {
 export const MarkdownEditor = ({
   activeTab,
   viewMode,
+  vimEnabled,
   onContentChange,
   onSave,
   onRename,
@@ -238,6 +240,7 @@ export const MarkdownEditor = ({
           <div className="min-w-0 flex-1 border-r border-app-border">
             <Editor
               initialDoc={activeTab.content ?? ''}
+              vimEnabled={vimEnabled}
               onChange={handleContentChange}
               onViewReady={setEditorView}
             />

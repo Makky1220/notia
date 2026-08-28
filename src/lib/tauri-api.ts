@@ -16,6 +16,7 @@ export interface AppSettings {
     editor: string;
     size: number;
   };
+  vim_mode: boolean;
 }
 
 // Converts snake_case Rust response to camelCase for the frontend

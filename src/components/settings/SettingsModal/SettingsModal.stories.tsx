@@ -25,6 +25,8 @@ export const Open: Story = {
     onSelectTheme: fn(),
     fontSettings: DEFAULT_FONT_SETTINGS,
     onChangeFontSettings: fn(),
+    vimMode: true,
+    onVimModeChange: fn(),
   },
 };
 
@@ -36,6 +38,8 @@ export const LightThemeSelected: Story = {
     onSelectTheme: fn(),
     fontSettings: { ui: 'Hiragino Sans', editor: 'Menlo', size: 16 },
     onChangeFontSettings: fn(),
+    vimMode: false,
+    onVimModeChange: fn(),
   },
 };
 
@@ -47,5 +51,7 @@ export const Closed: Story = {
     onSelectTheme: fn(),
     fontSettings: DEFAULT_FONT_SETTINGS,
     onChangeFontSettings: fn(),
+    vimMode: false,
+    onVimModeChange: fn(),
   },
 };

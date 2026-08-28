@@ -23,6 +23,7 @@ pub struct AppSettings {
     pub theme_id: String,
     pub disabled_plugins: Vec<String>,
     pub font_settings: FontSettings,
+    pub vim_mode: bool,
 }
 
 impl Default for AppSettings {
@@ -37,6 +38,7 @@ impl Default for AppSettings {
                 editor: "SF Mono".to_string(),
                 size: 14,
             },
+            vim_mode: false,
         }
     }
 }
@@ -89,6 +91,7 @@ struct RawSettings {
     theme_id: Option<String>,
     disabled_plugins: Option<Vec<String>>,
     font_settings: Option<RawFontSettings>,
+    vim_mode: Option<bool>,
 }
 
 fn merge_settings(raw: &RawSettings, current: &AppSettings) -> AppSettings {
@@ -122,6 +125,7 @@ fn merge_settings(raw: &RawSettings, current: &AppSettings) -> AppSettings {
                 .map(sanitize_size)
                 .unwrap_or(current.font_settings.size),
         },
+        vim_mode: raw.vim_mode.unwrap_or(current.vim_mode),
     }
 }
 

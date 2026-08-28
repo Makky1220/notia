@@ -5,11 +5,17 @@ import useCodeMirror from '@/hooks/useCodeMirror';
 
 interface Props {
   initialDoc: string;
+  vimEnabled?: boolean;
   onChange: (doc: string) => void;
   onViewReady?: (view: EditorView) => void;
 }
 
-export const Editor = ({ initialDoc, onChange, onViewReady }: Props) => {
+export const Editor = ({
+  initialDoc,
+  vimEnabled,
+  onChange,
+  onViewReady,
+}: Props) => {
   const handleChange = useCallback(
     (state: any) => onChange(state.doc.toString()),
     [onChange],
@@ -17,6 +23,7 @@ export const Editor = ({ initialDoc, onChange, onViewReady }: Props) => {
 
   const { editor, view } = useCodeMirror({
     initialDoc: initialDoc,
+    vimEnabled,
     onChange: handleChange,
   });
 
