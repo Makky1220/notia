@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import { Header } from './components/layout/Header';
+import { NoteTab } from './components/layout/NoteTab';
 import { MarkdownEditor } from './components/editor/MarkdownEditor';
 import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
@@ -25,7 +26,7 @@ import {
   type TreeNode,
   type EditorTab,
   type GitStatusResult,
-} from '@/global.d';
+} from '@/lib/types';
 
 type ViewMode = 'editor' | 'split' | 'preview';
 
@@ -489,12 +490,16 @@ function App() {
         <Header
           isOpen={isSidebarOpen}
           onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)}
-          tabs={openTabs}
-          activeTabId={activeTabId}
-          onSelectTab={setActiveTabId}
-          onCloseTab={handleCloseTab}
           onOpenSettings={() => setIsSettingsOpen(true)}
         />
+        {openTabs.length > 0 && (
+          <NoteTab
+            tabs={openTabs}
+            activeTabId={activeTabId}
+            onSelectTab={setActiveTabId}
+            onCloseTab={handleCloseTab}
+          />
+        )}
         <div className="min-h-0 flex-1">
           <MarkdownEditor
             activeTab={activeTab}
