@@ -136,7 +136,8 @@ export const tauriApi = {
   },
 
   async gitStatus(folderPath: string): Promise<GitStatusResult> {
-    return invoke<GitStatusResult>('git_status', { folderPath });
+    const result = await invoke<GitStatusResult>('git_status', { folderPath });
+    return toCamel(result);
   },
 
   async gitAdd(folderPath: string, files: string[]): Promise<boolean> {

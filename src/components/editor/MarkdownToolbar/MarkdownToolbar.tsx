@@ -12,7 +12,7 @@ import {
   Strikethrough,
 } from 'lucide-react';
 import { type EditorView } from '@codemirror/view';
-import { type ViewMode } from '#preload/index.d';
+import { type ViewMode } from '@/lib/types';
 
 import { Button } from '../../ui/Button';
 

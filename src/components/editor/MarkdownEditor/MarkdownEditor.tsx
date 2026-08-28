@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type EditorView } from '@codemirror/view';
-import { type EditorTab, type ViewMode } from '#preload/index.d';
+import { type EditorTab, type ViewMode } from '@/lib/types';
 
 import { Editor } from '../Editor';
 import { MarkdownToolbar } from '../MarkdownToolbar';

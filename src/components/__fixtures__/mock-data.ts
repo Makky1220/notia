@@ -1,4 +1,4 @@
-import type { EditorTab, GitStatusResult, TreeNode } from '#preload/index.d';
+import type { EditorTab, GitStatusResult, TreeNode } from '@/lib/types';
 
 export const mockFolderTree: TreeNode[] = [
   {
@@ -65,16 +65,23 @@ export const mockGitStatus: GitStatusResult = {
   ahead: 2,
   behind: 1,
   hasRemote: true,
+  currentRemoteUrl: 'https://github.com/user/notes.git',
 };
 
 export const mockGitStatusConflicted: GitStatusResult = {
   isRepo: true,
   branch: 'feature/rebase',
+  staged: [],
+  unstaged: [],
   conflicted: [
     { path: 'src/renderer/src/App.tsx', status: 'C' },
     { path: 'package.json', status: 'C' },
   ],
+  untracked: [],
+  ahead: 0,
+  behind: 0,
   hasRemote: false,
+  currentRemoteUrl: '',
 };
 
 const codeBlock = [

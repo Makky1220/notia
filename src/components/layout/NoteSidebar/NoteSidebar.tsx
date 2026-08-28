@@ -7,7 +7,7 @@ import {
   Calendar,
   GitBranch,
 } from 'lucide-react';
-import { type TreeNode, type GitStatusResult } from '#preload/index.d';
+import { type TreeNode, type GitStatusResult } from '@/lib/types';
 import { TreeItem } from '../TreeItem';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { GitPanel } from '../../git/GitPanel';

@@ -3,7 +3,7 @@ import { fn } from 'storybook/test';
 
 import { TreeItem } from './TreeItem';
 import { mockFolderTree, mockSelectedNote } from '../../__fixtures__/mock-data';
-import type { TreeNode } from '#preload/index.d';
+import type { TreeNode } from '@/lib/types';
 
 const projectsFolder = mockFolderTree[0];
 const readmeFile = mockFolderTree[2];

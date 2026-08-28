@@ -10,7 +10,7 @@ import {
   GitPullRequest,
   FileText,
 } from 'lucide-react';
-import { type GitStatusResult, type GitChange } from '#preload/index.d';
+import { type GitStatusResult, type GitChange } from '@/lib/types';
 
 import { Button } from '../../ui/Button';
 

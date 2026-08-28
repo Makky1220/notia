@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight, Check, X, ChevronDown } from 'lucide-react';
-import { type TreeNode } from '#preload/index.d';
+import { type TreeNode } from '@/lib/types';
 
 import { Button } from '../../ui/Button';
 

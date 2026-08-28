@@ -16,7 +16,7 @@ export interface GitChange {
 }
 
 export interface GitStatusResult {
-  is_repo: boolean;
+  isRepo: boolean;
   branch: string;
   staged: GitChange[];
   unstaged: GitChange[];
@@ -24,9 +24,19 @@ export interface GitStatusResult {
   untracked: string[];
   ahead: number;
   behind: number;
-  has_remote: boolean;
-  current_remote_url: string;
+  hasRemote: boolean;
+  currentRemoteUrl: string;
 }
+
+export type EditorTab =
+  | { id: string; type: 'note'; note: TreeNode | null; content: string }
+  | {
+      id: string;
+      type: 'diff';
+      diffFilePath: string;
+      diffStaged: boolean;
+      diffContent: string;
+    };
 
 export interface SettingsFont {
   ui: string;
@@ -36,10 +46,11 @@ export interface SettingsFont {
 
 export interface AppSettings {
   version: number;
-  notes_folder: string;
-  theme_id: string;
-  disabled_plugins: string[];
-  font_settings: SettingsFont;
+  notesFolder: string;
+  themeId: string;
+  disabledPlugins: string[];
+  fontSettings: SettingsFont;
+  vimMode: boolean;
 }
 
 export type ViewMode = 'editor' | 'split' | 'preview';

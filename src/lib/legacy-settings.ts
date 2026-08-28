@@ -1,4 +1,4 @@
-import type { AppSettings } from '#preload/index.d';
+import type { AppSettings } from './types';
 
 import { parseFontSettings } from './fonts';
 
