@@ -6,25 +6,30 @@ import { Editor } from '../Editor';
 import { MarkdownToolbar } from '../MarkdownToolbar';
 import { Preview } from '../Preview';
 import { DiffView } from '../../git/DiffView';
+import { useImageDrop } from '@/hooks/useImageDrop';
 
 interface Props {
   activeTab: EditorTab | null;
   viewMode: ViewMode;
   vimEnabled?: boolean;
+  notesFolder: string;
   onContentChange: (tabId: string, content: string) => void;
   onSave: (tabId: string, content: string) => void;
   onRename: (notePath: string, newTitle: string) => void;
   onViewModeChange: (mode: ViewMode) => void;
+  onImagesImported?: () => void;
 }
 
 export const MarkdownEditor = ({
   activeTab,
   viewMode,
   vimEnabled,
+  notesFolder,
   onContentChange,
   onSave,
   onRename,
   onViewModeChange,
+  onImagesImported,
 }: Props) => {
   const [editorView, setEditorView] = useState<EditorView | undefined>(
     undefined,
@@ -42,10 +47,15 @@ export const MarkdownEditor = ({
     tabId: '',
     content: '',
   });
+  const contentRef = useRef(activeTab?.content ?? '');
 
   useEffect(() => {
     setEditingTitle(activeTab?.note?.name ?? '');
   }, [activeTab?.note?.name]);
+
+  useEffect(() => {
+    contentRef.current = activeTab?.content ?? '';
+  }, [activeTab?.content]);
 
   useEffect(() => {
     return () => {
@@ -55,6 +65,36 @@ export const MarkdownEditor = ({
       }
     };
   }, []);
+
+  const handleSnippetsReady = useCallback(
+    (snippets: string[]) => {
+      if (!activeTab || activeTab.type !== 'note') return;
+      if (editorView) {
+        for (const snippet of snippets) {
+          const { from } = editorView.state.selection.main;
+          editorView.dispatch({
+            changes: { from, insert: snippet },
+            selection: { anchor: from, head: from + snippet.length },
+          });
+        }
+        editorView.focus();
+      } else {
+        const base = contentRef.current;
+        const sep = base === '' || base.endsWith('\n') ? '' : '\n';
+        onContentChange(activeTab.id, `${base}${sep}${snippets.join('\n')}\n`);
+      }
+    },
+    [activeTab, editorView, onContentChange],
+  );
+
+  const { isDragging } = useImageDrop({
+    enabled: activeTab?.type === 'note',
+    notesFolder,
+    activeNotePath:
+      activeTab?.type === 'note' ? (activeTab.note?.path ?? null) : null,
+    onSnippetsReady: handleSnippetsReady,
+    onImported: onImagesImported,
+  });
 
   const handleContentChange = useCallback(
     (content: string) => {
@@ -218,7 +258,7 @@ export const MarkdownEditor = ({
   }
 
   return (
-    <div className="flex h-full w-full flex-col bg-app-bg">
+    <div className="relative flex h-full w-full flex-col bg-app-bg">
       <div className="flex shrink-0 items-center border-b border-app-border bg-app-surface-hover px-4 py-2">
         <input
           type="text"
@@ -260,6 +300,13 @@ export const MarkdownEditor = ({
           </div>
         )}
       </div>
+      {isDragging && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-app-bg/70">
+          <div className="rounded-lg border border-app-accent bg-app-surface px-6 py-4 text-sm font-medium text-app-text-primary shadow-lg">
+            Drop to insert image(s)
+          </div>
+        </div>
+      )}
     </div>
   );
 };

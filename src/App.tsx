@@ -505,6 +505,11 @@ function App() {
             activeTab={activeTab}
             viewMode={viewMode}
             vimEnabled={vimMode}
+            notesFolder={folderPath}
+            onImagesImported={() => {
+              void refreshTree();
+              void refreshGitStatus();
+            }}
             onViewModeChange={setViewMode}
             onContentChange={handleContentChange}
             onSave={handleSaveNote}
