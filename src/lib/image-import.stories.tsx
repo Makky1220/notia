@@ -36,5 +36,8 @@ export const ImageImportHelpers: Story = {
     expect(markdownImage('my pic', 'assets/my pic.png')).toBe(
       '![my pic](<assets/my pic.png>)',
     );
+    expect(markdownImage('photo', 'assets/photo (1).png')).toBe(
+      '![photo](<assets/photo (1).png>)',
+    );
   },
 };

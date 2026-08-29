@@ -22,7 +22,7 @@ export function relativeImagePath(notePath: string, assetPath: string): string {
 }
 
 export function markdownImage(name: string, relativePath: string): string {
-  const needsAngleBrackets = /[\s<>]/.test(relativePath);
+  const needsAngleBrackets = /[\s<>()\\]/.test(relativePath);
   const dest = needsAngleBrackets ? `<${relativePath}>` : relativePath;
   return `![${name}](${dest})`;
 }
