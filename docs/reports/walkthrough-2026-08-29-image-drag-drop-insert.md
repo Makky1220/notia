@@ -1,7 +1,7 @@
 # Walkthrough: image drag-drop insert
 
 - Date: 2026-08-29
-- Plan: docs/plans/archive/feat-image-drag-drop-insert.md (pre-archive: docs/plans/active/2026-08-29-image-drag-drop-insert.md)
+- Plan: docs/plans/archive/2026-08-29-image-drag-drop-insert.md
 - Author: pipeline-internal (inline implementation on `feat/image-drag-drop-insert`)
 
 ## What changed
