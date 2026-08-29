@@ -85,6 +85,16 @@ export const tauriApi = {
     return invoke<NoteFile>('rename_note', { oldPath, newPath });
   },
 
+  async importImage(
+    sourcePath: string,
+    destDir: string,
+  ): Promise<{ name: string; path: string }> {
+    return invoke<{ name: string; path: string }>('import_image', {
+      sourcePath,
+      destDir,
+    });
+  },
+
   async resizeWindow(_width: number, _height: number): Promise<void> {
     // Tauri doesn't have a direct resize-window command yet
     // This would need the window plugin
