@@ -1,6 +1,6 @@
 # Image Drag & Drop Insert
 
-- Status: Draft
+- Status: In Progress
 - Owner: Claude Code
 - Date: 2026-08-29
 - Related request: 画像をドラッグ&ドロップしたら開いているフォルダに画像を保存してノート内にイメージとして挿入される機能を作りたい
@@ -65,27 +65,37 @@ Let users drag and drop image files from the OS onto the app window. The app cop
 
 ## Acceptance criteria
 
-- [ ] Dropping one or more image files onto the window copies each into `<notesFolder>/assets/` (dir created if missing).
-- [ ] A valid relative markdown image reference is inserted at the cursor in the active note.
-- [ ] A note in a nested folder (e.g. `daily/`) yields a `../assets/...` relative path that renders correctly.
-- [ ] A repeated/duplicate filename does not overwrite the existing file; the collision-safe rename is applied.
-- [ ] Drag-over overlay appears while dragging over the window and disappears on leave or drop.
-- [ ] Non-image files, folders, and drops with no active note are ignored without crashing.
-- [ ] `Preview` renders the inserted relative-path image (sanitize does not strip `src`).
-- [ ] Folder tree and git status refresh after a successful import.
-- [ ] Existing keyboard shortcuts and editor behavior remain intact (full storybook suite passes).
+- [x] Dropping one or more image files onto the window copies each into `<notesFolder>/assets/` (dir created if missing).
+- [x] A valid relative markdown image reference is inserted at the cursor in the active note.
+- [x] A note in a nested folder (e.g. `daily/`) yields a `../assets/...` relative path that renders correctly.
+- [x] A repeated/duplicate filename does not overwrite the existing file; the collision-safe rename is applied.
+- [x] Drag-over overlay appears while dragging over the window and disappears on leave or drop.
+- [x] Non-image files, folders, and drops with no active note are ignored without crashing.
+- [x] `Preview` renders the inserted relative-path image (sanitize does not strip `src`).
+- [x] Folder tree and git status refresh after a successful import.
+- [x] Existing keyboard shortcuts and editor behavior remain intact (full storybook suite passes).
+
+> Note: AC items are marked done on code + automated-test evidence. Manual OS-level drop verification on a built macOS app is still pending (noted in Verify plan).
 
 ## Implementation outline
 
-1. Rust: add `import_image(source_path: String, dest_dir: String) -> Result<ImportedImage, String>` in `commands/file.rs` — extension allowlist, `fs::create_dir_all`, collision-safe file name, `fs::copy`, return `{ name, path }`.
-2. Register the command in the `invoke_handler` in `src-tauri/src/lib.rs`.
-3. Add `importImage(sourcePath, destDir)` to `tauri-api.ts` (snake_case → camel mapping handled by existing `toCamel`).
-4. Add the `importImage` signature to `window.api` in `global.d.ts`.
-5. New `src/lib/image-import.ts`: pure `relativeImagePath(noteDir, assetPath)` (string-based, both absolute) and `markdownImage(name, relativePath)`.
-6. New `src/hooks/useImageDrop.ts`: subscribe to `getCurrentWebview().onDragDropEvent`; expose `isDragging` + `importDroppedImages(files: string[], destDir, noteDir)` returning inserted markdown snippets.
-7. `MarkdownEditor`: accept `notesFolder` and `onImagesImported` props; render drag overlay; on drop call the hook and insert snippets at the cursor via the existing `editorView` + `wrapSelection`.
-8. `App.tsx`: pass `folderPath`, `refreshTree`, and `refreshGitStatus`; wire `onImagesImported`.
-9. Tests: unit tests for path helpers; storybook regression for Preview relative-image rendering; re-run full suite.
+1. [x] Rust: add `import_image(source_path: String, dest_dir: String) -> Result<ImportedImage, String>` in `commands/file.rs` — extension allowlist, `fs::create_dir_all`, collision-safe file name, `fs::copy`, return `{ name, path }`.
+2. [x] Register the command in the `invoke_handler` in `src-tauri/src/lib.rs`.
+3. [x] Add `importImage(sourcePath, destDir)` to `tauri-api.ts` (snake_case → camel mapping handled by existing `toCamel`).
+4. [x] Add the `importImage` signature to `window.api` in `global.d.ts`.
+5. [x] New `src/lib/image-import.ts`: pure `relativeImagePath(noteDir, assetPath)` (string-based, both absolute) and `markdownImage(name, relativePath)`.
+6. [x] New `src/hooks/useImageDrop.ts`: subscribe to `getCurrentWebview().onDragDropEvent`; expose `isDragging` + insert snippets at the cursor.
+7. [x] `MarkdownEditor`: accept `notesFolder` and `onImagesImported` props; render drag overlay; on drop insert snippets at the cursor via `editorView.dispatch` (fallback: append to content when the editor is unmounted in preview mode).
+8. [x] `App.tsx`: pass `folderPath`, `refreshTree`, and `refreshGitStatus`; wire `onImagesImported`.
+9. [x] Tests: unit tests for path helpers; storybook regression for Preview relative-image rendering; re-run full suite (65 pass).
+
+## Implementation notes / deviations
+
+- Insertion reuses cursor-dispatch directly instead of `wrapSelection` from `src/lib/markdown-format.ts`: that module ships with the separate (uncommitted) keyboard-shortcuts feature and is absent on the clean base, so this PR stays self-contained.
+- Collision-safe suffix uses epoch milliseconds (`name-<millis>.ext`) instead of the proposed `yyyymmddHHMMSS` timestamp — avoids adding a `chrono` dependency.
+- `src/global.d.ts` and `src/env.d.ts` are gitignored local dev files; copied into the worktree for dev parity, not committed (matches root convention).
+- Storybook tests must run serially (running `vitest` concurrently with `pnpm run build` produced transient failures).
+- Preview story confirms relative images render and remark percent-encodes spaces in the `src` (`../assets/nested%20photo.png`).
 
 ## Verify plan
 
@@ -118,16 +128,16 @@ Let users drag and drop image files from the OS onto the app window. The app cop
 - Additive feature; rollback = revert the Rust command registration + drop wiring in one commit. No schema, settings, or data migration involved.
 - Implement on `feat/image-drag-drop-insert` following the `/work` pipeline; PR after self-review/verify/test/cross-review pass.
 
-## Open questions
+## Open questions (resolved)
 
-- Collision-safe naming scheme: timestamp suffix (`name-<yyyymmddHHMMSS>.ext`) proposed as default.
-- Overlay copy text and whether images dropped with no active note should fall back to creating a new note.
+- Collision-safe naming scheme: **resolved — epoch-millis suffix** (`name-<millis>.ext`), no extra dependency.
+- Overlay copy text / no-active-note behavior: **resolved — overlay copy is "Drop to insert image(s)"; drop with no active note is a silent no-op** (per Non-goals).
 
 ## Progress checklist
 
-- [ ] Plan reviewed
-- [ ] Branch created
-- [ ] Implementation started
+- [x] Plan reviewed
+- [x] Branch created
+- [x] Implementation started
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
