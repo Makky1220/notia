@@ -42,18 +42,18 @@ Let users drag and drop image files from the OS onto the app window. The app cop
 
 ## Affected areas
 
-| Area              | Files                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------- |
-| Rust IPC          | `src-tauri/src/commands/file.rs` — add `import_image` command + `ImportedImage` struct |
-| Rust registration | `src-tauri/src/lib.rs` — register new command                                          |
-| API bridge        | `src/lib/tauri-api.ts` — add `importImage()` (camel-cased)                             |
-| API types         | `src/global.d.ts` — add `importImage` to `window.api`                                  |
-| Pure helpers      | `src/lib/image-import.ts` (new) — `relativeImagePath()` + `markdownImage()`            |
-| Drop hook         | `src/hooks/useImageDrop.ts` (new) — `onDragDropEvent` subscription + overlay state      |
+| Area              | Files                                                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Rust IPC          | `src-tauri/src/commands/file.rs` — add `import_image` command + `ImportedImage` struct                                        |
+| Rust registration | `src-tauri/src/lib.rs` — register new command                                                                                 |
+| API bridge        | `src/lib/tauri-api.ts` — add `importImage()` (camel-cased)                                                                    |
+| API types         | `src/global.d.ts` — add `importImage` to `window.api`                                                                         |
+| Pure helpers      | `src/lib/image-import.ts` (new) — `relativeImagePath()` + `markdownImage()`                                                   |
+| Drop hook         | `src/hooks/useImageDrop.ts` (new) — `onDragDropEvent` subscription + overlay state                                            |
 | Editor wiring     | `src/components/editor/MarkdownEditor/MarkdownEditor.tsx` — consume hook, insert at cursor, add `notesFolder` + refresh props |
-| App wiring        | `src/App.tsx` — pass `folderPath`, refresh tree/git callbacks                           |
-| Preview           | `src/components/editor/Preview/Preview.tsx` — no functional change expected; add story test |
-| Tests             | `src/components/editor/Preview/Preview.stories.tsx`, editor-related stories            |
+| App wiring        | `src/App.tsx` — pass `folderPath`, refresh tree/git callbacks                                                                 |
+| Preview           | `src/components/editor/Preview/Preview.tsx` — no functional change expected; add story test                                   |
+| Tests             | `src/components/editor/Preview/Preview.stories.tsx`, editor-related stories                                                   |
 
 ## Design decisions
 
