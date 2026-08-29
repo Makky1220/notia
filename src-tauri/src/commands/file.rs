@@ -205,6 +205,13 @@ pub fn import_image(source_path: String, dest_dir: String) -> Result<ImportedIma
         .and_then(|n| n.to_str())
         .ok_or("Invalid file name")?
         .to_string();
+    let existing_path = dest.join(&file_name);
+    if existing_path.is_file() {
+        return Ok(ImportedImage {
+            name: file_name,
+            path: existing_path.to_string_lossy().to_string(),
+        });
+    }
     let name = unique_file_name(&dest, &file_name);
     let dest_path = dest.join(&name);
     fs::copy(&src, &dest_path).map_err(|e| e.to_string())?;

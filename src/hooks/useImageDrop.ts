@@ -20,12 +20,17 @@ export function parseDragDropEvent(
   return null;
 }
 
+export interface ImportedImageInfo {
+  name: string;
+  path: string;
+}
+
 export interface UseImageDropParams {
   enabled: boolean;
   notesFolder: string;
   activeNotePath: string | null;
   onSnippetsReady: (snippets: string[]) => void;
-  onImported?: () => void;
+  onImported?: (imported: ImportedImageInfo[]) => void;
 }
 
 export function useImageDrop({
@@ -74,9 +79,11 @@ export function useImageDrop({
 
       const assetsDir = `${notesFolder.replace(/[\\/]+$/, '')}/assets`;
       const snippets: string[] = [];
+      const importedImages: ImportedImageInfo[] = [];
       for (const sourcePath of paths) {
         try {
           const imported = await window.api.importImage(sourcePath, assetsDir);
+          importedImages.push(imported);
           const rel = relativeImagePath(activeNotePath, imported.path);
           snippets.push(markdownImage(imported.name, rel));
         } catch (err) {
@@ -88,10 +95,11 @@ export function useImageDrop({
       if (snippets.length === 0) return;
       console.info('[image-drop] successfully imported to', assetsDir);
       onSnippetsReady(snippets);
-      onImported?.();
+      onImported?.(importedImages);
     };
 
     let unlisten: (() => void) | undefined;
+    let disposed = false;
 
     getCurrentWebview()
       .onDragDropEvent((event) => {
@@ -120,13 +128,18 @@ export function useImageDrop({
         }
       })
       .then((fn) => {
-        unlisten = fn;
+        if (disposed) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
       })
       .catch((err) => {
         console.error('Failed to subscribe to drag & drop events', err);
       });
 
     return () => {
+      disposed = true;
       if (enterTimer) clearTimeout(enterTimer);
       unlisten?.();
     };

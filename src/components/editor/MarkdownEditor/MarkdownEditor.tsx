@@ -6,7 +6,7 @@ import { Editor } from '../Editor';
 import { MarkdownToolbar } from '../MarkdownToolbar';
 import { Preview } from '../Preview';
 import { DiffView } from '../../git/DiffView';
-import { useImageDrop } from '@/hooks/useImageDrop';
+import { type ImportedImageInfo, useImageDrop } from '@/hooks/useImageDrop';
 
 interface Props {
   activeTab: EditorTab | null;
@@ -38,6 +38,10 @@ export const MarkdownEditor = ({
     null,
   );
   const [editingTitle, setEditingTitle] = useState('');
+  const [importNotice, setImportNotice] = useState<string | null>(null);
+  const importNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const saveTimerRef = useRef<{
     timer: ReturnType<typeof setTimeout>;
     tabId: string;
@@ -59,6 +63,10 @@ export const MarkdownEditor = ({
 
   useEffect(() => {
     return () => {
+      if (importNoticeTimerRef.current) {
+        clearTimeout(importNoticeTimerRef.current);
+        importNoticeTimerRef.current = null;
+      }
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current.timer);
         saveTimerRef.current = null;
@@ -92,7 +100,18 @@ export const MarkdownEditor = ({
     activeNotePath:
       activeTab?.type === 'note' ? (activeTab.note?.path ?? null) : null,
     onSnippetsReady: handleSnippetsReady,
-    onImported: onImagesImported,
+    onImported: (imported) => {
+      onImagesImported?.();
+      const labels = imported.map((img) => `assets/${img.name}`).join(', ');
+      setImportNotice(labels);
+      if (importNoticeTimerRef.current) {
+        clearTimeout(importNoticeTimerRef.current);
+      }
+      importNoticeTimerRef.current = setTimeout(() => {
+        setImportNotice(null);
+        importNoticeTimerRef.current = null;
+      }, 3000);
+    },
   });
 
   const handleContentChange = useCallback(
@@ -304,6 +323,11 @@ export const MarkdownEditor = ({
           <div className="rounded-lg border border-app-accent bg-app-surface px-6 py-4 text-sm font-medium text-app-text-primary shadow-lg">
             Drop to insert image(s)
           </div>
+        </div>
+      )}
+      {importNotice && (
+        <div className="pointer-events-none absolute bottom-3 right-3 z-20 rounded-lg border border-app-accent bg-app-surface px-3 py-2 text-xs font-medium text-app-text-primary shadow-lg">
+          画像を保存しました: {importNotice}
         </div>
       )}
     </div>
