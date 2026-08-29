@@ -49,11 +49,14 @@ export const ParseDragDropEventPayload: Story = {
     expect(leave?.type).toBe('leave');
 
     expect(parseDragDropEvent(null)).toBeNull();
-    expect(
-      parseDragDropEvent({
-        type: 'drop',
-        paths: ['/vault/pic.png'],
-      }),
-    ).toBeNull();
+    expect(parseDragDropEvent('nope')).toBeNull();
+    expect(parseDragDropEvent({ payload: 42 })).toBeNull();
+
+    const directDrop = parseDragDropEvent({
+      type: 'drop',
+      paths: ['/vault/pic.png'],
+    });
+    expect(directDrop?.type).toBe('drop');
+    expect(directDrop?.paths).toEqual(['/vault/pic.png']);
   },
 };

@@ -10,8 +10,14 @@ type DragDropEventPayload =
 export function parseDragDropEvent(
   event: unknown,
 ): DragDropEventPayload | null {
-  const payload = (event as { payload?: DragDropEventPayload } | null)?.payload;
-  return payload && typeof payload.type === 'string' ? payload : null;
+  if (!event || typeof event !== 'object') return null;
+  const wrapped = event as { payload?: DragDropEventPayload };
+  if (wrapped.payload && typeof wrapped.payload.type === 'string') {
+    return wrapped.payload;
+  }
+  const direct = event as DragDropEventPayload;
+  if (typeof direct.type === 'string') return direct;
+  return null;
 }
 
 export interface UseImageDropParams {
@@ -74,10 +80,13 @@ export function useImageDrop({
           const rel = relativeImagePath(activeNotePath, imported.path);
           snippets.push(markdownImage(imported.name, rel));
         } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
           console.error('Failed to import image', err);
+          window.alert(`画像のインポートに失敗しました:\n${message}`);
         }
       }
       if (snippets.length === 0) return;
+      console.info('[image-drop] successfully imported to', assetsDir);
       onSnippetsReady(snippets);
       onImported?.();
     };

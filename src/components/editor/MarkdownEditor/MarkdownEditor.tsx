@@ -70,13 +70,12 @@ export const MarkdownEditor = ({
     (snippets: string[]) => {
       if (!activeTab || activeTab.type !== 'note') return;
       if (editorView) {
-        for (const snippet of snippets) {
-          const { from } = editorView.state.selection.main;
-          editorView.dispatch({
-            changes: { from, insert: snippet },
-            selection: { anchor: from, head: from + snippet.length },
-          });
-        }
+        const text = snippets.join('\n');
+        const { from } = editorView.state.selection.main;
+        editorView.dispatch({
+          changes: { from, insert: text },
+          selection: { anchor: from, head: from + text.length },
+        });
         editorView.focus();
       } else {
         const base = contentRef.current;
