@@ -114,7 +114,7 @@ export const NoteSidebar = ({
               variant="ghost"
               size="sm"
               onClick={() => onSidebarTabChange('file')}
-              className={`rounded-t ${
+              className={`rounded-none ${
                 sidebarTab === 'file'
                   ? 'text-app-accent border-b-2 border-app-accent'
                   : ''
@@ -126,7 +126,7 @@ export const NoteSidebar = ({
               variant="ghost"
               size="sm"
               onClick={() => onSidebarTabChange('git')}
-              className={`rounded-t ${
+              className={`rounded-none ${
                 sidebarTab === 'git'
                   ? 'text-app-accent border-b-2 border-app-accent'
                   : ''
@@ -138,7 +138,7 @@ export const NoteSidebar = ({
               variant="ghost"
               size="sm"
               onClick={() => onSidebarTabChange('calendar')}
-              className={`rounded-t ${
+              className={`rounded-none ${
                 sidebarTab === 'calendar'
                   ? 'text-app-accent border-b-2 border-app-accent'
                   : ''
@@ -169,28 +169,24 @@ export const NoteSidebar = ({
             {folderPath && (
               <div className="flex min-w-[16rem] items-center gap-1 border-b border-app-border-strong px-2 py-2">
                 <Button
-                  variant="primary"
-                  size="md"
+                  variant="ghost"
+                  size="sm"
                   onClick={onCreateNote}
-                  className="flex-1"
                   title="New note"
                 >
                   <Plus size={14} />
-                  <span>Note</span>
                 </Button>
                 <Button
-                  variant="secondary"
-                  size="md"
+                  variant="ghost"
+                  size="sm"
                   onClick={onCreateFolder}
-                  className="flex-1"
                   title="New folder"
                 >
                   <FolderPlus size={14} />
-                  <span>Folder</span>
                 </Button>
                 <Button
-                  variant="secondary"
-                  size="md"
+                  variant="ghost"
+                  size="sm"
                   onClick={onCreateDailyNote}
                   title="Today's daily note"
                 >
