@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const EXCLUDED_DIRS: &[&str] = &[".git", "node_modules", ".vscode", ".DS_Store"];
@@ -156,6 +157,8 @@ pub fn rename_note(old_path: String, new_path: String) -> Result<NoteFile, Strin
     })
 }
 
+static UNIQUE_SUFFIX_COUNTER: AtomicU64 = AtomicU64::new(0);
+
 fn unique_file_name(dest_dir: &Path, file_name: &str) -> String {
     if !dest_dir.join(file_name).exists() {
         return file_name.to_string();
@@ -175,7 +178,8 @@ fn unique_file_name(dest_dir: &Path, file_name: &str) -> String {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    format!("{stem}-{millis}{ext}")
+    let seq = UNIQUE_SUFFIX_COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!("{stem}-{millis}-{seq}{ext}")
 }
 
 #[tauri::command]

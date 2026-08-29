@@ -92,7 +92,7 @@ Let users drag and drop image files from the OS onto the app window. The app cop
 ## Implementation notes / deviations
 
 - Insertion reuses cursor-dispatch directly instead of `wrapSelection` from `src/lib/markdown-format.ts`: that module ships with the separate (uncommitted) keyboard-shortcuts feature and is absent on the clean base, so this PR stays self-contained.
-- Collision-safe suffix uses epoch milliseconds (`name-<millis>.ext`) instead of the proposed `yyyymmddHHMMSS` timestamp — avoids adding a `chrono` dependency.
+- Collision-safe suffix uses epoch milliseconds plus a process-unique atomic counter (`name-<millis>-<seq>.ext`) — unique even for concurrent same-ms drops; avoids adding a `chrono` dependency.
 - `src/global.d.ts` and `src/env.d.ts` are gitignored local dev files; copied into the worktree for dev parity, not committed (matches root convention).
 - Storybook tests must run serially (running `vitest` concurrently with `pnpm run build` produced transient failures).
 - Preview story confirms relative images render and remark percent-encodes spaces in the `src` (`../assets/nested%20photo.png`).
