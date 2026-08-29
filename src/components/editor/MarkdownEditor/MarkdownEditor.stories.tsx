@@ -25,6 +25,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const baseArgs = {
+  notesFolder: '/tmp/vault',
   onContentChange: fn(),
   onSave: fn(),
   onRename: fn(),

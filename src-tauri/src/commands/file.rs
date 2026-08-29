@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const EXCLUDED_DIRS: &[&str] = &[".git", "node_modules", ".vscode", ".DS_Store"];
 
@@ -25,6 +27,16 @@ pub struct SelectFolderResult {
     pub folder_path: String,
     pub files: Vec<NoteFile>,
 }
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ImportedImage {
+    pub name: String,
+    pub path: String,
+}
+
+const IMAGE_EXTENSIONS: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif", "tiff",
+];
 
 fn read_directory_tree_recursive(dir_path: &str) -> Result<Vec<TreeNode>, String> {
     let entries = fs::read_dir(dir_path).map_err(|e| e.to_string())?;
@@ -142,6 +154,64 @@ pub fn rename_note(old_path: String, new_path: String) -> Result<NoteFile, Strin
     Ok(NoteFile {
         name: display_name,
         path: new_path,
+    })
+}
+
+static UNIQUE_SUFFIX_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn unique_file_name(dest_dir: &Path, file_name: &str) -> String {
+    if !dest_dir.join(file_name).exists() {
+        return file_name.to_string();
+    }
+    let path = PathBuf::from(file_name);
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("image")
+        .to_string();
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| format!(".{e}"))
+        .unwrap_or_default();
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let seq = UNIQUE_SUFFIX_COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!("{stem}-{millis}-{seq}{ext}")
+}
+
+#[tauri::command]
+pub fn import_image(source_path: String, dest_dir: String) -> Result<ImportedImage, String> {
+    let src = PathBuf::from(&source_path);
+    let ext = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_lowercase())
+        .ok_or("Dropped file has no extension")?;
+    if !IMAGE_EXTENSIONS.contains(&ext.as_str()) {
+        return Err(format!("Unsupported file type: .{ext}"));
+    }
+    if !src.is_file() {
+        return Err("Dropped item is not a file".to_string());
+    }
+
+    let dest = PathBuf::from(&dest_dir);
+    fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
+
+    let file_name = src
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or("Invalid file name")?
+        .to_string();
+    let name = unique_file_name(&dest, &file_name);
+    let dest_path = dest.join(&name);
+    fs::copy(&src, &dest_path).map_err(|e| e.to_string())?;
+
+    Ok(ImportedImage {
+        name,
+        path: dest_path.to_string_lossy().to_string(),
     })
 }
 

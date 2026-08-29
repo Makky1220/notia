@@ -25,6 +25,7 @@ pub fn run() {
             commands::file::create_folder,
             commands::file::delete_folder,
             commands::file::rename_folder,
+            commands::file::import_image,
             commands::file::resize_window,
             // Daily notes
             commands::daily_note::list_daily_notes,
