@@ -1,8 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { completionStatus } from '@codemirror/autocomplete';
-import type { EditorView } from '@codemirror/view';
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import { expect, fn, waitFor, within, userEvent } from 'storybook/test';
 
+import {
+  MARKDOWN_KEYS,
+  prefixSelection,
+  shortcutLabel,
+  wrapSelection,
+} from '@/lib/markdown-format';
 import { Editor } from './Editor';
 
 const meta = {
@@ -95,5 +102,96 @@ export const EmojiCompletionNoMatch: Story = {
 
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(canvasElement.querySelector('.cm-tooltip-autocomplete')).toBeNull();
+  },
+};
+
+const makeView = (doc: string) =>
+  new EditorView({ state: EditorState.create({ doc }) });
+
+export const FormatHelpers: Story = {
+  args: {
+    initialDoc: '',
+    onChange: fn(),
+  },
+  play: async () => {
+    const emptyView = makeView('');
+    emptyView.dispatch({ selection: { anchor: 0 } });
+    wrapSelection(emptyView, '**', '**', 'bold text');
+    expect(emptyView.state.doc.toString()).toBe('**bold text**');
+    expect(emptyView.state.selection.main.anchor).toBe(2);
+
+    const selectView = makeView('hello');
+    selectView.dispatch({ selection: { anchor: 0, head: 5 } });
+    wrapSelection(selectView, '**', '**');
+    expect(selectView.state.doc.toString()).toBe('**hello**');
+
+    const listView = makeView('a\n\nb');
+    listView.dispatch({ selection: { anchor: 0, head: 4 } });
+    prefixSelection(listView, '- ');
+    expect(listView.state.doc.toString()).toBe('- a\n\n- b');
+
+    const quoteView = makeView('');
+    quoteView.dispatch({ selection: { anchor: 0 } });
+    prefixSelection(quoteView, '> ', 'quote');
+    expect(quoteView.state.doc.toString()).toBe('> quote');
+
+    const label = shortcutLabel(MARKDOWN_KEYS.bold);
+    expect(['⌘B', 'Ctrl+B']).toContain(label);
+
+    emptyView.destroy();
+    selectView.destroy();
+    listView.destroy();
+    quoteView.destroy();
+  },
+};
+
+const sendMod = async (key: string) => {
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const start = isMac ? '{Meta>}' : '{Control>}';
+  const end = isMac ? '{/Meta}' : '{/Control}';
+  await userEvent.keyboard(`${start}${key}${end}`);
+};
+
+export const FormattingShortcuts: Story = {
+  args: {
+    initialDoc: '',
+    onChange: fn(),
+    onViewReady: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const content = within(canvasElement).getByRole('textbox');
+
+    await userEvent.click(content);
+    await userEvent.type(content, 'abc');
+    await sendMod('a');
+    await sendMod('b');
+
+    await waitFor(() => {
+      const calls = (args.onChange as any).mock.calls;
+      expect(calls[calls.length - 1][0]).toBe('**abc**');
+    });
+  },
+};
+
+export const FormattingShortcutsVimMode: Story = {
+  args: {
+    initialDoc: '',
+    vimEnabled: true,
+    onChange: fn(),
+    onViewReady: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const content = within(canvasElement).getByRole('textbox');
+
+    await userEvent.click(content);
+    await userEvent.keyboard('i');
+    await userEvent.type(content, 'abc');
+    await sendMod('a');
+    await sendMod('b');
+
+    await waitFor(() => {
+      const calls = (args.onChange as any).mock.calls;
+      expect(calls[calls.length - 1][0]).toBe('**abc**');
+    });
   },
 };

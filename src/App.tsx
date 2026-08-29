@@ -6,6 +6,7 @@ import { MarkdownEditor } from './components/editor/MarkdownEditor';
 import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { NewNoteModal } from './components/ui/NewNoteModal';
+import { useAppShortcuts } from './hooks/useAppShortcuts';
 import {
   applyFontSettings,
   DEFAULT_FONT_SETTINGS,
@@ -452,6 +453,49 @@ function App() {
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
     };
   }, []);
+
+  const cycleViewMode = useCallback(() => {
+    setViewMode((mode) =>
+      mode === 'editor' ? 'split' : mode === 'split' ? 'preview' : 'editor',
+    );
+  }, []);
+
+  const switchTab = useCallback(
+    (direction: 1 | -1) => {
+      if (openTabs.length === 0) return;
+      const idx = openTabs.findIndex((t) => t.id === activeTabId);
+      const nextIndex = (idx + direction + openTabs.length) % openTabs.length;
+      setActiveTabId(openTabs[nextIndex].id);
+    },
+    [openTabs, activeTabId],
+  );
+
+  useAppShortcuts({
+    onSave: () => {
+      if (activeTab && activeTab.type === 'note') {
+        handleSaveNote(activeTab.id, activeTab.content);
+      }
+    },
+    onCloseTab: () => {
+      if (activeTabId) handleCloseTab(activeTabId);
+    },
+    onNewNote: handleCreateNote,
+    onNewDailyNote: handleCreateDailyNote,
+    onOpenFolder: handleSelectFolder,
+    onToggleSidebar: () => setIsSidebarOpen((open) => !open),
+    onOpenSettings: () => setIsSettingsOpen(true),
+    onSelectSidebarTab: (tab) => {
+      setIsSidebarOpen(true);
+      setSidebarTab(tab);
+    },
+    onCycleViewMode: cycleViewMode,
+    onNextTab: () => switchTab(1),
+    onPrevTab: () => switchTab(-1),
+    onEscape: () => {
+      setIsSettingsOpen(false);
+      setIsNewNoteModalOpen(false);
+    },
+  });
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-app-window text-app-text-primary">

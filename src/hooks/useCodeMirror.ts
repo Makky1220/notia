@@ -31,6 +31,7 @@ import {
   editorHighlightStyle,
 } from '@/components/editor/editor-theme';
 import { emojiCompletionSource } from '@/lib/emoji-completion';
+import { markdownKeymapExtension } from '@/lib/markdown-format';
 
 interface Props {
   initialDoc: string;
@@ -100,6 +101,7 @@ function buildExtensions(
   suppressOnChangeRef: MutableRefObject<boolean>,
 ): Extension[] {
   const base = [
+    markdownKeymapExtension,
     keymap.of([...defaultKeymap, ...historyKeymap]),
     lineNumbers(),
     highlightActiveLineGutter(),

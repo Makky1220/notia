@@ -13,6 +13,12 @@ import {
 } from 'lucide-react';
 import { type EditorView } from '@codemirror/view';
 import { type ViewMode } from '@/lib/types';
+import {
+  MARKDOWN_KEYS,
+  prefixSelection,
+  shortcutLabel,
+  wrapSelection,
+} from '@/lib/markdown-format';
 
 import { Button } from '../../ui/Button';
 
@@ -22,83 +28,98 @@ interface Props {
   onViewModeChange: (mode: ViewMode) => void;
 }
 
-interface ToolbarButton {
-  icon: React.ElementType;
-  tooltip: string;
-  before: string;
-  after: string;
-  placeholder?: string;
-}
+type ToolbarButton =
+  | {
+      icon: React.ElementType;
+      tooltip: string;
+      kind: 'wrap';
+      before: string;
+      after: string;
+      placeholder?: string;
+    }
+  | {
+      icon: React.ElementType;
+      tooltip: string;
+      kind: 'prefix';
+      marker: string;
+      placeholder?: string;
+    };
 
 const basicTools: ToolbarButton[] = [
   {
     icon: Bold,
-    tooltip: 'Bold',
+    kind: 'wrap',
     before: '**',
     after: '**',
     placeholder: 'bold text',
+    tooltip: `Bold (${shortcutLabel(MARKDOWN_KEYS.bold)})`,
   },
   {
     icon: Italic,
-    tooltip: 'Italic',
+    kind: 'wrap',
     before: '*',
     after: '*',
     placeholder: 'italic text',
+    tooltip: `Italic (${shortcutLabel(MARKDOWN_KEYS.italic)})`,
   },
   {
     icon: Strikethrough,
-    tooltip: 'Strikethrough',
+    kind: 'wrap',
     before: '~~',
     after: '~~',
     placeholder: 'strikethrough',
+    tooltip: `Strikethrough (${shortcutLabel(MARKDOWN_KEYS.strikethrough)})`,
   },
 ];
 
 const listTools: ToolbarButton[] = [
   {
     icon: List,
-    tooltip: 'Bullet list',
-    before: '- ',
-    after: '',
+    kind: 'prefix',
+    marker: '- ',
     placeholder: 'list item',
+    tooltip: `Bullet list (${shortcutLabel(MARKDOWN_KEYS.bulletList)})`,
   },
   {
     icon: ListOrdered,
-    tooltip: 'Ordered list',
-    before: '1. ',
-    after: '',
+    kind: 'prefix',
+    marker: '1. ',
     placeholder: 'list item',
+    tooltip: `Ordered list (${shortcutLabel(MARKDOWN_KEYS.orderedList)})`,
   },
 ];
 
 const insertTools: ToolbarButton[] = [
   {
     icon: Link,
-    tooltip: 'Insert link',
+    kind: 'wrap',
     before: '[',
     after: '](url)',
     placeholder: 'link text',
+    tooltip: `Insert link (${shortcutLabel(MARKDOWN_KEYS.link)})`,
   },
   {
     icon: Image,
-    tooltip: 'Insert image',
+    kind: 'wrap',
     before: '![',
     after: '](url)',
     placeholder: 'alt text',
+    tooltip: `Insert image (${shortcutLabel(MARKDOWN_KEYS.image)})`,
   },
   {
     icon: Code,
-    tooltip: 'Code block',
+    kind: 'wrap',
     before: '```\n',
     after: '\n```',
     placeholder: 'code',
+    tooltip: `Code block (${shortcutLabel(MARKDOWN_KEYS.codeBlock)})`,
   },
   {
     icon: Quote,
-    tooltip: 'Blockquote',
-    before: '> ',
-    after: '',
+    kind: 'prefix',
+    marker: '> ',
     placeholder: 'quote',
+    tooltip: `Blockquote (${shortcutLabel(MARKDOWN_KEYS.blockquote)})`,
   },
 ];
 
@@ -108,7 +129,10 @@ const ToolbarButtonComponent = ({
   icon: Icon,
   tooltip,
   onClick,
-}: Omit<ToolbarButton, 'before' | 'after' | 'placeholder'> & {
+}: Omit<
+  ToolbarButton,
+  'kind' | 'before' | 'after' | 'marker' | 'placeholder'
+> & {
   onClick: () => void;
 }) => (
   <Button variant="icon" size="sm" onClick={onClick} title={tooltip}>
@@ -121,29 +145,13 @@ export const MarkdownToolbar = ({
   viewMode,
   onViewModeChange,
 }: Props) => {
-  const insertMarkdown = (
-    before: string,
-    after: string,
-    placeholder?: string,
-  ) => {
+  const runAction = (tool: ToolbarButton) => {
     if (!editorView) return;
-
-    const { state } = editorView;
-    const { from, to } = state.selection.main;
-    const selectedText = state.sliceDoc(from, to);
-
-    const text = selectedText || placeholder || '';
-    const insert = before + text + after;
-
-    editorView.dispatch({
-      changes: { from, to, insert },
-      selection: {
-        anchor: selectedText ? from + insert.length : from + before.length,
-        head: selectedText ? from + insert.length : from + before.length,
-      },
-    });
-
-    editorView.focus();
+    if (tool.kind === 'wrap') {
+      wrapSelection(editorView, tool.before, tool.after, tool.placeholder);
+    } else {
+      prefixSelection(editorView, tool.marker, tool.placeholder);
+    }
   };
 
   const viewButtonClass = (active: boolean) =>
@@ -155,9 +163,7 @@ export const MarkdownToolbar = ({
         <ToolbarButtonComponent
           key={tool.tooltip}
           {...tool}
-          onClick={() =>
-            insertMarkdown(tool.before, tool.after, tool.placeholder)
-          }
+          onClick={() => runAction(tool)}
         />
       ))}
 
@@ -167,9 +173,7 @@ export const MarkdownToolbar = ({
         <ToolbarButtonComponent
           key={tool.tooltip}
           {...tool}
-          onClick={() =>
-            insertMarkdown(tool.before, tool.after, tool.placeholder)
-          }
+          onClick={() => runAction(tool)}
         />
       ))}
 
@@ -179,9 +183,7 @@ export const MarkdownToolbar = ({
         <ToolbarButtonComponent
           key={tool.tooltip}
           {...tool}
-          onClick={() =>
-            insertMarkdown(tool.before, tool.after, tool.placeholder)
-          }
+          onClick={() => runAction(tool)}
         />
       ))}
 
