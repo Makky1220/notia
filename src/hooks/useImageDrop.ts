@@ -3,6 +3,17 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 import { markdownImage, relativeImagePath } from '@/lib/image-import';
 
+type DragDropEventPayload =
+  | { type: 'enter' | 'drop'; paths?: string[] }
+  | { type: 'over' | 'leave' };
+
+export function parseDragDropEvent(
+  event: unknown,
+): DragDropEventPayload | null {
+  const payload = (event as { payload?: DragDropEventPayload } | null)?.payload;
+  return payload && typeof payload.type === 'string' ? payload : null;
+}
+
 export interface UseImageDropParams {
   enabled: boolean;
   notesFolder: string;
@@ -75,7 +86,9 @@ export function useImageDrop({
 
     getCurrentWebview()
       .onDragDropEvent((event) => {
-        switch (event.type) {
+        const payload = parseDragDropEvent(event);
+        if (!payload) return;
+        switch (payload.type) {
           case 'enter':
           case 'over':
             if (!enterTimer) {
@@ -91,7 +104,7 @@ export function useImageDrop({
             if (enterTimer) clearTimeout(enterTimer);
             enterTimer = undefined;
             setIsDragging(false);
-            void handleDrop(event.paths);
+            void handleDrop(payload.paths ?? []);
             break;
           default:
             break;
