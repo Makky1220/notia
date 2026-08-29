@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 
 import { Preview } from './Preview';
 import { sampleMarkdown } from '../../__fixtures__/mock-data';
@@ -40,6 +40,24 @@ export const PlainText: Story = {
 export const EmptyDocument: Story = {
   args: {
     doc: '',
+  },
+};
+
+export const RelativeImage: Story = {
+  args: {
+    doc:
+      'Dropped asset with a relative path:\n\n' +
+      '![pic](assets/pic.png)\n\n' +
+      '![nested pic](<../assets/nested photo.png>)',
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      const images = canvasElement.querySelectorAll('.preview img');
+      expect(images.length).toBe(2);
+    });
+    const images = canvasElement.querySelectorAll('.preview img');
+    expect(images[0]?.getAttribute('src')).toBe('assets/pic.png');
+    expect(images[1]?.getAttribute('src')).toBe('../assets/nested%20photo.png');
   },
 };
 
