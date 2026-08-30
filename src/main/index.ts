@@ -1,5 +1,8 @@
-import { app, shell, BrowserWindow } from 'electron';
+import { app, shell, BrowserWindow, ipcMain } from 'electron';
 import { join } from 'path';
+
+import { loadSettings, updateSettings } from './settings';
+import type { AppSettings } from './settings';
 
 const isDev = !app.isPackaged;
 
@@ -39,6 +42,12 @@ function createWindow(): void {
 
 void app.whenReady().then(() => {
   app.setAppUserModelId('com.makky.note-app');
+
+  ipcMain.handle('settings:read', () => loadSettings());
+  ipcMain.handle('settings:update', (_event, partial: Partial<AppSettings>) =>
+    updateSettings(partial),
+  );
+
   createWindow();
 
   app.on('activate', () => {
