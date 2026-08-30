@@ -15,5 +15,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src/env.d.ts", "src/global.d.ts", "src/**/*"]
+  "include": ["src/env.d.ts", "src/global.d.ts", "src/**/*"],
+  "exclude": ["src/main/**/*", "src/preload/**/*"]
 }
