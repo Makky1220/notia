@@ -98,22 +98,22 @@ Tauri v2 ベースのデスクトップアプリを、electron-vite（alex8088�
 
 ## Affected areas
 
-| ファイル/ディレクトリ | 変更 |
-| --- | --- |
-| `src-tauri/**` | 削除（Rust バックエンド全体） |
-| `src/main/`, `src/preload/` | 新規（Electron メインプロセス / contextBridge） |
-| `src/renderer/` | 新規（現行 Web アプリを移動） |
-| `index.html` | `src/renderer/index.html` へ移動 |
-| `src/` （旧renderer） | `src/renderer/src/` へ移動・整理 |
-| `electron.vite.config.ts` | 新規 |
-| `electron-builder.yml` | 新規（replace `tauri.conf.json`） |
-| `package.json` | スクリプト・依存（electron 系追加、tauri 削除、drizzle 維持） |
-| `pnpm-lock.yaml` | 依存更新 |
-| `tsconfig.json`, `tsconfig.web.json` | main/preload/renderer 向けに分割調整 |
-| `vitest.config.ts`, `.storybook/` | パス更新 + 削除ストーリー整理 |
-| `README.md` | 実行・ビルド手順更新 |
-| `src/lib/tauri-api.ts`, `src/global.d.ts` | 削除 / 縮小（`window.api` は preload 由来に） |
-| `drizzle.config.ts`, `src/db/schema.ts`, `db:*` スクリプト | 変更なし（ベース（main）にコミット済み） |
+| ファイル/ディレクトリ                                      | 変更                                                          |
+| ---------------------------------------------------------- | ------------------------------------------------------------- |
+| `src-tauri/**`                                             | 削除（Rust バックエンド全体）                                 |
+| `src/main/`, `src/preload/`                                | 新規（Electron メインプロセス / contextBridge）               |
+| `src/renderer/`                                            | 新規（現行 Web アプリを移動）                                 |
+| `index.html`                                               | `src/renderer/index.html` へ移動                              |
+| `src/` （旧renderer）                                      | `src/renderer/src/` へ移動・整理                              |
+| `electron.vite.config.ts`                                  | 新規                                                          |
+| `electron-builder.yml`                                     | 新規（replace `tauri.conf.json`）                             |
+| `package.json`                                             | スクリプト・依存（electron 系追加、tauri 削除、drizzle 維持） |
+| `pnpm-lock.yaml`                                           | 依存更新                                                      |
+| `tsconfig.json`, `tsconfig.web.json`                       | main/preload/renderer 向けに分割調整                          |
+| `vitest.config.ts`, `.storybook/`                          | パス更新 + 削除ストーリー整理                                 |
+| `README.md`                                                | 実行・ビルド手順更新                                          |
+| `src/lib/tauri-api.ts`, `src/global.d.ts`                  | 削除 / 縮小（`window.api` は preload 由来に）                 |
+| `drizzle.config.ts`, `src/db/schema.ts`, `db:*` スクリプト | 変更なし（ベース（main）にコミット済み）                      |
 
 ## Design decisions
 
@@ -209,14 +209,14 @@ Critical forks: None（上記はすべてユーザーとの合意済み。残り
 
 ## Risks and mitigations
 
-| Risk | Likelihood | Impact | Mitigation |
-| --- | --- | --- | --- |
-| electron-vite v5 と vite@8 の互換性 | Low | Medium | 事前に `pnpm install` と最小構成起動で確認。問題があれば electron-vite が bundle する vite に合わせてバージョン調整 |
-| renderer 移動による import/パス修正漏れ | Medium | Medium | `@` エイリアスと相対 import を tsc/vite のエラーで網羅的に検出。移動は Slice 3 で機械的に実施 |
-| 設定互換（snake_case/camelCase 変換）の崩れ | Low | Medium | main 側で camel→snake 変換を維持（現行 `tauri-api.ts` の変換を main 側へ移す）し、スモークで読み書き確認 |
-| Electron のドラッグ領域が効かない | Low | Low | `data-tauri-drag-region` 削除後、`-webkit-app-region: drag`/`no-drag` で代替しスモーク |
-| 削除しすぎてエディタが動作しない中間状態が残る | Low | Medium | Slice 3 で App 再構成を1スライスに固めて検証。メモリ内単一ノートで最低限の動作を担保 |
-| main に DB スキャフォールドをコミットした副作用 | Low | Low | 独立したスコープのコミット。不都合があれば revert 可能（`8bfdefb`） |
+| Risk                                            | Likelihood | Impact | Mitigation                                                                                                          |
+| ----------------------------------------------- | ---------- | ------ | ------------------------------------------------------------------------------------------------------------------- |
+| electron-vite v5 と vite@8 の互換性             | Low        | Medium | 事前に `pnpm install` と最小構成起動で確認。問題があれば electron-vite が bundle する vite に合わせてバージョン調整 |
+| renderer 移動による import/パス修正漏れ         | Medium     | Medium | `@` エイリアスと相対 import を tsc/vite のエラーで網羅的に検出。移動は Slice 3 で機械的に実施                       |
+| 設定互換（snake_case/camelCase 変換）の崩れ     | Low        | Medium | main 側で camel→snake 変換を維持（現行 `tauri-api.ts` の変換を main 側へ移す）し、スモークで読み書き確認            |
+| Electron のドラッグ領域が効かない               | Low        | Low    | `data-tauri-drag-region` 削除後、`-webkit-app-region: drag`/`no-drag` で代替しスモーク                              |
+| 削除しすぎてエディタが動作しない中間状態が残る  | Low        | Medium | Slice 3 で App 再構成を1スライスに固めて検証。メモリ内単一ノートで最低限の動作を担保                                |
+| main に DB スキャフォールドをコミットした副作用 | Low        | Low    | 独立したスコープのコミット。不都合があれば revert 可能（`8bfdefb`）                                                 |
 
 ## Rollout or rollback notes
 

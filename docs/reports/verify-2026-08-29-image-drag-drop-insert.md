@@ -8,27 +8,27 @@
 
 ## Spec compliance
 
-| Acceptance criterion | Status | Evidence |
-| -------------------- | ------ | -------- |
+| Acceptance criterion                                          | Status                                            | Evidence                                                                                                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Drop copies images into `<notesFolder>/assets/` (dir created) | verified (code) / likely-but-unverified (runtime) | `import_image` in `src-tauri/src/commands/file.rs` (`create_dir_all` + `fs::copy`); `cargo check` passed. OS-level manual drop not run (requires built app). |
-| Relative markdown reference inserted at cursor | verified (code) / likely-but-unverified (runtime) | `MarkdownEditor.handleSnippetsReady` dispatches into `editorView` at selection; preview-mode fallback appends. |
-| Nested note yields `../assets/...` and renders | verified | `relativeImagePath` unit assertions in `image-import.stories.tsx` (daily/, a/b/c). |
-| Duplicate filename collision-safe | verified (code) | `unique_file_name` millis suffix; no overwrite unless same ms. Runtime rename not manually exercised. |
-| Drag-over overlay appears/disappears | verified (code) / likely-but-unverified (runtime) | `useImageDrop` `isDragging` + MarkdownEditor overlay; 100ms enter delay guards flicker. |
-| Non-images, folders, no-note drops ignored | verified | Rust ext allowlist + `is_file` + frontend `enabled`/`activeNotePath` guards; errors logged, no crash. |
-| Preview renders relative-path image | verified | `Preview` story `RelativeImage` passes; `hast-util-sanitize` retains protocol-less `src`. |
-| Tree + git status refresh after import | verified (code) / likely-but-unverified (runtime) | `App.tsx` `onImagesImported` → `refreshTree()` + `refreshGitStatus()`. |
-| Existing shortcuts/editor behavior intact | verified | Full storybook suite 65/65 passed (editor, toolbar, preview stories). |
+| Relative markdown reference inserted at cursor                | verified (code) / likely-but-unverified (runtime) | `MarkdownEditor.handleSnippetsReady` dispatches into `editorView` at selection; preview-mode fallback appends.                                               |
+| Nested note yields `../assets/...` and renders                | verified                                          | `relativeImagePath` unit assertions in `image-import.stories.tsx` (daily/, a/b/c).                                                                           |
+| Duplicate filename collision-safe                             | verified (code)                                   | `unique_file_name` millis suffix; no overwrite unless same ms. Runtime rename not manually exercised.                                                        |
+| Drag-over overlay appears/disappears                          | verified (code) / likely-but-unverified (runtime) | `useImageDrop` `isDragging` + MarkdownEditor overlay; 100ms enter delay guards flicker.                                                                      |
+| Non-images, folders, no-note drops ignored                    | verified                                          | Rust ext allowlist + `is_file` + frontend `enabled`/`activeNotePath` guards; errors logged, no crash.                                                        |
+| Preview renders relative-path image                           | verified                                          | `Preview` story `RelativeImage` passes; `hast-util-sanitize` retains protocol-less `src`.                                                                    |
+| Tree + git status refresh after import                        | verified (code) / likely-but-unverified (runtime) | `App.tsx` `onImagesImported` → `refreshTree()` + `refreshGitStatus()`.                                                                                       |
+| Existing shortcuts/editor behavior intact                     | verified                                          | Full storybook suite 65/65 passed (editor, toolbar, preview stories).                                                                                        |
 
 ## Static analysis
 
-| Check | Result | Evidence |
-| ----- | ------ | -------- |
-| `oxfmt --check` | pass | all 242 files formatted |
-| `oxlint` | pass | no findings |
-| `tsc --noEmit` | pass | incl. `window.api.importImage` typing |
-| `pnpm run build` | pass | rolldown emit OK (only chunk-size warning) |
-| `cargo check` | pass | dev profile, no errors |
+| Check            | Result | Evidence                                   |
+| ---------------- | ------ | ------------------------------------------ |
+| `oxfmt --check`  | pass   | all 242 files formatted                    |
+| `oxlint`         | pass   | no findings                                |
+| `tsc --noEmit`   | pass   | incl. `window.api.importImage` typing      |
+| `pnpm run build` | pass   | rolldown emit OK (only chunk-size warning) |
+| `cargo check`    | pass   | dev profile, no errors                     |
 
 Raw static output: `docs/evidence/verify-2026-08-29-045111.log`.
 

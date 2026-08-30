@@ -16,12 +16,12 @@ Raw output: `docs/evidence/test-2026-08-29-045154.log`.
 
 ## Coverage by category
 
-| Category | Cases | Status |
-| -------- | ----- | ------ |
-| Normal path | `relativeImagePath` root note → `assets/x.png`; nested `daily/` → `../assets/x.png`; deep `a/b/c` → `../../../assets/x.png`; Windows-style `C:\vault\...` → `../assets/x.png`; `markdownImage` plain + space + paren destinations | passing |
-| Error/boundary path | Non-image / folder / no-note drops guarded in code (Rust allowlist + `is_file`, hook `enabled`), exercised by storybook rendering paths | passing (guard logic reviewed in /verify; runtime OS drop = manual gap) |
-| Regression | Full storybook suite — Editor (default/empty/emoji-completion), MarkdownToolbar, Preview (rich/plain/empty/gemoji/**relative-image**), MarkdownEditor (split/editor/preview/diff/no-tab), settings, git panel, calendar stories | passing |
-| Preview sanitize regression | `RelativeImage` story asserts `src="assets/pic.png"` and `src="../assets/nested%20photo.png"` survive `hast-util-sanitize` | passing |
+| Category                    | Cases                                                                                                                                                                                                                             | Status                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Normal path                 | `relativeImagePath` root note → `assets/x.png`; nested `daily/` → `../assets/x.png`; deep `a/b/c` → `../../../assets/x.png`; Windows-style `C:\vault\...` → `../assets/x.png`; `markdownImage` plain + space + paren destinations | passing                                                                 |
+| Error/boundary path         | Non-image / folder / no-note drops guarded in code (Rust allowlist + `is_file`, hook `enabled`), exercised by storybook rendering paths                                                                                           | passing (guard logic reviewed in /verify; runtime OS drop = manual gap) |
+| Regression                  | Full storybook suite — Editor (default/empty/emoji-completion), MarkdownToolbar, Preview (rich/plain/empty/gemoji/**relative-image**), MarkdownEditor (split/editor/preview/diff/no-tab), settings, git panel, calendar stories   | passing                                                                 |
+| Preview sanitize regression | `RelativeImage` story asserts `src="assets/pic.png"` and `src="../assets/nested%20photo.png"` survive `hast-util-sanitize`                                                                                                        | passing                                                                 |
 
 ## Failure analysis
 

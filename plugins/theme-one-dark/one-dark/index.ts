@@ -1,4 +1,7 @@
-import { toThemePlugin, type ThemePlugin } from '../../../src/renderer/src/plugins/types';
+import {
+  toThemePlugin,
+  type ThemePlugin,
+} from '../../../src/renderer/src/plugins/types';
 import pkg from './package.json';
 
 export const oneDark: ThemePlugin = toThemePlugin(pkg, {

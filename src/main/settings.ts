@@ -33,6 +33,14 @@ export interface AppSettingsSnake {
   vim_mode: boolean;
 }
 
+type MergePatch = Omit<Partial<AppSettingsSnake>, 'font_settings'> & {
+  font_settings?: Partial<FontSettings>;
+};
+
+export type SettingsPatch = Omit<Partial<AppSettings>, 'fontSettings'> & {
+  fontSettings?: Partial<FontSettings>;
+};
+
 export const defaultSettings = (): AppSettingsSnake => ({
   version: SETTINGS_VERSION,
   notes_folder: '',
@@ -43,7 +51,8 @@ export const defaultSettings = (): AppSettingsSnake => ({
 });
 
 export const resolveSettingsPath = (baseDir?: string): string => {
-  const base = baseDir || process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
+  const base =
+    baseDir || process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
   return join(base, SETTINGS_DIR, SETTINGS_FILE);
 };
 
@@ -59,7 +68,7 @@ const clampSize = (value: unknown, current: number): number => {
 };
 
 export const mergeSettings = (
-  partial: Partial<AppSettingsSnake>,
+  partial: MergePatch,
   current: AppSettingsSnake,
 ): AppSettingsSnake => {
   const font = partial.font_settings;
@@ -70,7 +79,9 @@ export const mergeSettings = (
         ? partial.notes_folder
         : current.notes_folder,
     theme_id:
-      typeof partial.theme_id === 'string' ? partial.theme_id : current.theme_id,
+      typeof partial.theme_id === 'string'
+        ? partial.theme_id
+        : current.theme_id,
     disabled_plugins: Array.isArray(partial.disabled_plugins)
       ? partial.disabled_plugins.filter(
           (id): id is string => typeof id === 'string',
@@ -99,11 +110,10 @@ export const toCamel = (settings: AppSettingsSnake): AppSettings => ({
   vimMode: settings.vim_mode,
 });
 
-export const toSnake = (
-  partial: Partial<AppSettings>,
-): Partial<AppSettingsSnake> => {
-  const snake: Partial<AppSettingsSnake> = {};
-  if (partial.notesFolder !== undefined) snake.notes_folder = partial.notesFolder;
+export const toSnake = (partial: SettingsPatch): MergePatch => {
+  const snake: MergePatch = {};
+  if (partial.notesFolder !== undefined)
+    snake.notes_folder = partial.notesFolder;
   if (partial.themeId !== undefined) snake.theme_id = partial.themeId;
   if (partial.disabledPlugins !== undefined) {
     snake.disabled_plugins = partial.disabledPlugins;
@@ -126,7 +136,7 @@ export const readSettingsRaw = (baseDir?: string): AppSettingsSnake | null => {
     throw err;
   }
   try {
-    const parsed = JSON.parse(raw) as Partial<AppSettingsSnake>;
+    const parsed = JSON.parse(raw) as MergePatch;
     return mergeSettings(parsed, defaultSettings());
   } catch {
     try {
@@ -155,7 +165,7 @@ export const loadSettings = (baseDir?: string): AppSettings | null => {
 };
 
 export const updateSettings = (
-  partial: Partial<AppSettings>,
+  partial: SettingsPatch,
   baseDir?: string,
 ): AppSettings => {
   const current = readSettingsRaw(baseDir) ?? defaultSettings();

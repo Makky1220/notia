@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, waitFor, within } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 
 import { Preview } from './Preview';
 import { sampleMarkdown } from '../../__fixtures__/mock-data';
