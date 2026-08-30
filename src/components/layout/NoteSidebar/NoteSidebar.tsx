@@ -6,6 +6,7 @@ import {
   FolderPlus,
   Calendar,
   GitBranch,
+  Settings,
 } from 'lucide-react';
 import { type TreeNode, type GitStatusResult } from '@/lib/types';
 import { TreeItem } from '../TreeItem';
@@ -32,6 +33,7 @@ interface Props {
   onDeleteNode: (node: TreeNode) => void;
   onRenameNode: (node: TreeNode, newName: string) => void;
   onChangeFolder: () => void;
+  onOpenSettings: () => void;
   expandedFolders: Set<string>;
   onToggleFolder: (path: string) => void;
   gitStatus: GitStatusResult | null;
@@ -63,6 +65,7 @@ export const NoteSidebar = ({
   onDeleteNode,
   onRenameNode,
   onChangeFolder,
+  onOpenSettings,
   expandedFolders,
   onToggleFolder,
   gitStatus,
@@ -163,12 +166,6 @@ export const NoteSidebar = ({
         {sidebarTab === 'file' && (
           <>
             {folderPath && (
-              <div className="min-w-[16rem] truncate border-b border-app-border-strong px-4 py-2 text-[10px] text-app-text-muted">
-                {folderPath}
-              </div>
-            )}
-
-            {folderPath && (
               <div className="flex min-w-[16rem] items-center gap-1 border-b border-app-border-strong px-2 py-2">
                 <Button
                   variant="ghost"
@@ -252,6 +249,23 @@ export const NoteSidebar = ({
             />
           </div>
         )}
+
+        <div className="flex min-w-[16rem] shrink-0 items-center justify-between gap-2 border-t border-app-border-strong px-3 py-2">
+          <span
+            className="min-w-0 flex-1 truncate text-[10px] text-app-text-muted"
+            title={folderPath}
+          >
+            {folderPath}
+          </span>
+          <Button
+            variant="icon"
+            size="sm"
+            onClick={onOpenSettings}
+            title="Settings"
+          >
+            <Settings size={16} />
+          </Button>
+        </div>
 
         {contextMenu && (
           <ContextMenu

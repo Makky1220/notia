@@ -20,7 +20,6 @@ export const Default: Story = {
   args: {
     isOpen: true,
     onMenuClick: fn(),
-    onOpenSettings: fn(),
   },
 };
 
@@ -28,6 +27,5 @@ export const SidebarClosed: Story = {
   args: {
     isOpen: false,
     onMenuClick: fn(),
-    onOpenSettings: fn(),
   },
 };

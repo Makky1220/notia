@@ -524,6 +524,7 @@ function App() {
         onDeleteNode={handleDeleteNode}
         onRenameNode={handleRenameNode}
         onChangeFolder={handleSelectFolder}
+        onOpenSettings={() => setIsSettingsOpen(true)}
         expandedFolders={expandedFolders}
         onToggleFolder={handleToggleFolder}
         gitStatus={gitStatus}
@@ -544,7 +545,6 @@ function App() {
         <Header
           isOpen={isSidebarOpen}
           onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)}
-          onOpenSettings={() => setIsSettingsOpen(true)}
         />
         {openTabs.length > 0 && (
           <NoteTab

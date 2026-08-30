@@ -41,6 +41,7 @@ const baseArgs = {
   onDeleteNode: fn(),
   onRenameNode: fn(),
   onChangeFolder: fn(),
+  onOpenSettings: fn(),
   expandedFolders: new Set(['/notes/projects']),
   onToggleFolder: fn(),
   gitStatus: mockGitStatus,
