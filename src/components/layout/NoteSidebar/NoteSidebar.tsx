@@ -107,7 +107,7 @@ export const NoteSidebar = ({
           className="flex h-10 min-w-[16rem] shrink-0 cursor-default items-center px-4"
         >
           <div
-            style={{ WebkitAppRegion: 'no-drag' } as any}
+            data-tauri-drag-region
             className="flex flex-1 justify-center gap-0"
           >
             <Button

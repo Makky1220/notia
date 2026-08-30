@@ -20,7 +20,7 @@ export const Header = ({ isOpen, onMenuClick, onOpenSettings }: Props) => {
 
   return (
     <header
-      style={{ WebkitAppRegion: 'drag' } as any}
+      data-tauri-drag-region
       className="flex h-9 shrink-0 items-center border-b border-app-border bg-app-base select-none"
     >
       {isMac && !isOpen && <div className="w-[70px] shrink-0" />}
