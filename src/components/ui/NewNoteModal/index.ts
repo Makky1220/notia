@@ -1,1 +1,0 @@
-export { NewNoteModal } from './NewNoteModal';

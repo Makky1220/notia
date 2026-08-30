@@ -1,4 +1,4 @@
-import type { PluginPack } from '../src/plugins/types';
+import type { PluginPack } from '../../src/renderer/src/plugins/types';
 import { solarizedDark } from './solarized-dark';
 
 export const themeSolarizedPack: PluginPack = {

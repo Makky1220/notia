@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "composite": true,
     "jsx": "react-jsx",
     "module": "ESNext",
     "moduleResolution": "bundler",
@@ -9,12 +8,18 @@
     "skipLibCheck": true,
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
     "strict": true,
     "noEmit": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/renderer/src/*"]
     }
   },
-  "include": ["src/env.d.ts", "src/global.d.ts", "src/**/*"],
-  "exclude": ["src/main/**/*", "src/preload/**/*"]
+  "include": [
+    "src/renderer/src/env.d.ts",
+    "src/renderer/src/global.d.ts",
+    "src/renderer/src/**/*",
+    "plugins/**/*"
+  ],
+  "exclude": ["src/main/**/*", "src/preload/**/*", "src/db/**/*"]
 }

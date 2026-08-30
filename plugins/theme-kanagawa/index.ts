@@ -1,4 +1,4 @@
-import type { PluginPack } from '../src/plugins/types';
+import type { PluginPack } from '../../src/renderer/src/plugins/types';
 import { kanagawaWave } from './kanagawa-wave';
 import { kanagawaDragon } from './kanagawa-dragon';
 import { kanagawaLotus } from './kanagawa-lotus';

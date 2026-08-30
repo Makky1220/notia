@@ -1,10 +1,16 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import './index.css';
+import App from './App';
+import { applyFontSettings, DEFAULT_FONT_SETTINGS } from './lib/fonts';
+import { applyPluginStyles, applyTheme, DEFAULT_THEME_ID } from './plugins';
+
+applyPluginStyles();
+applyTheme(DEFAULT_THEME_ID);
+applyFontSettings(DEFAULT_FONT_SETTINGS);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <div style={{ padding: 24, fontFamily: 'system-ui' }}>
-      Electron renderer placeholder
-    </div>
+    <App />
   </StrictMode>,
 );
