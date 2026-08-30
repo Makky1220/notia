@@ -14,13 +14,15 @@ import { KatexMath } from '../KatexMath';
 import { rehypeKatex } from '@/lib/rehype-katex';
 import { rehypeTaskCheckbox } from '@/lib/rehype-task-checkbox';
 import remarkGemoji from 'remark-gemoji';
+import { relativeToAbsolute, toAssetUrl } from '@/lib/asset-url';
 
 interface Props {
   doc: string;
+  notePath?: string | null;
   onCheckboxToggle?: (line: number, checked: boolean) => void;
 }
 
-export const Preview = ({ doc, onCheckboxToggle }: Props) => {
+export const Preview = ({ doc, notePath, onCheckboxToggle }: Props) => {
   const [content, setContent] = useState<React.ReactNode>(null);
 
   useEffect(() => {
@@ -31,7 +33,14 @@ export const Preview = ({ doc, onCheckboxToggle }: Props) => {
           .use(remarkGfm)
           .use(remarkGemoji)
           .use(remarkRehype)
-          .use(rehypeSanitize)
+          .use(rehypeSanitize, {
+            protocols: {
+              cite: ['http', 'https'],
+              href: ['http', 'https', 'irc', 'ircs', 'mailto', 'xmpp'],
+              longDesc: ['http', 'https'],
+              src: ['http', 'https', 'asset'],
+            },
+          })
           .use(rehypeKatex)
           .use(rehypeTaskCheckbox)
           .use(rehypeReact, {
@@ -39,6 +48,15 @@ export const Preview = ({ doc, onCheckboxToggle }: Props) => {
             jsxs: jsxs,
             Fragment: Fragment,
             components: {
+              img: (nodeProps: any) => {
+                const src = nodeProps.src as string | undefined;
+                let resolvedSrc = src;
+                if (notePath && src && !src.startsWith('data:')) {
+                  const abs = relativeToAbsolute(notePath, src);
+                  resolvedSrc = toAssetUrl(abs);
+                }
+                return <img {...nodeProps} src={resolvedSrc} />;
+              },
               code: (nodeProps: any) => {
                 const isInline =
                   !nodeProps.className ||
@@ -75,7 +93,7 @@ export const Preview = ({ doc, onCheckboxToggle }: Props) => {
       }
     };
     processMarkdown();
-  }, [doc, onCheckboxToggle]);
+  }, [doc, notePath, onCheckboxToggle]);
 
   return (
     <div

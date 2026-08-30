@@ -49,6 +49,7 @@ export const RelativeImage: Story = {
       'Dropped asset with a relative path:\n\n' +
       '![pic](assets/pic.png)\n\n' +
       '![nested pic](<../assets/nested photo.png>)',
+    notePath: '/Users/me/notes/2024/note.md',
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => {
@@ -56,8 +57,12 @@ export const RelativeImage: Story = {
       expect(images.length).toBe(2);
     });
     const images = canvasElement.querySelectorAll('.preview img');
-    expect(images[0]?.getAttribute('src')).toBe('assets/pic.png');
-    expect(images[1]?.getAttribute('src')).toBe('../assets/nested%20photo.png');
+    expect(images[0]?.getAttribute('src')).toBe(
+      'asset://localhost/%2FUsers%2Fme%2Fnotes%2F2024%2Fassets%2Fpic.png',
+    );
+    expect(images[1]?.getAttribute('src')).toBe(
+      'asset://localhost/%2FUsers%2Fme%2Fnotes%2Fassets%2Fnested%20photo.png',
+    );
   },
 };
 

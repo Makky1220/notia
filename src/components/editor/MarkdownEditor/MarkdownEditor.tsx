@@ -312,6 +312,9 @@ export const MarkdownEditor = ({
             <div className="prose prose-invert max-w-none px-6 py-4">
               <Preview
                 doc={activeTab.content ?? ''}
+                notePath={
+                  activeTab.type === 'note' ? activeTab.note?.path : null
+                }
                 onCheckboxToggle={handleCheckboxToggle}
               />
             </div>
