@@ -9,6 +9,7 @@ interface Props {
   depth: number;
   selectedNote: TreeNode | null;
   onSelectNote: (note: TreeNode) => void;
+  onSelectImage?: (node: TreeNode) => void;
   onRenameNode: (node: TreeNode, newName: string) => void;
   onContextMenu?: (e: React.MouseEvent, node: TreeNode) => void;
   renameTarget?: string | null;
@@ -22,6 +23,7 @@ export const TreeItem = ({
   depth,
   selectedNote,
   onSelectNote,
+  onSelectImage,
   onRenameNode,
   onContextMenu,
   renameTarget,
@@ -132,6 +134,7 @@ export const TreeItem = ({
                 depth={depth + 1}
                 selectedNote={selectedNote}
                 onSelectNote={onSelectNote}
+                onSelectImage={onSelectImage}
                 onRenameNode={onRenameNode}
                 onContextMenu={onContextMenu}
                 renameTarget={renameTarget}
@@ -154,7 +157,10 @@ export const TreeItem = ({
           : 'text-app-text-muted hover:bg-app-hover hover:text-app-text-secondary'
       }`}
       style={{ paddingLeft }}
-      onClick={() => onSelectNote(node)}
+      onClick={() => {
+        if (node.type === 'image') onSelectImage?.(node);
+        else onSelectNote(node);
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
         onContextMenu?.(e, node);

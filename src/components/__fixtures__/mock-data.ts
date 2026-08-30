@@ -12,6 +12,23 @@ export const mockFolderTree: TreeNode[] = [
         type: 'file',
       },
       {
+        name: 'assets',
+        path: '/notes/projects/assets',
+        type: 'folder',
+        children: [
+          {
+            name: 'screenshot.png',
+            path: '/notes/projects/assets/screenshot.png',
+            type: 'image',
+          },
+          {
+            name: 'diagram.svg',
+            path: '/notes/projects/assets/diagram.svg',
+            type: 'image',
+          },
+        ],
+      },
+      {
         name: 'ideas',
         path: '/notes/projects/ideas',
         type: 'folder',

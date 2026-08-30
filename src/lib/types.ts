@@ -6,7 +6,7 @@ export interface NoteFile {
 export interface TreeNode {
   name: string;
   path: string;
-  type: 'file' | 'folder';
+  type: 'file' | 'folder' | 'image';
   children?: TreeNode[];
 }
 

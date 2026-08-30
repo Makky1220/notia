@@ -25,6 +25,7 @@ interface Props {
   folderTree: TreeNode[];
   selectedNote: TreeNode | null;
   onSelectNote: (note: TreeNode) => void;
+  onSelectImage?: (node: TreeNode) => void;
   onCreateNote: () => void;
   onCreateFolder: () => void;
   onCreateDailyNote: () => void;
@@ -55,6 +56,7 @@ export const NoteSidebar = ({
   folderTree,
   selectedNote,
   onSelectNote,
+  onSelectImage,
   onCreateNote,
   onCreateFolder,
   onCreateDailyNote,
@@ -203,6 +205,7 @@ export const NoteSidebar = ({
                   depth={0}
                   selectedNote={selectedNote}
                   onSelectNote={onSelectNote}
+                  onSelectImage={onSelectImage}
                   onRenameNode={onRenameNode}
                   expandedFolders={expandedFolders}
                   onToggleFolder={onToggleFolder}
@@ -254,10 +257,14 @@ export const NoteSidebar = ({
           <ContextMenu
             position={contextMenu.position}
             items={[
-              {
-                label: 'Rename',
-                onClick: () => setRenameTarget(contextMenu.node.path),
-              },
+              ...(contextMenu.node.type !== 'image'
+                ? [
+                    {
+                      label: 'Rename',
+                      onClick: () => setRenameTarget(contextMenu.node.path),
+                    },
+                  ]
+                : []),
               {
                 label:
                   contextMenu.node.type === 'folder'

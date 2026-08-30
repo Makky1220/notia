@@ -6,6 +6,7 @@ import { MarkdownEditor } from './components/editor/MarkdownEditor';
 import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { NewNoteModal } from './components/ui/NewNoteModal';
+import { ImagePreviewModal } from './components/image/ImagePreviewModal';
 import { useAppShortcuts } from './hooks/useAppShortcuts';
 import {
   applyFontSettings,
@@ -53,6 +54,10 @@ function App() {
   const [vimMode, setVimMode] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isNewNoteModalOpen, setIsNewNoteModalOpen] = useState(false);
+  const [imagePreview, setImagePreview] = useState<{
+    title: string;
+    path: string;
+  } | null>(null);
   const settingsReadyRef = useRef(false);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -160,6 +165,10 @@ function App() {
     },
     [openTabs],
   );
+
+  const handleSelectImage = useCallback((node: TreeNode) => {
+    setImagePreview({ title: node.name, path: node.path });
+  }, []);
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -508,6 +517,7 @@ function App() {
         folderTree={folderTree}
         selectedNote={selectedNote}
         onSelectNote={handleSelectNote}
+        onSelectImage={handleSelectImage}
         onCreateNote={handleCreateNote}
         onCreateFolder={handleCreateFolder}
         onCreateDailyNote={handleCreateDailyNote}
@@ -582,6 +592,12 @@ function App() {
         open={isNewNoteModalOpen}
         onClose={() => setIsNewNoteModalOpen(false)}
         onCreate={handleCreateNoteConfirm}
+      />
+      <ImagePreviewModal
+        open={imagePreview !== null}
+        title={imagePreview?.title ?? ''}
+        path={imagePreview?.path ?? ''}
+        onClose={() => setImagePreview(null)}
       />
     </div>
   );

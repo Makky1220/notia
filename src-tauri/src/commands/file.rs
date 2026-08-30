@@ -38,6 +38,13 @@ const IMAGE_EXTENSIONS: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif", "tiff",
 ];
 
+fn is_image_file(file_name: &str) -> bool {
+    let Some(ext) = file_name.rsplit_once('.').map(|(_, e)| e) else {
+        return false;
+    };
+    IMAGE_EXTENSIONS.contains(&ext.to_lowercase().as_str())
+}
+
 fn read_directory_tree_recursive(dir_path: &str) -> Result<Vec<TreeNode>, String> {
     let entries = fs::read_dir(dir_path).map_err(|e| e.to_string())?;
     let mut items: Vec<TreeNode> = Vec::new();
@@ -64,6 +71,13 @@ fn read_directory_tree_recursive(dir_path: &str) -> Result<Vec<TreeNode>, String
                 name: display_name,
                 path: full_path,
                 node_type: "file".to_string(),
+                children: None,
+            });
+        } else if is_image_file(&name) {
+            items.push(TreeNode {
+                name,
+                path: full_path,
+                node_type: "image".to_string(),
                 children: None,
             });
         }

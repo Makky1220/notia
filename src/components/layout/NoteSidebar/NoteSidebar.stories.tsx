@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { NoteSidebar } from './NoteSidebar';
 import {
@@ -63,6 +63,30 @@ export const FileTab: Story = {
     ...baseArgs,
     sidebarTab: 'file',
     onSidebarTabChange: fn(),
+  },
+};
+
+export const DisplayImageNodes: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'file',
+    onSidebarTabChange: fn(),
+    onSelectImage: fn(),
+    expandedFolders: new Set(['/notes/projects', '/notes/projects/assets']),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const screenshot = await canvas.findByText('screenshot.png');
+    await userEvent.click(screenshot);
+    expect(args.onSelectImage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'screenshot.png',
+        type: 'image',
+      }),
+    );
+    const diagram = await canvas.findByText('diagram.svg');
+    await userEvent.click(diagram);
+    expect(args.onSelectImage).toHaveBeenCalledTimes(2);
   },
 };
 
