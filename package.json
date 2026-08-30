@@ -76,5 +76,7 @@
     "typescript": "~7.0.2",
     "vite": "^8.1.5",
     "vitest": "latest"
-  }
+  },
+  "description": "Desktop Markdown note app (Electron)",
+  "author": "Makky1220"
 }

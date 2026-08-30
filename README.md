@@ -1,40 +1,49 @@
-# React + TypeScript + Vite
+# Note App (desktop)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Electron（electron-vite）+ React + TypeScript のデスクトップノートアプリ。
 
-## App settings
+- Markdown エディタ（Vim キーバインド対応）とリアルタイムプレビュー
+- テーマ／プラグイン機構（`disabled_plugins` で切り替え可能）
+- 設定は JSON で保存（下記参照）
 
-Settings are stored as JSON at `$XDG_CONFIG_HOME/note-app/settings.json`
-(falls back to `~/.config/note-app/settings.json` when `XDG_CONFIG_HOME` is
-unset). The file holds the notes folder, theme, fonts, and plugin enablement.
-A corrupted file is backed up to `settings.json.bak` and recreated with
-defaults on the next launch.
+## 設定ファイル
 
-Currently, two official plugins are available:
+設定は `$XDG_CONFIG_HOME/note-app/settings.json`（`XDG_CONFIG_HOME` 未設定時は
+`~/.config/note-app/settings.json`）に保存されます。ノートフォルダ、テーマ、
+フォント、プラグイン有効化、Vim モードを保持します。ファイルが破損している
+場合は `settings.json.bak` に退避され、次回起動時にデフォルトで再作成されます。
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+現在のところノート本文はメモリ上のみで、ローカルファイルへの永続化や Git 連携は
+搭載されていません。データ同期機能は以降のリリースで実装予定です。
 
-## React Compiler
+## 開発環境
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Node.js (>= 20) / pnpm
+- Electron / electron-vite
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+pnpm install
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## 開発コマンド
+
+| コマンド | 内容 |
+| --- | --- |
+| `pnpm run dev` | 開発モード起動（HMR） |
+| `pnpm run start` | ビルド済みアプリのプレビュー |
+| `pnpm run build` | プロダクションビルド（`out/` に出力） |
+| `pnpm run build:unpack` | ビルド + 展開済みアプリの生成（`dist/`） |
+| `pnpm run build:dist` | ビルド + インストーラの生成（`dist/`） |
+| `pnpm run typecheck` | 型チェック（main / preload + renderer） |
+| `pnpm run lint` | Oxlint |
+| `pnpm run format` / `pnpm run format:check` | oxfmt 整形 / 検証 |
+| `pnpm test` | Vitest（main / renderer） |
+| `pnpm run storybook` | Storybook の起動 |
+| `pnpm run db:*` | Drizzle 関連（スキーマ・マイグレーション管理） |
+
+## 構成
+
+- electron-vite 標準レイアウト: `src/main`（メインプロセス）、`src/preload`
+  （contextBridge）、`src/renderer`（UI）
+- UI 用プラグインは `src/renderer/src/plugins/` に集約、テーマパックは
+  `plugins/theme-*` で提供
