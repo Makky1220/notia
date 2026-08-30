@@ -2,6 +2,8 @@
   "name": "note-app-desktop",
   "version": "0.0.0",
   "private": true,
+  "description": "Desktop Markdown note app (Electron)",
+  "author": "Makky1220",
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
@@ -76,7 +78,5 @@
     "typescript": "~7.0.2",
     "vite": "^8.1.5",
     "vitest": "latest"
-  },
-  "description": "Desktop Markdown note app (Electron)",
-  "author": "Makky1220"
+  }
 }

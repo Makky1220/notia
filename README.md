@@ -27,19 +27,19 @@ pnpm install
 
 ## 開発コマンド
 
-| コマンド | 内容 |
-| --- | --- |
-| `pnpm run dev` | 開発モード起動（HMR） |
-| `pnpm run start` | ビルド済みアプリのプレビュー |
-| `pnpm run build` | プロダクションビルド（`out/` に出力） |
-| `pnpm run build:unpack` | ビルド + 展開済みアプリの生成（`dist/`） |
-| `pnpm run build:dist` | ビルド + インストーラの生成（`dist/`） |
-| `pnpm run typecheck` | 型チェック（main / preload + renderer） |
-| `pnpm run lint` | Oxlint |
-| `pnpm run format` / `pnpm run format:check` | oxfmt 整形 / 検証 |
-| `pnpm test` | Vitest（main / renderer） |
-| `pnpm run storybook` | Storybook の起動 |
-| `pnpm run db:*` | Drizzle 関連（スキーマ・マイグレーション管理） |
+| コマンド                                    | 内容                                           |
+| ------------------------------------------- | ---------------------------------------------- |
+| `pnpm run dev`                              | 開発モード起動（HMR）                          |
+| `pnpm run start`                            | ビルド済みアプリのプレビュー                   |
+| `pnpm run build`                            | プロダクションビルド（`out/` に出力）          |
+| `pnpm run build:unpack`                     | ビルド + 展開済みアプリの生成（`dist/`）       |
+| `pnpm run build:dist`                       | ビルド + インストーラの生成（`dist/`）         |
+| `pnpm run typecheck`                        | 型チェック（main / preload + renderer）        |
+| `pnpm run lint`                             | Oxlint                                         |
+| `pnpm run format` / `pnpm run format:check` | oxfmt 整形 / 検証                              |
+| `pnpm test`                                 | Vitest（main / renderer）                      |
+| `pnpm run storybook`                        | Storybook の起動                               |
+| `pnpm run db:*`                             | Drizzle 関連（スキーマ・マイグレーション管理） |
 
 ## 構成
 
