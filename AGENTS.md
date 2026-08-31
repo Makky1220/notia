@@ -4,7 +4,7 @@
 
 - **CRITICAL**: All commit messages must strictly follow the **Conventional Commits** specification (compatible with `cz-git`).
 - **Format**: `<type>(<scope>): <description>` (e.g., `feat(auth): add login validation`, `fix(ui): resolve padding issue`)
-- Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- Allowed types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`, `wip`（実効は `scripts/commit-msg-guard.sh`。`build`/`style`/`revert` は不許可）.
 - When generating or proposing commit messages, align with this standard. Do not use generic messages like "update code".
 
 ## Development Commands

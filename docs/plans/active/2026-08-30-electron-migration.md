@@ -235,9 +235,9 @@ Critical forks: None（上記はすべてユーザーとの合意済み。残り
 - [x] Implementation started
 - [x] **Slice 1〜5 完了**（各スライスでコミット済み。Slice 5 のパッケージング確認は `build:unpack` で実施・`dist/mac-arm64/Note App.app` 起動確認済み）
 - [x] **Slice 6 検証完了**（typecheck / lint / format:check / build / Vitest 14 files 58 tests / Storybook ビルド+13ストーリー / 開発 Preview スモーク起動 / パッケージ版スモーク起動 すべて合格）
-- [ ] Review artifact created
-- [ ] Verification artifact created
-- [ ] Test artifact created
+- [x] Review artifact created（self-review-2026-08-31-electron-migration.md）
+- [x] Verification artifact created（verify-2026-08-31-electron-migration.md + `docs/evidence/verify-2026-08-31-014059.log`）
+- [x] Test artifact created（test-2026-08-31-electron-migration.md + `docs/evidence/test-2026-08-31-electron-migration.log`）
 - [ ] PR created
 
 ## Deviations（実装中に判明した計画からの逸脱）
