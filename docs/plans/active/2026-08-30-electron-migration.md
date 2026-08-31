@@ -1,6 +1,6 @@
 # Tauri → Electron 移行（electron-vite）＋ Git/ローカル保存機能の削除
 
-- Status: Draft
+- Status: In Progress
 - Owner: Claude Code
 - Date: 2026-08-30
 - Related request: 今ある変更をそのままに、tauri から electron（electron-vite by alex8088）に移行
@@ -26,7 +26,7 @@ Tauri v2 ベースのデスクトップアプリを、electron-vite（alex8088�
     - `src/` の各モジュール → `src/renderer/src/`（`@`エイリアスを `src/renderer/src` 向けに変更）
 - `electron.vite.config.ts` を新設（main/preload/renderer の 3 セクション、tailwind プラグイン、`@` エイリアス、react プラグイン）
 - `package.json`：
-  - スクリプト変更：`dev` → `electron-vite dev`、`build` → `electron-vite build`、`start`（`electron-vite preview`）追加、`build:dry`（パッケージング確認）追加
+  - スクリプト変更：`dev` → `electron-vite dev`、`build` → `electron-vite build`、`start`（`electron-vite preview`）追加、`build:unpack` / `build:dist`（electron-builder パッケージング）追加、`test`（`vitest run`）追加
   - 依存追加：`electron`、`electron-vite`、`@electron-toolkit/preload`（任意）、`electron-builder`（devDeps）
   - 依存削除：`@tauri-apps/api`、`@tauri-apps/cli`
   - **drizzle/libsql 関連スクリプトと依存（`@libsql/client`, `dotenv`, `drizzle-orm`, `drizzle-kit`, `db:*` スクリプト）は現状維持**
@@ -232,8 +232,18 @@ Critical forks: None（上記はすべてユーザーとの合意済み。残り
 
 - [x] Plan reviewed
 - [x] Branch created（refactor/electron-migration）
-- [ ] Implementation started
+- [x] Implementation started
+- [x] **Slice 1〜5 完了**（各スライスでコミット済み。Slice 5 のパッケージング確認は `build:unpack` で実施・`dist/mac-arm64/Note App.app` 起動確認済み）
+- [x] **Slice 6 検証完了**（typecheck / lint / format:check / build / Vitest 14 files 58 tests / Storybook ビルド+13ストーリー / 開発 Preview スモーク起動 / パッケージ版スモーク起動 すべて合格）
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
 - [ ] PR created
+
+## Deviations（実装中に判明した計画からの逸脱）
+
+- **コミット type 制約**：`scripts/commit-msg-guard.sh` は `build` / `style` / `revert` を不許可（許可: `feat` `fix` `refactor` `docs` `test` `chore` `perf` `ci` `wip`）。このためパッケージング関連コミットは `chore(electron): …` を用い、`AGENTS.md` の「Allowed types」記載（build/style/revert 含む）は実態とズレている → /sync-docs で修正予定。
+- **Vitest 設定**：storybook プロジェクトに加えて `main` プロジェクト（node 環境、`src/main/**/*.test.ts`）を追加。`package.json` に `test` スクリプトを新設。
+- **Storybook パス**：`src/` 直下 → `src/renderer/src/` 移動に伴い `.storybook/main.ts`（stories glob と `@` エイリアス）と `preview.tsx`（CSS/plugins import）を更新（Slice 6 で検出・修正）。
+- **package.json に `description` / `author` を追加**（electron-builder の警告解消）。
+- oxygen-fmt（oxfmt）が markdown テーブルや JSON も整形対象のため、README ・package.json 等も整形差分が発生（コミット済み）。
