@@ -238,11 +238,11 @@ Critical forks: None（上記はすべてユーザーとの合意済み。残り
 - [x] Review artifact created（self-review-2026-08-31-electron-migration.md）
 - [x] Verification artifact created（verify-2026-08-31-electron-migration.md + `docs/evidence/verify-2026-08-31-014059.log`）
 - [x] Test artifact created（test-2026-08-31-electron-migration.md + `docs/evidence/test-2026-08-31-electron-migration.log`）
-- [ ] PR created
+- [x] PR created
 
 ## Deviations（実装中に判明した計画からの逸脱）
 
-- **コミット type 制約**：`scripts/commit-msg-guard.sh` は `build` / `style` / `revert` を不許可（許可: `feat` `fix` `refactor` `docs` `test` `chore` `perf` `ci` `wip`）。このためパッケージング関連コミットは `chore(electron): …` を用い、`AGENTS.md` の「Allowed types」記載（build/style/revert 含む）は実態とズレている → /sync-docs で修正予定。
+- **コミット type 制約**：`scripts/commit-msg-guard.sh` は `build` / `style` / `revert` を不許可（許可: `feat` `fix` `refactor` `docs` `test` `chore` `perf` `ci` `wip`）。このためパッケージング関連コミットは `chore(electron): …` を用い、`AGENTS.md` の「Allowed types」記載（build/style/revert 含む）は実態とズレている → /sync-docs で修正済み。
 - **Vitest 設定**：storybook プロジェクトに加えて `main` プロジェクト（node 環境、`src/main/**/*.test.ts`）を追加。`package.json` に `test` スクリプトを新設。
 - **Storybook パス**：`src/` 直下 → `src/renderer/src/` 移動に伴い `.storybook/main.ts`（stories glob と `@` エイリアス）と `preview.tsx`（CSS/plugins import）を更新（Slice 6 で検出・修正）。
 - **package.json に `description` / `author` を追加**（electron-builder の警告解消）。
