@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Folder, FolderCog, FolderPlus, Calendar } from 'lucide-react';
 import { type DailyNote, type TreeNode } from '#preload/index.d';
 import { TreeItem } from '../TreeItem';
+import { treeNodeKey } from '../treeNodeKey';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { DailyCalendar } from '../../calendar/DailyCalendar';
 import { Button } from '../../ui/Button';
@@ -160,7 +161,7 @@ export const NoteSidebar = ({
             <div className="min-w-[16rem] flex-1 overflow-y-auto px-2 py-1">
               {folderTree.map((node) => (
                 <TreeItem
-                  key={node.id}
+                  key={treeNodeKey(node)}
                   node={node}
                   depth={0}
                   selectedNote={selectedNote}

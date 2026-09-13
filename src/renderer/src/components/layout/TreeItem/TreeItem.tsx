@@ -3,6 +3,7 @@ import { ChevronRight, Check, X, ChevronDown } from 'lucide-react';
 import { type TreeNode } from '#preload/index.d';
 
 import { Button } from '../../ui/Button';
+import { treeNodeKey } from '../treeNodeKey';
 
 interface Props {
   node: TreeNode;
@@ -127,7 +128,7 @@ export const TreeItem = ({
           <div>
             {node.children.map((child) => (
               <TreeItem
-                key={child.id}
+                key={treeNodeKey(child)}
                 node={child}
                 depth={depth + 1}
                 selectedNote={selectedNote}
