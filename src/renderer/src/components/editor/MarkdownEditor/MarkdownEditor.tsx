@@ -5,14 +5,13 @@ import { type EditorTab, type ViewMode } from '#preload/index.d';
 import { Editor } from '../Editor';
 import { MarkdownToolbar } from '../MarkdownToolbar';
 import { Preview } from '../Preview';
-import { DiffView } from '../../git/DiffView';
 
 interface Props {
   activeTab: EditorTab | null;
   viewMode: ViewMode;
   onContentChange: (tabId: string, content: string) => void;
   onSave: (tabId: string, content: string) => void;
-  onRename: (notePath: string, newTitle: string) => void;
+  onRename: (noteId: number, newTitle: string) => void;
   onViewModeChange: (mode: ViewMode) => void;
 }
 
@@ -65,7 +64,7 @@ export const MarkdownEditor = ({
   const handleTitleBlur = useCallback(() => {
     if (!activeTab || activeTab.type !== 'note' || !activeTab.note) return;
     if (editingTitle.trim() && editingTitle !== activeTab.note.name) {
-      onRename(activeTab.note.path, editingTitle.trim());
+      onRename(activeTab.note.id, editingTitle.trim());
     } else {
       setEditingTitle(activeTab.note.name);
     }
@@ -204,13 +203,10 @@ export const MarkdownEditor = ({
     );
   }
 
-  if (activeTab.type === 'diff') {
+  if (activeTab.type !== 'note') {
     return (
-      <div className="flex h-full bg-app-bg">
-        <DiffView
-          diffContent={activeTab.diffContent ?? ''}
-          filePath={activeTab.diffFilePath ?? ''}
-        />
+      <div className="flex h-full items-center justify-center bg-app-bg text-app-text-muted">
+        Please select a note
       </div>
     );
   }

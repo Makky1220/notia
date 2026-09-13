@@ -35,7 +35,7 @@ export const FolderExpanded: Story = {
     selectedNote: null,
     onSelectNote: fn(),
     onRenameNode: fn(),
-    expandedFolders: new Set([projectsFolder.path]),
+    expandedFolders: new Set([projectsFolder.id]),
     onToggleFolder: fn(),
   },
 };
@@ -83,7 +83,7 @@ export const Renaming: Story = {
     selectedNote: null,
     onSelectNote: fn(),
     onRenameNode: fn(),
-    renameTarget: readmeFile.path,
+    renameTarget: readmeFile.id,
     onClearRenameTarget: fn(),
     expandedFolders: new Set(),
     onToggleFolder: fn(),

@@ -1,4 +1,9 @@
-import { type AnySQLiteColumn, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+  type AnySQLiteColumn,
+  integer,
+  sqliteTable,
+  text,
+} from 'drizzle-orm/sqlite-core';
 
 export const foldersTable = sqliteTable('folders', {
   id: integer('id').primaryKey({ autoIncrement: true }),

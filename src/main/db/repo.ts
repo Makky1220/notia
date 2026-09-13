@@ -67,7 +67,13 @@ export async function createNote(
 ): Promise<TreeNode> {
   const rows = await getDb()
     .insert(notesTable)
-    .values({ title, folderId, content: '', createdAt: now(), updatedAt: now() })
+    .values({
+      title,
+      folderId,
+      content: '',
+      createdAt: now(),
+      updatedAt: now(),
+    })
     .returning();
   return toFileNode(rows[0]);
 }
@@ -117,7 +123,8 @@ export async function readTree(): Promise<TreeNode[]> {
   const rootNodes: TreeNode[] = [];
   for (const folder of folders) {
     const node = folderById.get(folder.id)!;
-    const parent = folder.parentId == null ? null : folderById.get(folder.parentId);
+    const parent =
+      folder.parentId == null ? null : folderById.get(folder.parentId);
     parent?.children?.push(node);
     if (parent == null) rootNodes.push(node);
   }
@@ -152,12 +159,22 @@ async function ensureDailyFolder(): Promise<number> {
   const existing = await db
     .select({ id: foldersTable.id })
     .from(foldersTable)
-    .where(and(eq(foldersTable.name, DAILY_FOLDER_NAME), isNull(foldersTable.parentId)))
+    .where(
+      and(
+        eq(foldersTable.name, DAILY_FOLDER_NAME),
+        isNull(foldersTable.parentId),
+      ),
+    )
     .limit(1);
   if (existing[0]) return existing[0].id;
   const created = await db
     .insert(foldersTable)
-    .values({ name: DAILY_FOLDER_NAME, parentId: null, createdAt: now(), updatedAt: now() })
+    .values({
+      name: DAILY_FOLDER_NAME,
+      parentId: null,
+      createdAt: now(),
+      updatedAt: now(),
+    })
     .returning({ id: foldersTable.id });
   return created[0].id;
 }

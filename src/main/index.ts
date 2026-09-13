@@ -2,16 +2,8 @@ import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron';
 import { join } from 'path';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
-import {
-  DEFAULT_SETTINGS,
-  loadSettings,
-  updateSettings,
-} from './settings';
-import {
-  initDb,
-  getClient,
-  syncNow,
-} from './db/client';
+import { DEFAULT_SETTINGS, loadSettings, updateSettings } from './settings';
+import { initDb, getClient, syncNow } from './db/client';
 import { runMigrations } from './db/migrate';
 import { importFilesFromFolder } from './db/importer';
 import {
@@ -40,10 +32,9 @@ function createWindow(): void {
 
   ipcMain.handle('update-settings', async (_, partial: unknown) => {
     const next = await updateSettings(partial);
-    const raw = (typeof partial === 'object' && partial !== null ? partial : {}) as Record<
-      string,
-      unknown
-    >;
+    const raw = (
+      typeof partial === 'object' && partial !== null ? partial : {}
+    ) as Record<string, unknown>;
     if ('tursoDatabaseUrl' in raw || 'tursoAuthToken' in raw) {
       await initDb();
     }
@@ -104,13 +95,10 @@ function createWindow(): void {
     },
   );
 
-  ipcMain.handle(
-    'rename-folder',
-    async (_, id: number, name: string) => {
-      await renameFolder(id, name);
-      return true;
-    },
-  );
+  ipcMain.handle('rename-folder', async (_, id: number, name: string) => {
+    await renameFolder(id, name);
+    return true;
+  });
 
   ipcMain.handle('delete-folder', async (_, id: number) => {
     await deleteFolder(id);
@@ -129,22 +117,16 @@ function createWindow(): void {
     return await readNoteContent(id);
   });
 
-  ipcMain.handle(
-    'save-note',
-    async (_, id: number, content: string) => {
-      await saveNoteContent(id, content);
-      void syncNow();
-      return true;
-    },
-  );
+  ipcMain.handle('save-note', async (_, id: number, content: string) => {
+    await saveNoteContent(id, content);
+    void syncNow();
+    return true;
+  });
 
-  ipcMain.handle(
-    'rename-note',
-    async (_, id: number, title: string) => {
-      await renameNote(id, title);
-      return true;
-    },
-  );
+  ipcMain.handle('rename-note', async (_, id: number, title: string) => {
+    await renameNote(id, title);
+    return true;
+  });
 
   ipcMain.handle('delete-note', async (_, id: number) => {
     await deleteNote(id);

@@ -59,14 +59,14 @@ async function scanDirectory(
         continue;
       }
       const title = entry.name.replace(/\.md$/, '');
-      const isDaily = relative(rootPath, dirPath).split(/[\\/]/).pop() === 'daily';
+      const isDaily =
+        relative(rootPath, dirPath).split(/[\\/]/).pop() === 'daily';
       notes.push({
         filePath: fullPath,
         folderPath: parentPath,
         title,
         mtime: stat.mtimeMs,
-        dailyDate:
-          isDaily && DAILY_DATE_PATTERN.test(title) ? title : null,
+        dailyDate: isDaily && DAILY_DATE_PATTERN.test(title) ? title : null,
       });
     }
   }
@@ -96,16 +96,17 @@ export async function importFilesFromFolder(
   let noteCount = 0;
 
   await db.transaction(async (tx) => {
-    folders.sort(
-      (a, b) => a.path.split('/').length - b.path.split('/').length,
-    );
+    folders.sort((a, b) => a.path.split('/').length - b.path.split('/').length);
 
     for (const folder of folders) {
       const rows = await tx
         .insert(foldersTable)
         .values({
           name: folder.name,
-          parentId: folder.parentPath == null ? null : folderIds.get(folder.parentPath) ?? null,
+          parentId:
+            folder.parentPath == null
+              ? null
+              : (folderIds.get(folder.parentPath) ?? null),
           createdAt: folder.mtime || Date.now(),
           updatedAt: folder.mtime || Date.now(),
         })
@@ -117,7 +118,9 @@ export async function importFilesFromFolder(
     for (const note of notes) {
       await tx.insert(notesTable).values({
         title: note.title,
-        folderId: note.folderPath ? folderIds.get(note.folderPath) ?? null : null,
+        folderId: note.folderPath
+          ? (folderIds.get(note.folderPath) ?? null)
+          : null,
         content: await fs.readFile(note.filePath, 'utf-8'),
         dailyDate: note.dailyDate,
         createdAt: note.mtime || Date.now(),
@@ -132,8 +135,14 @@ export async function importFilesFromFolder(
 
 export async function hasAnyContent(): Promise<boolean> {
   const db = getDb();
-  const folderRow = await db.select({ id: foldersTable.id }).from(foldersTable).limit(1);
+  const folderRow = await db
+    .select({ id: foldersTable.id })
+    .from(foldersTable)
+    .limit(1);
   if (folderRow.length > 0) return true;
-  const noteRow = await db.select({ id: notesTable.id }).from(notesTable).limit(1);
+  const noteRow = await db
+    .select({ id: notesTable.id })
+    .from(notesTable)
+    .limit(1);
   return noteRow.length > 0;
 }

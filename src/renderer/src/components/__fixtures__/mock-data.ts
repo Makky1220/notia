@@ -1,24 +1,24 @@
-import type { EditorTab, GitStatusResult, TreeNode } from '#preload/index.d';
+import type { DailyNote, EditorTab, TreeNode } from '#preload/index.d';
 
 export const mockFolderTree: TreeNode[] = [
   {
+    id: 1,
     name: 'projects',
-    path: '/notes/projects',
     type: 'folder',
     children: [
       {
-        name: 'note-app.md',
-        path: '/notes/projects/note-app.md',
+        id: 2,
+        name: 'note-app',
         type: 'file',
       },
       {
+        id: 3,
         name: 'ideas',
-        path: '/notes/projects/ideas',
         type: 'folder',
         children: [
           {
-            name: 'side-project.md',
-            path: '/notes/projects/ideas/side-project.md',
+            id: 4,
+            name: 'side-project',
             type: 'file',
           },
         ],
@@ -26,56 +26,31 @@ export const mockFolderTree: TreeNode[] = [
     ],
   },
   {
+    id: 5,
     name: 'daily',
-    path: '/notes/daily',
     type: 'folder',
     children: [
       {
-        name: '2026-08-21.md',
-        path: '/notes/daily/2026-08-21.md',
+        id: 6,
+        name: '2026-08-21',
         type: 'file',
       },
     ],
   },
   {
-    name: 'README.md',
-    path: '/notes/README.md',
+    id: 7,
+    name: 'README',
     type: 'file',
   },
 ];
 
 export const mockSelectedNote: TreeNode = {
-  name: 'note-app.md',
-  path: '/notes/projects/note-app.md',
+  id: 2,
+  name: 'note-app',
   type: 'file',
 };
 
-export const mockGitStatus: GitStatusResult = {
-  isRepo: true,
-  branch: 'main',
-  staged: [
-    { path: 'src/renderer/src/App.tsx', status: 'M' },
-    { path: 'src/new-feature.ts', status: 'A' },
-  ],
-  unstaged: [
-    { path: 'README.md', status: 'M' },
-    { path: 'src/renderer/src/components/header.tsx', status: 'D' },
-  ],
-  untracked: ['docs/architecture.md', 'notes/draft.md'],
-  ahead: 2,
-  behind: 1,
-  hasRemote: true,
-};
-
-export const mockGitStatusConflicted: GitStatusResult = {
-  isRepo: true,
-  branch: 'feature/rebase',
-  conflicted: [
-    { path: 'src/renderer/src/App.tsx', status: 'C' },
-    { path: 'package.json', status: 'C' },
-  ],
-  hasRemote: false,
-};
+export const mockDailyNotes: DailyNote[] = [{ date: '2026-08-21', noteId: 6 }];
 
 const codeBlock = [
   '```ts',
@@ -104,7 +79,7 @@ export const sampleMarkdown = [
   '',
   '- [x] CodeMirror editor',
   '- [x] Live preview',
-  '- [ ] Sync via git',
+  '- [ ] Sync via Turso',
   '',
   '## Code',
   '',
@@ -140,27 +115,4 @@ export const mockNoteTab: EditorTab = {
   type: 'note',
   note: mockSelectedNote,
   content: sampleMarkdown,
-};
-
-export const mockDiffContent = [
-  'diff --git a/src/renderer/src/App.tsx b/src/renderer/src/App.tsx',
-  'index 83db48f..bf269f4 100644',
-  '--- a/src/renderer/src/App.tsx',
-  '+++ b/src/renderer/src/App.tsx',
-  '@@ -10,7 +10,9 @@ import {',
-  ' const App = () => {',
-  '-  const [count, setCount] = useState(0);',
-  '+  const [count, setCount] = useState<number>(0);',
-  '+  const [ready, setReady] = useState(false);',
-  '',
-  '   useEffect(() => {',
-  '     console.log("mounted");',
-].join('\n');
-
-export const mockDiffTab: EditorTab = {
-  id: 'tab-diff-1',
-  type: 'diff',
-  diffFilePath: 'src/renderer/src/App.tsx',
-  diffStaged: false,
-  diffContent: mockDiffContent,
 };

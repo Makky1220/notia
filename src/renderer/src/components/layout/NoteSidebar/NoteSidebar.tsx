@@ -1,27 +1,19 @@
 import { useState } from 'react';
-import {
-  Plus,
-  Folder,
-  FolderCog,
-  FolderPlus,
-  Calendar,
-  GitBranch,
-} from 'lucide-react';
-import { type TreeNode, type GitStatusResult } from '#preload/index.d';
+import { Plus, Folder, FolderCog, FolderPlus, Calendar } from 'lucide-react';
+import { type DailyNote, type TreeNode } from '#preload/index.d';
 import { TreeItem } from '../TreeItem';
 import { ContextMenu } from '../../ui/ContextMenu';
-import { GitPanel } from '../../git/GitPanel';
 import { DailyCalendar } from '../../calendar/DailyCalendar';
 import { Button } from '../../ui/Button';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  sidebarTab: 'file' | 'git' | 'calendar';
-  onSidebarTabChange: (tab: 'file' | 'git' | 'calendar') => void;
-  onCalendarSelectNote: (path: string) => void;
+  sidebarTab: 'file' | 'calendar';
+  onSidebarTabChange: (tab: 'file' | 'calendar') => void;
+  onCalendarSelectNote: (note: DailyNote) => void;
   onCalendarCreateDailyNote: (dateStr: string) => void;
-  folderPath: string;
+  notesFolder: string;
   folderTree: TreeNode[];
   selectedNote: TreeNode | null;
   onSelectNote: (note: TreeNode) => void;
@@ -31,19 +23,8 @@ interface Props {
   onDeleteNode: (node: TreeNode) => void;
   onRenameNode: (node: TreeNode, newName: string) => void;
   onChangeFolder: () => void;
-  expandedFolders: Set<string>;
-  onToggleFolder: (path: string) => void;
-  gitStatus: GitStatusResult | null;
-  isGitRepo: boolean;
-  onGitInit: () => Promise<void>;
-  onGitStage: (files: string[]) => Promise<void>;
-  onGitUnstage: (files: string[]) => Promise<void>;
-  onGitCommit: (message: string) => Promise<void>;
-  onGitPush: () => Promise<boolean | { error: string }>;
-  onGitPull: () => Promise<void>;
-  onGitAddRemote: (url: string) => Promise<void>;
-  onOpenDiff: (filePath: string, staged: boolean) => void;
-  onRefreshGitStatus: () => Promise<void>;
+  expandedFolders: Set<number>;
+  onToggleFolder: (id: number) => void;
 }
 
 export const NoteSidebar = ({
@@ -51,7 +32,7 @@ export const NoteSidebar = ({
   onClose,
   sidebarTab,
   onSidebarTabChange,
-  folderPath,
+  notesFolder,
   folderTree,
   selectedNote,
   onSelectNote,
@@ -63,17 +44,6 @@ export const NoteSidebar = ({
   onChangeFolder,
   expandedFolders,
   onToggleFolder,
-  gitStatus,
-  isGitRepo,
-  onGitInit,
-  onGitStage,
-  onGitUnstage,
-  onGitCommit,
-  onGitPush,
-  onGitPull,
-  onGitAddRemote,
-  onOpenDiff,
-  onRefreshGitStatus,
   onCalendarSelectNote,
   onCalendarCreateDailyNote,
 }: Props) => {
@@ -81,7 +51,7 @@ export const NoteSidebar = ({
     position: { x: number; y: number };
     node: TreeNode;
   } | null>(null);
-  const [renameTarget, setRenameTarget] = useState<string | null>(null);
+  const [renameTarget, setRenameTarget] = useState<number | null>(null);
 
   const handleContextMenu = (e: React.MouseEvent, node: TreeNode) => {
     setContextMenu({ position: { x: e.clientX, y: e.clientY }, node });
@@ -125,18 +95,6 @@ export const NoteSidebar = ({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => onSidebarTabChange('git')}
-              className={`rounded-none ${
-                sidebarTab === 'git'
-                  ? 'text-app-accent border-b-2 border-app-accent'
-                  : ''
-              }`}
-            >
-              <GitBranch size={14} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
               onClick={() => onSidebarTabChange('calendar')}
               className={`rounded-none ${
                 sidebarTab === 'calendar'
@@ -152,7 +110,7 @@ export const NoteSidebar = ({
             size="sm"
             onClick={onChangeFolder}
             style={{ WebkitAppRegion: 'no-drag' } as any}
-            title="Change folder"
+            title={notesFolder ? 'Import a different folder' : 'Import notes'}
           >
             <FolderCog size={16} />
           </Button>
@@ -160,13 +118,13 @@ export const NoteSidebar = ({
 
         {sidebarTab === 'file' && (
           <>
-            {folderPath && (
+            {notesFolder && (
               <div className="min-w-[16rem] truncate border-b border-app-border-strong px-4 py-2 text-[10px] text-app-text-muted">
-                {folderPath}
+                {notesFolder}
               </div>
             )}
 
-            {folderPath && (
+            {notesFolder && (
               <div className="flex min-w-[16rem] items-center gap-1 border-b border-app-border-strong px-2 py-2">
                 <Button
                   variant="primary"
@@ -202,7 +160,7 @@ export const NoteSidebar = ({
             <div className="min-w-[16rem] flex-1 overflow-y-auto px-2 py-1">
               {folderTree.map((node) => (
                 <TreeItem
-                  key={node.path}
+                  key={node.id}
                   node={node}
                   depth={0}
                   selectedNote={selectedNote}
@@ -218,36 +176,18 @@ export const NoteSidebar = ({
 
               {folderTree.length === 0 && (
                 <div className="flex flex-col items-center gap-2 py-12 text-app-text-muted">
-                  <p className="text-xs">No notes found</p>
+                  <p className="text-xs">
+                    {notesFolder ? 'No notes found' : 'No notes imported'}
+                  </p>
                 </div>
               )}
             </div>
           </>
         )}
 
-        {sidebarTab === 'git' && (
-          <div className="min-w-[16rem] flex-1 overflow-y-auto">
-            <GitPanel
-              folderPath={folderPath}
-              gitStatus={gitStatus}
-              isGitRepo={isGitRepo}
-              onInit={onGitInit}
-              onStage={onGitStage}
-              onUnstage={onGitUnstage}
-              onCommit={onGitCommit}
-              onPush={onGitPush}
-              onPull={onGitPull}
-              onAddRemote={onGitAddRemote}
-              onOpenDiff={onOpenDiff}
-              onRefreshStatus={onRefreshGitStatus}
-            />
-          </div>
-        )}
-
         {sidebarTab === 'calendar' && (
           <div className="min-w-[16rem] flex-1 overflow-y-auto">
             <DailyCalendar
-              folderPath={folderPath}
               onSelectNote={onCalendarSelectNote}
               onCreateDailyNote={onCalendarCreateDailyNote}
             />
@@ -260,7 +200,7 @@ export const NoteSidebar = ({
             items={[
               {
                 label: 'Rename',
-                onClick: () => setRenameTarget(contextMenu.node.path),
+                onClick: () => setRenameTarget(contextMenu.node.id),
               },
               {
                 label:

@@ -15,6 +15,11 @@ interface Props {
   onSelectTheme: (id: string) => void;
   fontSettings: FontSettings;
   onChangeFontSettings: (settings: FontSettings) => void;
+  tursoDatabaseUrl: string;
+  tursoToken: string;
+  onChangeSync: (
+    partial: Partial<{ tursoDatabaseUrl: string; tursoToken: string }>,
+  ) => void;
 }
 
 const inputClass =
@@ -27,6 +32,9 @@ export const SettingsModal = ({
   onSelectTheme,
   fontSettings,
   onChangeFontSettings,
+  tursoDatabaseUrl,
+  tursoToken,
+  onChangeSync,
 }: Props) => {
   const [themes, setThemes] = useState(getEnabledThemes);
   const uiMissingFamilies = useMemo(
@@ -187,6 +195,46 @@ export const SettingsModal = ({
             and are flagged below each field. The editor font and size apply to
             both the editor pane and the markdown preview, including code
             blocks.
+          </p>
+
+          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+            Sync
+          </p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-medium text-app-text-secondary">
+                Turso Database URL
+              </label>
+              <input
+                type="text"
+                placeholder="libsql://your-db.turso.io"
+                value={tursoDatabaseUrl}
+                onChange={(e) =>
+                  onChangeSync({ tursoDatabaseUrl: e.target.value })
+                }
+                className={inputClass}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-medium text-app-text-secondary">
+                Turso Auth Token
+              </label>
+              <input
+                type="password"
+                placeholder="Token"
+                value={tursoToken}
+                onChange={(e) =>
+                  onChangeSync({ tursoToken: e.target.value })
+                }
+                className={inputClass}
+              />
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-app-text-muted">
+            Notes are stored in a local SQLite database and synced as an
+            embedded replica when a Turso database URL is provided. Saving
+            settings with a URL or token reconnects immediately; changes stay
+            local until the next sync.
           </p>
         </div>
       </div>

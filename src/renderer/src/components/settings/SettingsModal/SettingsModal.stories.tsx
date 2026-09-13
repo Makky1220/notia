@@ -17,35 +17,41 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const baseArgs = {
+  open: true,
+  onClose: fn(),
+  themeId: 'one-dark',
+  onSelectTheme: fn(),
+  fontSettings: DEFAULT_FONT_SETTINGS,
+  onChangeFontSettings: fn(),
+  tursoDatabaseUrl: '',
+  tursoToken: '',
+  onChangeSync: fn(),
+};
+
 export const Open: Story = {
+  args: baseArgs,
+};
+
+export const WithSyncConfigured: Story = {
   args: {
-    open: true,
-    onClose: fn(),
-    themeId: 'one-dark',
-    onSelectTheme: fn(),
-    fontSettings: DEFAULT_FONT_SETTINGS,
-    onChangeFontSettings: fn(),
+    ...baseArgs,
+    tursoDatabaseUrl: 'libsql://demo.turso.io',
+    tursoToken: 'demo',
   },
 };
 
 export const LightThemeSelected: Story = {
   args: {
-    open: true,
-    onClose: fn(),
+    ...baseArgs,
     themeId: 'light',
-    onSelectTheme: fn(),
     fontSettings: { ui: 'Hiragino Sans', editor: 'Menlo', size: 16 },
-    onChangeFontSettings: fn(),
   },
 };
 
 export const Closed: Story = {
   args: {
+    ...baseArgs,
     open: false,
-    onClose: fn(),
-    themeId: 'one-dark',
-    onSelectTheme: fn(),
-    fontSettings: DEFAULT_FONT_SETTINGS,
-    onChangeFontSettings: fn(),
   },
 };

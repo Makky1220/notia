@@ -7,46 +7,28 @@ const api = {
   updateSettings: (partial: Record<string, unknown>) =>
     ipcRenderer.invoke('update-settings', partial),
   selectFolder: () => ipcRenderer.invoke('select-folder'),
-  readNote: (path: string) => ipcRenderer.invoke('read-note', path),
-  createNote: (folderPath: string, title: string) =>
-    ipcRenderer.invoke('create-note', folderPath, title),
-  saveNote: (path: string, content: string) =>
-    ipcRenderer.invoke('save-note', path, content),
-  deleteNote: (path: string) => ipcRenderer.invoke('delete-note', path),
-  renameNote: (oldPath: string, newPath: string) =>
-    ipcRenderer.invoke('rename-note', oldPath, newPath),
+  importNotes: (folderPath: string) =>
+    ipcRenderer.invoke('import-notes', folderPath),
+  readTree: () => ipcRenderer.invoke('read-tree'),
+  readNote: (id: number) => ipcRenderer.invoke('read-note', id),
+  createNote: (folderId: number | null, title: string) =>
+    ipcRenderer.invoke('create-note', folderId, title),
+  saveNote: (id: number, content: string) =>
+    ipcRenderer.invoke('save-note', id, content),
+  renameNote: (id: number, title: string) =>
+    ipcRenderer.invoke('rename-note', id, title),
+  deleteNote: (id: number) => ipcRenderer.invoke('delete-note', id),
+  createFolder: (parentId: number | null, name: string) =>
+    ipcRenderer.invoke('create-folder', name, parentId),
+  renameFolder: (id: number, name: string) =>
+    ipcRenderer.invoke('rename-folder', id, name),
+  deleteFolder: (id: number) => ipcRenderer.invoke('delete-folder', id),
+  listDailyNotes: () => ipcRenderer.invoke('list-daily-notes'),
+  createDailyNote: (dateStr: string) =>
+    ipcRenderer.invoke('create-daily-note', dateStr),
+  syncNow: () => ipcRenderer.invoke('sync-now'),
   resizeWindow: (width: number, height: number) =>
     ipcRenderer.invoke('resize-window', width, height),
-  readDirectoryTree: (dirPath: string) =>
-    ipcRenderer.invoke('read-directory-tree', dirPath),
-  createFolder: (parentPath: string, folderName: string) =>
-    ipcRenderer.invoke('create-folder', parentPath, folderName),
-  listDailyNotes: (folderPath: string) =>
-    ipcRenderer.invoke('list-daily-notes', folderPath),
-  createDailyNoteForDate: (folderPath: string, dateStr: string) =>
-    ipcRenderer.invoke('create-daily-note-for-date', folderPath, dateStr),
-  createDailyNote: (folderPath: string) =>
-    ipcRenderer.invoke('create-daily-note', folderPath),
-  deleteFolder: (folderPath: string) =>
-    ipcRenderer.invoke('delete-folder', folderPath),
-  renameFolder: (oldPath: string, newName: string) =>
-    ipcRenderer.invoke('rename-folder', oldPath, newName),
-  gitCheck: (folderPath: string) => ipcRenderer.invoke('git-check', folderPath),
-  gitInit: (folderPath: string) => ipcRenderer.invoke('git-init', folderPath),
-  gitStatus: (folderPath: string) =>
-    ipcRenderer.invoke('git-status', folderPath),
-  gitAdd: (folderPath: string, files: string[]) =>
-    ipcRenderer.invoke('git-add', folderPath, files),
-  gitUnstage: (folderPath: string, files: string[]) =>
-    ipcRenderer.invoke('git-unstage', folderPath, files),
-  gitCommit: (folderPath: string, message: string) =>
-    ipcRenderer.invoke('git-commit', folderPath, message),
-  gitPush: (folderPath: string) => ipcRenderer.invoke('git-push', folderPath),
-  gitPull: (folderPath: string) => ipcRenderer.invoke('git-pull', folderPath),
-  gitAddRemote: (folderPath: string, url: string) =>
-    ipcRenderer.invoke('git-add-remote', folderPath, url),
-  gitDiff: (folderPath: string, file: string, staged?: boolean) =>
-    ipcRenderer.invoke('git-diff', folderPath, file, staged),
 };
 
 // Use `contextBridge` APIs to expose Electron APIs to
