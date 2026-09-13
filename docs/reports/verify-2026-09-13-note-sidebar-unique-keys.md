@@ -47,3 +47,9 @@
 - Verified: acceptance criteria 1–5 (テスト + diff + static analysis による決定的検証)
 - Partially verified: 実 UI での警告消滅 (環境依存、構造的には保証)
 - Not verified: なし
+
+## Re-run (cycle 2, after cross-review ACTION_REQUIRED `296564a`)
+
+- `./scripts/run-static-verify.sh` → PASS (evidence: `docs/evidence/verify-2026-09-13-072257.log`)
+- `./scripts/run-test.sh` → 5 files / 19 tests (12 既存 + 7 treeNodeKey: 横断型 key 差・id 0/負値・安定性・type 全数非混在)
+- クロスレビュー指摘 #1 (include glob 拡大) を修正: glob を `treeNodeKey.test.ts` のみに限定し、将来の UI テスト混入リスクを除去。指摘 #2 (エッジケース) もテスト追加で対応済み

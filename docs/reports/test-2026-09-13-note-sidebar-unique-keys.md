@@ -45,3 +45,15 @@
 - Pass: 15/15 (5 files)
 - Fail: none
 - Blocked: none
+
+## Re-run (cycle 2, after cross-review ACTION_REQUIRED `296564a`)
+
+| Suite / Command | Tests | Passed | Failed | Skipped |
+| --------------- | ----- | ------ | ------ | ------- |
+| `./scripts/run-test.sh` (vitest, node env) | 19 | 19 | 0 | 0 |
+| — treeNodeKey (拡張後) | 7 | 7 | 0 | 0 |
+
+- 追加ケース: `it.each([0, -1, 1])` の横断型キー差、既知 type (`folder`/`file`) 全数での接頭辞非混在、安定性
+- 既存 main-process 12 件の回帰なし
+- 型・リンタもパス (pre-existing `migrate.ts` warning のみ)
+- Verdict: Pass (19/19)
