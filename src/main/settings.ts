@@ -14,6 +14,9 @@ export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
   fontSettings: FontSettings;
+  tursoDatabaseUrl: string;
+  tursoAuthToken: string;
+  notesImported: boolean;
 }
 
 export const SETTINGS_VERSION = 1;
@@ -33,6 +36,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
     editor: 'SF Mono',
     size: 14,
   },
+  tursoDatabaseUrl: '',
+  tursoAuthToken: '',
+  notesImported: false,
 };
 
 function resolveConfigBaseDir(): string {
@@ -85,6 +91,18 @@ export function mergeSettings(value: unknown): AppSettings {
       typeof raw.themeId === 'string' ? raw.themeId : DEFAULT_SETTINGS.themeId,
     disabledPlugins: mergeStringArray(raw.disabledPlugins),
     fontSettings: mergeFontSettings(raw.fontSettings),
+    tursoDatabaseUrl:
+      typeof raw.tursoDatabaseUrl === 'string' && raw.tursoDatabaseUrl.trim()
+        ? raw.tursoDatabaseUrl.trim()
+        : DEFAULT_SETTINGS.tursoDatabaseUrl,
+    tursoAuthToken:
+      typeof raw.tursoAuthToken === 'string' && raw.tursoAuthToken.trim()
+        ? raw.tursoAuthToken.trim()
+        : DEFAULT_SETTINGS.tursoAuthToken,
+    notesImported:
+      typeof raw.notesImported === 'boolean'
+        ? raw.notesImported
+        : DEFAULT_SETTINGS.notesImported,
   };
 }
 

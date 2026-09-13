@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { type DailyNote } from '#preload/index.d';
 import { Button } from '../../ui/Button';
 
 interface Props {
-  folderPath: string;
-  onSelectNote: (path: string) => void;
+  onSelectNote: (note: DailyNote) => void;
   onCreateDailyNote: (dateStr: string) => void;
 }
 
@@ -31,25 +31,20 @@ function toDateString(year: number, month: number, day: number): string {
   return `${year}-${m}-${d}`;
 }
 
-export const DailyCalendar = ({
-  folderPath,
-  onSelectNote,
-  onCreateDailyNote,
-}: Props) => {
+export const DailyCalendar = ({ onSelectNote, onCreateDailyNote }: Props) => {
   const today = new Date();
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
-  const [noteDates, setNoteDates] = useState<Set<string>>(new Set());
+  const [noteByDate, setNoteByDate] = useState<Map<string, number>>(new Map());
 
-  const fetchNoteDates = useCallback(async () => {
-    if (!folderPath) return;
-    const dates: string[] = await window.api.listDailyNotes(folderPath);
-    setNoteDates(new Set(dates));
-  }, [folderPath]);
+  const fetchDailyNotes = useCallback(async () => {
+    const notes: DailyNote[] = await window.api.listDailyNotes();
+    setNoteByDate(new Map(notes.map((n) => [n.date, n.noteId])));
+  }, []);
 
   useEffect(() => {
-    fetchNoteDates();
-  }, [fetchNoteDates]);
+    fetchDailyNotes();
+  }, [fetchDailyNotes]);
 
   const goToPrevMonth = () => {
     if (currentMonth === 0) {
@@ -89,9 +84,9 @@ export const DailyCalendar = ({
 
   const handleDayClick = (day: number) => {
     const dateStr = toDateString(currentYear, currentMonth, day);
-    if (noteDates.has(dateStr)) {
-      const path = `${folderPath}/daily/${dateStr}.md`;
-      onSelectNote(path);
+    const noteId = noteByDate.get(dateStr);
+    if (noteId != null) {
+      onSelectNote({ date: dateStr, noteId });
     } else {
       onCreateDailyNote(dateStr);
     }
@@ -133,7 +128,7 @@ export const DailyCalendar = ({
 
           const dateStr = toDateString(currentYear, currentMonth, day);
           const isToday = dateStr === todayStr;
-          const hasNote = noteDates.has(dateStr);
+          const hasNote = noteByDate.has(dateStr);
 
           return (
             <button

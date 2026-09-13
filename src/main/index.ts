@@ -1,43 +1,27 @@
 import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron';
 import { join } from 'path';
-import * as fs from 'fs/promises';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
-import simpleGit from 'simple-git';
 import icon from '../../resources/icon.png?asset';
-import { loadSettings, updateSettings } from './settings';
+import { DEFAULT_SETTINGS, loadSettings, updateSettings } from './settings';
+import { initDb, getClient, syncNow } from './db/client';
+import { runMigrations } from './db/migrate';
+import { importFilesFromFolder } from './db/importer';
+import {
+  createFolder,
+  createNote,
+  createDailyNote,
+  deleteFolder,
+  deleteNote,
+  listDailyNotes,
+  readNoteContent,
+  readTree,
+  renameFolder,
+  renameNote,
+  saveNoteContent,
+} from './db/repo';
 
-const EXCLUDED_DIRS = ['.git', 'node_modules', '.vscode', '.DS_Store'];
-
-async function readDirectoryTree(dirPath: string): Promise<any[]> {
-  const entries = await fs.readdir(dirPath, { withFileTypes: true });
-  const items: any[] = [];
-
-  for (const entry of entries) {
-    if (EXCLUDED_DIRS.includes(entry.name)) continue;
-
-    const fullPath = join(dirPath, entry.name);
-
-    if (entry.isDirectory()) {
-      const children = await readDirectoryTree(fullPath);
-      items.push({
-        name: entry.name,
-        path: fullPath,
-        type: 'folder',
-        children,
-      });
-    } else if (entry.name.endsWith('.md')) {
-      items.push({
-        name: entry.name.replace('.md', ''),
-        path: fullPath,
-        type: 'file',
-      });
-    }
-  }
-
-  return items.sort((a, b) => {
-    if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
-    return a.name.localeCompare(b.name);
-  });
+function dailySeed(dateStr: string): string {
+  return `# ${dateStr}\n\n`;
 }
 
 function createWindow(): void {
@@ -47,7 +31,14 @@ function createWindow(): void {
   });
 
   ipcMain.handle('update-settings', async (_, partial: unknown) => {
-    return await updateSettings(partial);
+    const next = await updateSettings(partial);
+    const raw = (
+      typeof partial === 'object' && partial !== null ? partial : {}
+    ) as Record<string, unknown>;
+    if ('tursoDatabaseUrl' in raw || 'tursoAuthToken' in raw) {
+      await initDb();
+    }
+    return next;
   });
 
   // Create the browser window.
@@ -77,60 +68,88 @@ function createWindow(): void {
     return { action: 'deny' };
   });
 
-  // select Folder
+  // select + import a folder of markdown notes (one-time)
   ipcMain.handle('select-folder', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog({
       properties: ['openDirectory'],
     });
     if (canceled) return null;
-
-    const folderPath = filePaths[0];
-    const files = await fs.readdir(folderPath);
-
-    const markdownFiles = files
-      .filter((file) => file.endsWith('.md'))
-      .map((file) => ({
-        name: file.replace('.md', ''),
-        path: join(folderPath, file),
-      }));
-
-    return { folderPath, files: markdownFiles };
+    return { folderPath: filePaths[0] };
   });
 
-  // select read notes
-  ipcMain.handle('read-note', async (_, filePath: string) => {
-    return await fs.readFile(filePath, 'utf-8');
+  ipcMain.handle('import-notes', async (_, folderPath: string) => {
+    const settings = (await loadSettings()) ?? DEFAULT_SETTINGS;
+    if (settings.notesImported) {
+      return { folders: 0, notes: 0 };
+    }
+    const result = await importFilesFromFolder(folderPath);
+    await updateSettings({ notesFolder: folderPath, notesImported: true });
+    return result;
   });
 
-  // create note
+  // folder CRUD
   ipcMain.handle(
-    'create-note',
-    async (_, folderPath: string, title: string) => {
-      const filePath = join(folderPath, `${title}.md`);
-      await fs.writeFile(filePath, '', 'utf-8');
-      return { name: title, path: filePath };
+    'create-folder',
+    async (_, name: string, parentId: number | null) => {
+      return await createFolder(name, parentId);
     },
   );
 
-  // save note
-  ipcMain.handle('save-note', async (_, filePath: string, content: string) => {
-    await fs.writeFile(filePath, content, 'utf-8');
+  ipcMain.handle('rename-folder', async (_, id: number, name: string) => {
+    await renameFolder(id, name);
     return true;
   });
 
-  // delete note
-  ipcMain.handle('delete-note', async (_, filePath: string) => {
-    await fs.unlink(filePath);
+  ipcMain.handle('delete-folder', async (_, id: number) => {
+    await deleteFolder(id);
     return true;
   });
 
-  // rename note
-  ipcMain.handle('rename-note', async (_, oldPath: string, newPath: string) => {
-    await fs.rename(oldPath, newPath);
-    return {
-      name: newPath.split('/').pop()?.replace('.md', '') ?? '',
-      path: newPath,
-    };
+  // note CRUD
+  ipcMain.handle(
+    'create-note',
+    async (_, folderId: number | null, title: string) => {
+      return await createNote(title, folderId);
+    },
+  );
+
+  ipcMain.handle('read-note', async (_, id: number) => {
+    return await readNoteContent(id);
+  });
+
+  ipcMain.handle('save-note', async (_, id: number, content: string) => {
+    await saveNoteContent(id, content);
+    void syncNow();
+    return true;
+  });
+
+  ipcMain.handle('rename-note', async (_, id: number, title: string) => {
+    await renameNote(id, title);
+    return true;
+  });
+
+  ipcMain.handle('delete-note', async (_, id: number) => {
+    await deleteNote(id);
+    return true;
+  });
+
+  // tree + daily notes
+  ipcMain.handle('read-tree', async () => {
+    return await readTree();
+  });
+
+  ipcMain.handle('list-daily-notes', async () => {
+    return await listDailyNotes();
+  });
+
+  ipcMain.handle('create-daily-note', async (_, dateStr: string) => {
+    return await createDailyNote(dateStr, dailySeed(dateStr));
+  });
+
+  // sync
+  ipcMain.handle('sync-now', async () => {
+    await syncNow();
+    return true;
   });
 
   // resize window
@@ -141,214 +160,6 @@ function createWindow(): void {
       win.center();
     }
   });
-
-  // read directory tree
-  ipcMain.handle('read-directory-tree', async (_, dirPath: string) => {
-    return await readDirectoryTree(dirPath);
-  });
-
-  // create folder
-  ipcMain.handle(
-    'create-folder',
-    async (_, parentPath: string, folderName: string) => {
-      const folderPath = join(parentPath, folderName);
-      await fs.mkdir(folderPath, { recursive: true });
-      return {
-        name: folderName,
-        path: folderPath,
-        type: 'folder',
-        children: [],
-      };
-    },
-  );
-
-  // list daily note dates
-  ipcMain.handle('list-daily-notes', async (_, folderPath: string) => {
-    const dailyDir = join(folderPath, 'daily');
-    try {
-      const entries = await fs.readdir(dailyDir);
-      return entries
-        .filter((file) => /^\d{4}-\d{2}-\d{2}\.md$/.test(file))
-        .map((file) => file.replace('.md', ''))
-        .sort();
-    } catch {
-      return [];
-    }
-  });
-
-  // create daily note for a specific date
-  ipcMain.handle(
-    'create-daily-note-for-date',
-    async (_, folderPath: string, dateStr: string) => {
-      const dailyDir = join(folderPath, 'daily');
-      await fs.mkdir(dailyDir, { recursive: true });
-      const filePath = join(dailyDir, `${dateStr}.md`);
-      try {
-        await fs.access(filePath);
-      } catch {
-        await fs.writeFile(filePath, `# ${dateStr}\n\n`, 'utf-8');
-      }
-      return { name: dateStr, path: filePath };
-    },
-  );
-
-  // create daily note
-  ipcMain.handle('create-daily-note', async (_, folderPath: string) => {
-    const today = new Date();
-    const dateStr = today.toISOString().split('T')[0];
-    const dailyDir = join(folderPath, 'daily');
-    await fs.mkdir(dailyDir, { recursive: true });
-    const filePath = join(dailyDir, `${dateStr}.md`);
-    try {
-      await fs.access(filePath);
-    } catch {
-      await fs.writeFile(filePath, `# ${dateStr}\n\n`, 'utf-8');
-    }
-    return { name: dateStr, path: filePath };
-  });
-
-  // delete folder
-  ipcMain.handle('delete-folder', async (_, folderPath: string) => {
-    await fs.rm(folderPath, { recursive: true, force: true });
-    return true;
-  });
-
-  // rename folder
-  ipcMain.handle(
-    'rename-folder',
-    async (_, oldPath: string, newName: string) => {
-      const parentDir = oldPath.substring(0, oldPath.lastIndexOf('/'));
-      const newPath = join(parentDir, newName);
-      await fs.rename(oldPath, newPath);
-      return {
-        name: newName,
-        path: newPath,
-        type: 'folder' as const,
-        children: [],
-      };
-    },
-  );
-
-  // git instances cache
-  const gitInstances = new Map<string, ReturnType<typeof simpleGit>>();
-
-  function getGit(folderPath: string) {
-    if (!gitInstances.has(folderPath)) {
-      gitInstances.set(folderPath, simpleGit({ baseDir: folderPath }));
-    }
-    return gitInstances.get(folderPath)!;
-  }
-
-  // git init
-  ipcMain.handle('git-init', async (_, folderPath: string) => {
-    const git = getGit(folderPath);
-    await git.init();
-    return true;
-  });
-
-  // git check (whether .git exists)
-  ipcMain.handle('git-check', async (_, folderPath: string) => {
-    try {
-      await fs.access(join(folderPath, '.git'));
-      return true;
-    } catch {
-      return false;
-    }
-  });
-
-  // git status
-  ipcMain.handle('git-status', async (_, folderPath: string) => {
-    const git = getGit(folderPath);
-    const status = await git.status();
-    const remotes = await git.getRemotes(true);
-    const remote = remotes.find((r) => r.name === 'origin');
-    const unstaged: { path: string; status: string }[] = [];
-    for (const p of status.modified) unstaged.push({ path: p, status: 'M' });
-    for (const p of status.deleted) unstaged.push({ path: p, status: 'D' });
-    for (const p of status.created) unstaged.push({ path: p, status: 'A' });
-    return {
-      isRepo: true,
-      branch: status.current ?? 'unknown',
-      staged: status.files
-        .filter((f) => f.index !== ' ')
-        .map((f) => ({ path: f.path, status: f.index })),
-      unstaged,
-      conflicted: status.conflicted.map((p) => ({ path: p, status: 'C' })),
-      untracked: status.not_added,
-      ahead: status.ahead,
-      behind: status.behind,
-      hasRemote: !!remote,
-      currentRemoteUrl: remote?.refs?.push ?? '',
-    };
-  });
-
-  // git add
-  ipcMain.handle('git-add', async (_, folderPath: string, files: string[]) => {
-    const git = getGit(folderPath);
-    await git.add(files);
-    return true;
-  });
-
-  // git unstage
-  ipcMain.handle(
-    'git-unstage',
-    async (_, folderPath: string, files: string[]) => {
-      const git = getGit(folderPath);
-      await git.raw(['restore', '--staged', ...files]);
-      return true;
-    },
-  );
-
-  // git commit
-  ipcMain.handle(
-    'git-commit',
-    async (_, folderPath: string, message: string) => {
-      const git = getGit(folderPath);
-      await git.commit(message);
-      return true;
-    },
-  );
-
-  // git push
-  ipcMain.handle('git-push', async (_, folderPath: string) => {
-    const git = getGit(folderPath);
-    const remotes = await git.getRemotes(true);
-    const hasRemote = remotes.some((r) => r.name === 'origin');
-    if (!hasRemote) {
-      return { error: 'no_remote' };
-    }
-    const status = await git.status();
-    await git.push('origin', status.current || 'main');
-    return true;
-  });
-
-  // git pull (fast-forward only)
-  ipcMain.handle('git-pull', async (_, folderPath: string) => {
-    const git = getGit(folderPath);
-    await git.pull(['--ff-only']);
-    return true;
-  });
-
-  // git add remote
-  ipcMain.handle(
-    'git-add-remote',
-    async (_, folderPath: string, url: string) => {
-      const git = getGit(folderPath);
-      await git.addRemote('origin', url);
-      return true;
-    },
-  );
-
-  // git diff
-  ipcMain.handle(
-    'git-diff',
-    async (_, folderPath: string, file: string, staged?: boolean) => {
-      const git = getGit(folderPath);
-      const args = staged ? ['--cached', '--', file] : ['--', file];
-      const diff = await git.raw(['diff', ...args]);
-      return diff;
-    },
-  );
 
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.
@@ -363,7 +174,7 @@ function createWindow(): void {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron');
 
@@ -373,6 +184,20 @@ app.whenReady().then(() => {
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window);
   });
+
+  await initDb();
+  await runMigrations(getClient());
+
+  const loaded = (await loadSettings()) ?? DEFAULT_SETTINGS;
+  if (loaded.notesFolder && !loaded.notesImported) {
+    try {
+      await importFilesFromFolder(loaded.notesFolder);
+      await updateSettings({ notesImported: true });
+    } catch {
+      await updateSettings({ notesFolder: '' });
+    }
+  }
+  void syncNow();
 
   createWindow();
 
@@ -391,6 +216,3 @@ app.on('window-all-closed', () => {
     app.quit();
   }
 });
-
-// In this file you can include the rest of your app's specific main process
-// code. You can also put them in separate files and require them here.

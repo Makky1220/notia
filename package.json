@@ -13,6 +13,7 @@
     "format:check": "oxfmt --check",
     "lint": "oxlint",
     "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },
@@ -25,7 +26,9 @@
     "@codemirror/state": "^6.7.1",
     "@codemirror/view": "^6.43.6",
     "@lezer/highlight": "^1.2.3",
+    "@libsql/client": "^0.18.0",
     "@tailwindcss/vite": "^4.3.3",
+    "drizzle-orm": "^0.45.2",
     "gemoji": "^8.1.0",
     "katex": "^0.16.47",
     "lucide-react": "^1.25.0",
@@ -39,7 +42,6 @@
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
-    "simple-git": "^3.36.0",
     "tailwindcss": "^4.3.3",
     "unified": "^11.0.5"
   },
@@ -60,6 +62,7 @@
     "@vitejs/plugin-react": "^6.0.3",
     "@vitest/browser-playwright": "latest",
     "@vitest/coverage-v8": "latest",
+    "drizzle-kit": "^0.31.10",
     "electron": "^43.1.1",
     "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
@@ -67,6 +70,7 @@
     "oxlint": "^1.74.0",
     "playwright": "latest",
     "storybook": "10.5.9",
+    "tsx": "^4.23.13",
     "typescript": "~7.0.2",
     "vite": "^8.1.5",
     "vitest": "latest"

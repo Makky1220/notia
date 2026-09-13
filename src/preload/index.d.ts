@@ -1,43 +1,27 @@
 import { ElectronAPI } from '@electron-toolkit/preload';
 
-export interface NoteFile {
-  name: string;
-  path: string;
-}
-
 export interface TreeNode {
+  id: number;
   name: string;
-  path: string;
   type: 'file' | 'folder';
   children?: TreeNode[];
 }
 
-export interface GitChange {
-  path: string;
-  status: string;
+export interface DailyNote {
+  date: string;
+  noteId: number;
 }
 
-export interface GitStatusResult {
-  isRepo: boolean;
-  branch?: string;
-  staged?: GitChange[];
-  unstaged?: GitChange[];
-  conflicted?: GitChange[];
-  untracked?: string[];
-  ahead?: number;
-  behind?: number;
-  hasRemote?: boolean;
-  currentRemoteUrl?: string;
+export interface ImportResult {
+  folders: number;
+  notes: number;
 }
 
 export interface EditorTab {
   id: string;
-  type: 'note' | 'diff';
+  type: 'note';
   note?: TreeNode;
   content?: string;
-  diffFilePath?: string;
-  diffStaged?: boolean;
-  diffContent?: string;
 }
 
 export type ViewMode = 'editor' | 'split' | 'preview';
@@ -51,9 +35,12 @@ export interface SettingsFont {
 export interface AppSettings {
   version: number;
   notesFolder: string;
+  notesImported: boolean;
   themeId: string;
   disabledPlugins: string[];
   fontSettings: SettingsFont;
+  tursoDatabaseUrl: string;
+  tursoAuthToken: string;
 }
 
 declare global {
@@ -64,36 +51,27 @@ declare global {
       updateSettings: (
         partial: Record<string, unknown>,
       ) => Promise<AppSettings>;
-      selectFolder: () => Promise<{
-        folderPath: string;
-        files: NoteFile[];
-      } | null>;
-      readNote: (path: string) => Promise<string>;
-      createNote: (folderPath: string, title: string) => Promise<NoteFile>;
-      saveNote: (path: string, content: string) => Promise<boolean>;
-      deleteNote: (path: string) => Promise<boolean>;
-      renameNote: (oldPath: string, newPath: string) => Promise<NoteFile>;
+      selectFolder: () => Promise<{ folderPath: string } | null>;
+      importNotes: (folderPath: string) => Promise<ImportResult>;
+      readTree: () => Promise<TreeNode[]>;
+      readNote: (id: number) => Promise<string>;
+      createNote: (
+        folderId: number | null,
+        title: string,
+      ) => Promise<TreeNode>;
+      saveNote: (id: number, content: string) => Promise<boolean>;
+      renameNote: (id: number, title: string) => Promise<boolean>;
+      deleteNote: (id: number) => Promise<boolean>;
+      createFolder: (
+        parentId: number | null,
+        name: string,
+      ) => Promise<TreeNode>;
+      renameFolder: (id: number, name: string) => Promise<boolean>;
+      deleteFolder: (id: number) => Promise<boolean>;
+      listDailyNotes: () => Promise<DailyNote[]>;
+      createDailyNote: (dateStr: string) => Promise<TreeNode>;
+      syncNow: () => Promise<boolean>;
       resizeWindow: (width: number, height: number) => Promise<void>;
-      readDirectoryTree: (dirPath: string) => Promise<TreeNode[]>;
-      createFolder: (parentPath: string, folderName: string) => Promise<TreeNode>;
-      listDailyNotes: (folderPath: string) => Promise<string[]>;
-      createDailyNoteForDate: (
-        folderPath: string,
-        dateStr: string,
-      ) => Promise<NoteFile>;
-      createDailyNote: (folderPath: string) => Promise<NoteFile>;
-      deleteFolder: (folderPath: string) => Promise<boolean>;
-      renameFolder: (oldPath: string, newName: string) => Promise<TreeNode>;
-      gitCheck: (folderPath: string) => Promise<boolean>;
-      gitInit: (folderPath: string) => Promise<boolean>;
-      gitStatus: (folderPath: string) => Promise<GitStatusResult>;
-      gitAdd: (folderPath: string, files: string[]) => Promise<boolean>;
-      gitUnstage: (folderPath: string, files: string[]) => Promise<boolean>;
-      gitCommit: (folderPath: string, message: string) => Promise<boolean>;
-      gitPush: (folderPath: string) => Promise<boolean | { error: string }>;
-      gitPull: (folderPath: string) => Promise<boolean>;
-      gitAddRemote: (folderPath: string, url: string) => Promise<boolean>;
-      gitDiff: (folderPath: string, file: string, staged?: boolean) => Promise<string>;
     };
   }
 }

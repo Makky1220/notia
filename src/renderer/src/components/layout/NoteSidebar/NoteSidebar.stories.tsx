@@ -2,11 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 
 import { NoteSidebar } from './NoteSidebar';
-import {
-  mockFolderTree,
-  mockGitStatus,
-  mockSelectedNote,
-} from '../../__fixtures__/mock-data';
+import { mockFolderTree, mockSelectedNote } from '../../__fixtures__/mock-data';
 
 const meta = {
   title: 'Components/layout/NoteSidebar',
@@ -31,7 +27,7 @@ type Story = StoryObj<typeof meta>;
 const baseArgs = {
   isOpen: true,
   onClose: fn(),
-  folderPath: '/Users/demo/notes',
+  notesFolder: '/Users/demo/notes',
   folderTree: mockFolderTree,
   selectedNote: mockSelectedNote,
   onSelectNote: fn(),
@@ -41,19 +37,8 @@ const baseArgs = {
   onDeleteNode: fn(),
   onRenameNode: fn(),
   onChangeFolder: fn(),
-  expandedFolders: new Set(['/notes/projects']),
+  expandedFolders: new Set<number>([1]),
   onToggleFolder: fn(),
-  gitStatus: mockGitStatus,
-  isGitRepo: true,
-  onGitInit: fn(),
-  onGitStage: fn(),
-  onGitUnstage: fn(),
-  onGitCommit: fn(),
-  onGitPush: fn(),
-  onGitPull: fn(),
-  onGitAddRemote: fn(),
-  onOpenDiff: fn(),
-  onRefreshGitStatus: fn(),
   onCalendarSelectNote: fn(),
   onCalendarCreateDailyNote: fn(),
 };
@@ -66,10 +51,10 @@ export const FileTab: Story = {
   },
 };
 
-export const GitTab: Story = {
+export const CalendarTab: Story = {
   args: {
     ...baseArgs,
-    sidebarTab: 'git',
+    sidebarTab: 'calendar',
     onSidebarTabChange: fn(),
   },
 };
@@ -79,6 +64,17 @@ export const EmptyTree: Story = {
     ...baseArgs,
     sidebarTab: 'file',
     onSidebarTabChange: fn(),
+    folderTree: [],
+    selectedNote: null,
+  },
+};
+
+export const NoFolder: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'file',
+    onSidebarTabChange: fn(),
+    notesFolder: '',
     folderTree: [],
     selectedNote: null,
   },

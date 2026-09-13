@@ -11,10 +11,10 @@ interface Props {
   onSelectNote: (note: TreeNode) => void;
   onRenameNode: (node: TreeNode, newName: string) => void;
   onContextMenu?: (e: React.MouseEvent, node: TreeNode) => void;
-  renameTarget?: string | null;
+  renameTarget?: number | null;
   onClearRenameTarget?: () => void;
-  expandedFolders: Set<string>;
-  onToggleFolder: (path: string) => void;
+  expandedFolders: Set<number>;
+  onToggleFolder: (id: number) => void;
 }
 
 export const TreeItem = ({
@@ -33,14 +33,14 @@ export const TreeItem = ({
   const [newName, setNewName] = useState(node.name);
 
   useEffect(() => {
-    if (renameTarget === node.path) {
+    if (renameTarget === node.id) {
       setIsRenaming(true);
       setNewName(node.name);
       onClearRenameTarget?.();
     }
-  }, [renameTarget, node.path, node.name, onClearRenameTarget]);
-  const isExpanded = expandedFolders.has(node.path);
-  const isSelected = selectedNote?.path === node.path;
+  }, [renameTarget, node.id, node.name, onClearRenameTarget]);
+  const isExpanded = expandedFolders.has(node.id);
+  const isSelected = selectedNote?.id === node.id;
   const paddingLeft = `${depth * 12 + 8}px`;
 
   const handleRenameSubmit = () => {
@@ -76,7 +76,7 @@ export const TreeItem = ({
         >
           <span
             className="flex min-w-0 flex-1 items-center gap-1"
-            onClick={() => onToggleFolder(node.path)}
+            onClick={() => onToggleFolder(node.id)}
           >
             {isExpanded ? (
               <ChevronDown size={14} className="shrink-0" />
@@ -127,7 +127,7 @@ export const TreeItem = ({
           <div>
             {node.children.map((child) => (
               <TreeItem
-                key={child.path}
+                key={child.id}
                 node={child}
                 depth={depth + 1}
                 selectedNote={selectedNote}
