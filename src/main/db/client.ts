@@ -134,7 +134,14 @@ export async function resetLocalReplica(): Promise<boolean> {
   ];
   try {
     await closeDb();
-    await copyFile(dbPath, backupPath).catch(() => undefined);
+    await copyFile(dbPath, backupPath).catch((err) => {
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        console.error(
+          '[note-app] failed to back up local replica before reset:',
+          err,
+        );
+      }
+    });
     for (const artifact of artifacts) {
       await rm(artifact, { recursive: true, force: true });
     }
@@ -187,8 +194,20 @@ export async function initDb(): Promise<void> {
     }
 
     // Fall back to a working local-only client so the app keeps functioning.
-    await initWithConfig(baseConfig());
-    syncStatus.mode = 'local';
+    // If even the local-only open fails, record the precise status and let the
+    // caller decide — never unwind with a silently stale client/db state.
+    try {
+      await initWithConfig(baseConfig());
+      syncStatus.mode = 'local';
+    } catch (fallbackError) {
+      syncStatus = {
+        ...syncStatus,
+        mode: 'local',
+        ok: false,
+        error: String((fallbackError as Error)?.message ?? fallbackError),
+      };
+      throw fallbackError;
+    }
   }
 }
 

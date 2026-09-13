@@ -38,8 +38,10 @@ function createWindow(): void {
     if ('tursoDatabaseUrl' in raw || 'tursoAuthToken' in raw) {
       try {
         await initDb();
-      } catch {
-        // initDb already falls back to a local-only client; never reject.
+      } catch (error) {
+        // initDb already falls back to a local-only client; only a fatal local
+        // open failure lands here. Never reject the settings update.
+        console.error('[note-app] failed to initialize sync db:', error);
       }
     }
     return next;
