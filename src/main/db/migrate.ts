@@ -6,7 +6,7 @@ export interface Migration {
   sql: string;
 }
 
-const migrationFiles = import.meta.glob<string>('../../drizzle/*.sql', {
+const migrationFiles = import.meta.glob<string>('/drizzle/*.sql', {
   eager: true,
   query: '?raw',
   import: 'default',

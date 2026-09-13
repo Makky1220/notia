@@ -75,6 +75,16 @@ async function scanDirectory(
 export async function importFilesFromFolder(
   rootPath: string,
 ): Promise<ImportResult> {
+  let rootStat;
+  try {
+    rootStat = await fs.stat(rootPath);
+  } catch {
+    throw new Error(`notes folder not found: ${rootPath}`);
+  }
+  if (!rootStat.isDirectory()) {
+    throw new Error(`notes folder is not a directory: ${rootPath}`);
+  }
+
   const folders: FolderEntry[] = [];
   const notes: NoteEntry[] = [];
   await scanDirectory(rootPath, rootPath, folders, notes);
