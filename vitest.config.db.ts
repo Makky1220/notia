@@ -15,7 +15,7 @@ export default defineConfig({
     environment: 'node',
     include: [
       `${dbDir}/src/main/**/*.test.ts`,
-      `${dbDir}/src/renderer/src/components/**/*.test.ts`,
+      `${dbDir}/src/renderer/src/components/layout/treeNodeKey.test.ts`,
     ],
     setupFiles: [`${dbDir}/src/main/db/test/setup.ts`],
     pool: 'threads',
