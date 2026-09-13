@@ -134,14 +134,25 @@ export async function resetLocalReplica(): Promise<boolean> {
   ];
   try {
     await closeDb();
-    await copyFile(dbPath, backupPath).catch((err) => {
-      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+    let backupOk = true;
+    try {
+      await copyFile(dbPath, backupPath);
+    } catch (copyError) {
+      const code = (copyError as NodeJS.ErrnoException)?.code;
+      if (code === 'ENOENT') {
+        // Nothing to back up — the db file itself is already gone.
+        backupOk = true;
+      } else {
         console.error(
           '[note-app] failed to back up local replica before reset:',
-          err,
+          copyError,
         );
+        backupOk = false;
       }
-    });
+    }
+    // Never delete the only recoverable copy if the backup failed; abort
+    // recovery so the original stays available for manual handling.
+    if (!backupOk) return false;
     for (const artifact of artifacts) {
       await rm(artifact, { recursive: true, force: true });
     }
