@@ -2,7 +2,7 @@ import { createClient, type Client, type Config } from '@libsql/client';
 import { app } from 'electron';
 import { join } from 'path';
 import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql';
-import { loadSettings } from '../settings';
+import { loadSettings, type AppSettings } from '../settings';
 import * as schema from './schema';
 
 let client: Client | null = null;
@@ -35,9 +35,20 @@ export function isInitialized(): boolean {
   return client !== null && db !== null;
 }
 
-export async function initDb(): Promise<void> {
+async function applyPragmas(c: Client): Promise<void> {
+  await c.execute('PRAGMA foreign_keys = ON;');
+}
+
+export async function initWithConfig(config: Config): Promise<void> {
   await closeDb();
-  const settings = (await loadSettings()) ?? null;
+  client = createClient(config);
+  await applyPragmas(client);
+  db = drizzle({ client, schema });
+  useSync = !!config.syncUrl;
+}
+
+export async function initDb(): Promise<void> {
+  const settings = (await loadSettings()) as AppSettings | null;
   const config: Config = {
     url: toFileUrl(resolveDbPath()),
     offline: true,
@@ -50,9 +61,7 @@ export async function initDb(): Promise<void> {
       config.authToken = token;
     }
   }
-  useSync = !!config.syncUrl;
-  client = createClient(config);
-  db = drizzle({ client, schema });
+  await initWithConfig(config);
 }
 
 export async function closeDb(): Promise<void> {
