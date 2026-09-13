@@ -69,3 +69,14 @@ Incremental diff `5be6c87` (post-cross-review fix) was re-reviewed:
   (nothing to back up), giving visibility into silent copy misses.
 
 No new findings introduced.
+
+## Re-review (cycle 3, after cross-review ACTION_REQUIRED #1)
+
+Incremental diff `51999c8` adopted the cycle-2 ACTION_REQUIRED: `resetLocalReplica`
+now returns `false` (aborting recovery, preserving the original) whenever the
+backup copy fails for a reason other than `ENOENT`. The caller `initDb` then
+skips the retry-with-sync path and falls through to the (now guarded) local-only
+fallback, so no artifacts are destroyed without a backup. `ENOENT` keeps the
+previous proceed-to-cleanup behavior since there is nothing to preserve.
+
+No new findings introduced.

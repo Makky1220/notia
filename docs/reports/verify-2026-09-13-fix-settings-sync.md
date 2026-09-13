@@ -58,3 +58,13 @@
 - `./scripts/run-test.sh` → 4 files / 12 tests passed.
 - Cross-review finding #1 (unprotected final fallback in `initDb`) is resolved;
   status recording + rethrow verified. Re-triage of that finding = addressed.
+
+## Re-run (cycle 3, after cross-review ACTION_REQUIRED `51999c8`)
+
+- `./scripts/run-static-verify.sh` → pass (oxlint clean except pre-existing
+  `migrate.ts` warning; `tsc --noEmit` all projects pass). Evidence:
+  `docs/evidence/verify-2026-09-13-065159.log`.
+- `./scripts/run-test.sh` → 4 files / 12 tests passed.
+- Cycle-2 ACTION_REQUIRED (backup verify in `resetLocalReplica`) resolved;
+  behavior verified: non-ENOENT backup failure aborts recovery, `ENOENT`
+  proceeds with cleanup.

@@ -67,3 +67,9 @@
 - `pnpm run test` → 4 files / 12 tests passed (no behavior change to tested
   pure helpers; `initDb` fallback guard + status recording in `client.ts`,
   log-only change in `index.ts`).
+
+## Re-run (cycle 3, after cross-review ACTION_REQUIRED `51999c8`)
+
+- `pnpm run test` → 4 files / 12 tests passed (`resetLocalReplica` aborts on
+  non-ENOENT backup failure — exercised via code walkthrough; no change to the
+  tested pure helpers).
