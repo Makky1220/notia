@@ -7,9 +7,9 @@
 - Reviewer: opencode (separate `opencode run` subprocess, model `opencode/nemotron-3-ultra-free`)
 - Triager: opencode (main context)
 - Self-review cross-ref: yes
-- Cycle: 1/2
-- Total reviewer findings: 7
-- After triage: ACTION_REQUIRED=1, WORTH_CONSIDERING=3, DISMISSED=3
+- Cycle: 2/2 (cap reached)
+- Total reviewer findings: 7 (cycle 1) + 5 (cycle 2)
+- After triage (cycle 2): ACTION_REQUIRED=1, WORTH_CONSIDERING=2, DISMISSED=2
 
 ## Triage context
 
@@ -51,3 +51,35 @@
 - ACTION_REQUIRED: 1
 - WORTH_CONSIDERING: 3
 - DISMISSED: 3
+
+## Cycle 2 (2026-09-13, after fix `5be6c87`)
+
+Reviewer ran again on the full diff. Counts: 2 HIGH, 2 MEDIUM, 1 LOW.
+
+### Cycle-2 ACTION_REQUIRED
+
+| #   | Reviewer finding | Triage rationale | Affected file(s) |
+| --- | ---------------- | ---------------- | ---------------- |
+| 1   | HIGH — `resetLocalReplica` deletes artifacts even when the backup copy failed (non-ENOENT); only logs, does not abort. | Genuine data-integrity risk: e.g. disk-full mid-copy deletes the source with no backup. Fix is small: track backup success, `return false` on non-ENOENT failure so the caller aborts recovery and preserves the original for manual handling. | `src/main/db/client.ts` (resetLocalReplica) |
+
+### Cycle-2 WORTH_CONSIDERING
+
+| #   | Reviewer finding | Triage rationale | Affected file(s) |
+| --- | ---------------- | ---------------- | ---------------- |
+| 4   | MEDIUM — bootstrap `catch {}` masks genuine startup failures (same as cycle-1 #5). | Still real but still matches the plan's best-effort decision; a UI banner is scope expansion. Deferred. | `src/renderer/src/App.tsx` |
+| 5   | LOW — `.gitallowed` pattern `config.*authToken.*settings.*tursoAuthToken.*trim.*;` broader than needed. | Valid narrowing suggestion; a hardcoded-secret line containing the same token sequence could theoretically pass. Cheap to narrow on next touch. | `.gitallowed` |
+
+### Cycle-2 DISMISSED
+
+| #   | Reviewer finding | Dismissal reason | Category |
+| --- | ---------------- | ---------------- | -------- |
+| 2   | HIGH — `initDb` double-failure leaves `client`/`db` null with no recovery. | This was cycle-1 finding #1, already fixed in `5be6c87`: the fallback records precise status and rethrows; `index.ts` logs. A null client after *both* the sync open and the local-only open fail is physically unavoidable (there is nothing to open); the acceptance criterion covers the preventable silent path, which is now guarded. | already-addressed |
+| 3   | MEDIUM — `isInvalidLocalStateError` fragile string matching (re-raised cycle-1 #6). | Already tracked in docs/tech-debt/2026-09-13-libsql-replica-recovery.md with an upgrade-trigger probe. | already-addressed |
+
+### Cycle-2 verification of counts
+
+- ACTION_REQUIRED: 1
+- WORTH_CONSIDERING: 2
+- DISMISSED: 2
+
+Cycle-1 findings #1 (initDb fallback) now addressed; #4/#5 have no cycle-2 delta.
