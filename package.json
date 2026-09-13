@@ -13,6 +13,7 @@
     "format:check": "oxfmt --check",
     "lint": "oxlint",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run -c vitest.config.db.ts",
     "db:generate": "drizzle-kit generate",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
