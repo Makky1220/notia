@@ -114,7 +114,7 @@ export const NoteSidebar = ({
               variant="ghost"
               size="sm"
               onClick={() => onSidebarTabChange('file')}
-              className={`rounded-t ${
+              className={`rounded-none ${
                 sidebarTab === 'file'
                   ? 'text-app-accent border-b-2 border-app-accent'
                   : ''
@@ -126,7 +126,7 @@ export const NoteSidebar = ({
               variant="ghost"
               size="sm"
               onClick={() => onSidebarTabChange('git')}
-              className={`rounded-t ${
+              className={`rounded-none ${
                 sidebarTab === 'git'
                   ? 'text-app-accent border-b-2 border-app-accent'
                   : ''
@@ -138,7 +138,7 @@ export const NoteSidebar = ({
               variant="ghost"
               size="sm"
               onClick={() => onSidebarTabChange('calendar')}
-              className={`rounded-t ${
+              className={`rounded-none ${
                 sidebarTab === 'calendar'
                   ? 'text-app-accent border-b-2 border-app-accent'
                   : ''

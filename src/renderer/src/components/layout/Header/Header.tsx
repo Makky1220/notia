@@ -39,7 +39,7 @@ export const Header = ({
       <div
         style={{ WebkitAppRegion: 'no-drag' } as any}
         className={`flex w-10 items-center justify-center shrink-0 ${
-          !isOpen && isMac ? 'ml-20' : ''
+          !isOpen && isMac ? 'ml-18' : ''
         }`}
       >
         <Button variant="icon" size="sm" onClick={onMenuClick}>
