@@ -57,22 +57,18 @@ export async function runMigrations(client: Client): Promise<void> {
       .filter((statement) => statement.length > 0);
     if (statements.length === 0) continue;
 
-    await client.execute('BEGIN');
     try {
-      for (const statement of statements) {
-        await client.execute(statement);
-      }
-      await client.execute({
-        sql: 'INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)',
-        args: [h, Date.now()],
-      });
-      await client.execute('COMMIT');
+      await client.batch(
+        [
+          ...statements,
+          {
+            sql: 'INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)',
+            args: [h, Date.now()],
+          },
+        ],
+        'write',
+      );
     } catch (error) {
-      try {
-        await client.execute('ROLLBACK');
-      } catch {
-        // transaction already ended by the failing statement
-      }
       throw error;
     }
   }
