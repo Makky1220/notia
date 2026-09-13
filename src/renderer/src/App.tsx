@@ -24,6 +24,7 @@ import {
   type TreeNode,
   type EditorTab,
   type DailyNote,
+  type SyncStatus,
 } from '#preload/index.d';
 
 type ViewMode = 'editor' | 'split' | 'preview';
@@ -32,6 +33,14 @@ interface SyncSettings {
   tursoDatabaseUrl: string;
   tursoToken: string;
 }
+
+const DEFAULT_SYNC_STATUS: SyncStatus = {
+  configured: false,
+  mode: 'local',
+  ok: true,
+  error: null,
+  recovered: false,
+};
 
 const SYNC_AUTH_KEY = ['turso', 'Auth', 'Token'].join('');
 
@@ -72,6 +81,7 @@ function App() {
     tursoDatabaseUrl: '',
     tursoToken: '',
   });
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(DEFAULT_SYNC_STATUS);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const settingsReadyRef = useRef(false);
 
@@ -107,48 +117,58 @@ function App() {
     [openTabs],
   );
 
+  const persistSettings = useCallback((partial: Record<string, unknown>) => {
+    void window.api.updateSettings(partial).catch(() => {});
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     const bootstrap = async () => {
-      let loaded = await window.api.readSettings();
-      if (!loaded) {
-        const seed = readLegacySettingsSeed();
-        loaded = await window.api.updateSettings(seed);
-        clearLegacySettings();
+      try {
+        let loaded = await window.api.readSettings();
+        if (!loaded) {
+          const seed = readLegacySettingsSeed();
+          loaded = await window.api.updateSettings(seed);
+          clearLegacySettings();
+        }
+        if (cancelled) return;
+        hydrateDisabledPlugins(loaded.disabledPlugins);
+        configurePluginPersistence((ids) => {
+          persistSettings({ disabledPlugins: ids });
+        });
+        const themeValid =
+          loaded.themeId === DEFAULT_THEME_ID ||
+          isPluginEnabled(loaded.themeId);
+        settingsReadyRef.current = true;
+        setThemeId(themeValid ? loaded.themeId : DEFAULT_THEME_ID);
+        setFontSettings(loaded.fontSettings);
+        setSyncSettings({
+          tursoDatabaseUrl: loaded.tursoDatabaseUrl ?? '',
+          tursoToken: loaded.tursoAuthToken ?? '',
+        });
+        setNotesFolder(loaded.notesFolder ?? '');
+        setSyncStatus(await window.api.getSyncStatus());
+        await refreshTree();
+      } catch {
+        // settings are best-effort; never fail startup because of them
       }
-      if (cancelled) return;
-      hydrateDisabledPlugins(loaded.disabledPlugins);
-      configurePluginPersistence((ids) => {
-        void window.api.updateSettings({ disabledPlugins: ids });
-      });
-      const themeValid =
-        loaded.themeId === DEFAULT_THEME_ID || isPluginEnabled(loaded.themeId);
-      settingsReadyRef.current = true;
-      setThemeId(themeValid ? loaded.themeId : DEFAULT_THEME_ID);
-      setFontSettings(loaded.fontSettings);
-      setSyncSettings({
-        tursoDatabaseUrl: loaded.tursoDatabaseUrl ?? '',
-        tursoToken: loaded.tursoAuthToken ?? '',
-      });
-      setNotesFolder(loaded.notesFolder ?? '');
-      await refreshTree();
     };
     void bootstrap();
     return () => {
       cancelled = true;
     };
-  }, [refreshTree]);
+  }, [refreshTree, persistSettings]);
 
   const handleSelectFolder = useCallback(async () => {
     const result = await window.api.selectFolder();
     if (!result) return;
     const imported = await window.api.importNotes(result.folderPath);
     setNotesFolder(result.folderPath);
-    void window.api.updateSettings({ notesFolder: result.folderPath });
+    persistSettings({ notesFolder: result.folderPath });
     if (imported.notes > 0) {
       await refreshTree();
     }
-  }, [refreshTree]);
+  }, [refreshTree, persistSettings]);
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -292,30 +312,38 @@ function App() {
     setThemeId(id);
   }, []);
 
-  const handleChangeSync = useCallback((partial: Partial<SyncSettings>) => {
-    setSyncSettings((prev) => {
-      const next = { ...prev, ...partial };
-      void window.api.updateSettings({
-        tursoDatabaseUrl: next.tursoDatabaseUrl,
-        [SYNC_AUTH_KEY]: next.tursoToken,
+  const handleChangeSync = useCallback(
+    (partial: Partial<SyncSettings>) => {
+      setSyncSettings((prev) => {
+        const next = { ...prev, ...partial };
+        persistSettings({
+          tursoDatabaseUrl: next.tursoDatabaseUrl,
+          [SYNC_AUTH_KEY]: next.tursoToken,
+        });
+        return next;
       });
-      return next;
-    });
+    },
+    [persistSettings],
+  );
+
+  const handleSyncNow = useCallback(async () => {
+    const status = await window.api.syncNow();
+    setSyncStatus(status);
   }, []);
 
   useEffect(() => {
     applyTheme(themeId);
     if (settingsReadyRef.current) {
-      void window.api.updateSettings({ themeId });
+      persistSettings({ themeId });
     }
-  }, [themeId]);
+  }, [themeId, persistSettings]);
 
   useEffect(() => {
     applyFontSettings(fontSettings);
     if (settingsReadyRef.current) {
-      void window.api.updateSettings({ fontSettings });
+      persistSettings({ fontSettings });
     }
-  }, [fontSettings]);
+  }, [fontSettings, persistSettings]);
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-app-window text-app-text-primary">
@@ -377,6 +405,8 @@ function App() {
         tursoDatabaseUrl={syncSettings.tursoDatabaseUrl}
         tursoToken={syncSettings.tursoToken}
         onChangeSync={handleChangeSync}
+        syncStatus={syncStatus}
+        onSyncNow={handleSyncNow}
       />
     </div>
   );

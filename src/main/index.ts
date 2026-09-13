@@ -3,7 +3,7 @@ import { join } from 'path';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
 import { DEFAULT_SETTINGS, loadSettings, updateSettings } from './settings';
-import { initDb, getClient, syncNow } from './db/client';
+import { initDb, getClient, getSyncStatus, syncNow } from './db/client';
 import { runMigrations } from './db/migrate';
 import { importFilesFromFolder } from './db/importer';
 import {
@@ -36,7 +36,13 @@ function createWindow(): void {
       typeof partial === 'object' && partial !== null ? partial : {}
     ) as Record<string, unknown>;
     if ('tursoDatabaseUrl' in raw || 'tursoAuthToken' in raw) {
-      await initDb();
+      try {
+        await initDb();
+      } catch (error) {
+        // initDb already falls back to a local-only client; only a fatal local
+        // open failure lands here. Never reject the settings update.
+        console.error('[note-app] failed to initialize sync db:', error);
+      }
     }
     return next;
   });
@@ -148,8 +154,11 @@ function createWindow(): void {
 
   // sync
   ipcMain.handle('sync-now', async () => {
-    await syncNow();
-    return true;
+    return await syncNow();
+  });
+
+  ipcMain.handle('get-sync-status', async () => {
+    return await getSyncStatus();
   });
 
   // resize window

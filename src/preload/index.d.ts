@@ -32,6 +32,14 @@ export interface SettingsFont {
   size: number;
 }
 
+export interface SyncStatus {
+  configured: boolean;
+  mode: 'local' | 'remote';
+  ok: boolean;
+  error: string | null;
+  recovered: boolean;
+}
+
 export interface AppSettings {
   version: number;
   notesFolder: string;
@@ -55,10 +63,7 @@ declare global {
       importNotes: (folderPath: string) => Promise<ImportResult>;
       readTree: () => Promise<TreeNode[]>;
       readNote: (id: number) => Promise<string>;
-      createNote: (
-        folderId: number | null,
-        title: string,
-      ) => Promise<TreeNode>;
+      createNote: (folderId: number | null, title: string) => Promise<TreeNode>;
       saveNote: (id: number, content: string) => Promise<boolean>;
       renameNote: (id: number, title: string) => Promise<boolean>;
       deleteNote: (id: number) => Promise<boolean>;
@@ -70,7 +75,8 @@ declare global {
       deleteFolder: (id: number) => Promise<boolean>;
       listDailyNotes: () => Promise<DailyNote[]>;
       createDailyNote: (dateStr: string) => Promise<TreeNode>;
-      syncNow: () => Promise<boolean>;
+      syncNow: () => Promise<SyncStatus>;
+      getSyncStatus: () => Promise<SyncStatus>;
       resizeWindow: (width: number, height: number) => Promise<void>;
     };
   }

@@ -1,0 +1,4 @@
+# Secret-scan allowlist (false positives only). Keep entries narrowly scoped.
+# The settings store passes the user's configured Turso auth token through to
+# libsql's Config; this is a dynamic pass-through, not a hardcoded secret.
+config.*authToken.*settings.*tursoAuthToken.*trim.*;

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { findMissingFontFamilies } from '#renderer/lib/font-availability';
 import { type FontSettings } from '#renderer/lib/fonts';
 import { getEnabledThemes } from '#renderer/plugins';
+import { type SyncStatus } from '#preload/index.d';
 import { Button } from '../../ui/Button';
 import { FontInput } from '../../ui/FontInput';
 import { PluginManager } from '../PluginManager';
@@ -20,6 +21,8 @@ interface Props {
   onChangeSync: (
     partial: Partial<{ tursoDatabaseUrl: string; tursoToken: string }>,
   ) => void;
+  syncStatus: SyncStatus;
+  onSyncNow: () => void;
 }
 
 const inputClass =
@@ -35,6 +38,8 @@ export const SettingsModal = ({
   tursoDatabaseUrl,
   tursoToken,
   onChangeSync,
+  syncStatus,
+  onSyncNow,
 }: Props) => {
   const [themes, setThemes] = useState(getEnabledThemes);
   const uiMissingFamilies = useMemo(
@@ -51,6 +56,39 @@ export const SettingsModal = ({
       setThemes(getEnabledThemes());
     }
   }, [open]);
+
+  const syncBadge = useMemo(() => {
+    if (!syncStatus.configured) {
+      return {
+        dot: 'bg-app-border-strong',
+        text: 'Not configured — notes stay local until a database URL and token are set.',
+        disabled: true as boolean,
+      };
+    }
+    if (syncStatus.mode === 'local') {
+      return {
+        dot: 'bg-amber-500',
+        text: 'Local only — remote sync unavailable. Check your database URL and token.',
+        disabled: true as boolean,
+      };
+    }
+    if (!syncStatus.ok) {
+      return {
+        dot: 'bg-red-500',
+        text: syncStatus.error
+          ? `Sync failed: ${syncStatus.error}`
+          : 'Sync failed. Check your database URL and token.',
+        disabled: false as boolean,
+      };
+    }
+    return {
+      dot: 'bg-emerald-500',
+      text: syncStatus.recovered
+        ? 'Synced with Turso — the local replica was reset and re-synced from the cloud.'
+        : 'Synced with Turso — local changes stay local until the next sync.',
+      disabled: false as boolean,
+    };
+  }, [syncStatus]);
 
   if (!open) return null;
 
@@ -223,18 +261,35 @@ export const SettingsModal = ({
                 type="password"
                 placeholder="Token"
                 value={tursoToken}
-                onChange={(e) =>
-                  onChangeSync({ tursoToken: e.target.value })
-                }
+                onChange={(e) => onChangeSync({ tursoToken: e.target.value })}
                 className={inputClass}
               />
             </div>
           </div>
+          <div className="mt-4 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2 text-sm">
+              <span
+                className={`inline-block h-2 w-2 shrink-0 rounded-full ${syncBadge.dot}`}
+              />
+              <span className="min-w-0 truncate text-app-text-secondary">
+                {syncBadge.text}
+              </span>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onSyncNow}
+              disabled={syncBadge.disabled}
+              title="Sync now"
+            >
+              Sync now
+            </Button>
+          </div>
           <p className="mt-3 text-xs text-app-text-muted">
             Notes are stored in a local SQLite database and synced as an
-            embedded replica when a Turso database URL is provided. Saving
-            settings with a URL or token reconnects immediately; changes stay
-            local until the next sync.
+            embedded replica when a Turso database URL and auth token are
+            provided. Saving settings with a URL or token reconnects
+            immediately; changes stay local until the next sync.
           </p>
         </div>
       </div>

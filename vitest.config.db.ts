@@ -6,13 +6,13 @@ import { defineConfig } from 'vitest/config';
 
 const dbDir = path.dirname(fileURLToPath(import.meta.url));
 
-// Node-environment unit tests for the database layer (repo / importer /
-// migration runner). Kept separate from the storybook-test web project so the
-// DB tests never load the renderer or any electron plugin.
+// Node-environment unit tests for the main-process layer (settings store,
+// database repo / importer / migration runner). Kept separate from the
+// storybook-test web project so these tests never load the renderer.
 export default defineConfig({
   test: {
     environment: 'node',
-    include: [`${dbDir}/src/main/db/**/*.test.ts`],
+    include: [`${dbDir}/src/main/**/*.test.ts`],
     setupFiles: [`${dbDir}/src/main/db/test/setup.ts`],
     pool: 'threads',
   },
