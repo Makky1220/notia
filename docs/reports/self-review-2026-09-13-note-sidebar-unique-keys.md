@@ -36,3 +36,11 @@
 
 - Merge: Yes (blocking findings なし)
 - Follow-ups: なし
+
+## Re-review (cycle 2, after cross-review ACTION_REQUIRED #1 + WORTH_CONSIDERING #2)
+
+Incremental diff `296564a`:
+- `vitest.config.db.ts`: include を `${dbDir}/src/renderer/src/components/layout/treeNodeKey.test.ts` に限定 (将来の UI コンポーネントテストが node 環境に混入するリスクを除去)
+- `treeNodeKey.test.ts`: `it.each([0, -1, 1])` で横断型キー差、既知 type 全数での接頭辞非混在テストを追加 (18→ total 19 tests、全てパス)
+
+レビュー判定: 変更はテスト glob の限定とテスト追加のみで実装ロジック不変。blocking findings なし。追加のフォローアップなし。
