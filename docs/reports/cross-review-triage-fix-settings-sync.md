@@ -7,10 +7,11 @@
 - Reviewer: opencode (separate `opencode run` subprocess, model `opencode/nemotron-3-ultra-free`)
 - Triager: opencode (main context)
 - Self-review cross-ref: yes
-- Cycle: 2/2 (cap reached)
-- Total reviewer findings: 7 (cycle 1) + 5 (cycle 2)
+- Cycle: 3/3
+- Total reviewer findings: 7 (cycle 1) + 5 (cycle 2) + 7 (cycle 3)
 - After triage (cycle 1): ACTION_REQUIRED=1, WORTH_CONSIDERING=3, DISMISSED=3
 - After triage (cycle 2): ACTION_REQUIRED=1, WORTH_CONSIDERING=2, DISMISSED=2
+- After triage (cycle 3): ACTION_REQUIRED=0, WORTH_CONSIDERING=3, DISMISSED=4
 
 ## Triage context
 
@@ -84,3 +85,34 @@ Reviewer ran again on the full diff. Counts: 2 HIGH, 2 MEDIUM, 1 LOW.
 - DISMISSED: 2
 
 Cycle-1 findings #1 (initDb fallback) now addressed; #4/#5 have no cycle-2 delta.
+
+## Cycle 3 (2026-09-13, after fix `51999c8`; cap raised to 3)
+
+Reviewer ran again. Counts: 2 HIGH, 2 MEDIUM, 3 LOW.
+
+### Cycle-3 ACTION_REQUIRED
+
+None.
+
+### Cycle-3 WORTH_CONSIDERING
+
+| #   | Reviewer finding | Triage rationale | Affected file(s) |
+| --- | ---------------- | ---------------- | ---------------- |
+| 2   | HIGH — `syncStatus` mutated by `initDb` and `syncNow` without a mutex; interleaved awaits (e.g. `resetLocalReplica` during an `initDb` error path) could let a stale status clobber a fresher one. | Real but rare (only during the `initDb` error path with awaits in between) and low-impact (transient status inaccuracy; `getSyncStatus` always returns a copy). Cheap improvement if touched; acceptable without. | `src/main/db/client.ts` |
+| 4   | MEDIUM — bootstrap `catch {}` masks genuine startup failures (re-raised, cycle-1 #5 / cycle-2 #4). | Consistent intent; plan chose best-effort startup; UI banner remains a scope expansion. Deferred. | `src/renderer/src/App.tsx` |
+| 5   | LOW — `.gitallowed` pattern broader than necessary. | Reviewer's proposed narrow pattern would not self-match when `.gitallowed` itself is scanned and would not match the scanned blob (content-only lines). Residual risk negligible (requires the token sequence on one line). | `.gitallowed` |
+
+### Cycle-3 DISMISSED
+
+| #   | Reviewer finding | Dismissal reason | Category |
+| --- | ---------------- | ---------------- | -------- |
+| 1   | HIGH — "`update-settings` IPC handler never persists settings" (rendered as functional regression). | Factually incorrect: `src/main/index.ts:34` calls `await updateSettings(partial)`, which serializes load → merge → `persistSettings` in `settings.ts`. The handler delegates exactly as the reviewer's own fix recommends. | false-positive |
+| 3   | MEDIUM — `update-settings` swallows `initDb` errors severally (re-raised cycle-1 #2). | Already mitigated in `5be6c87` (status recorded + logged); fully surfacing requires the `{ settings, syncWarning }` contract change, which is a scope expansion the plan rejected. | out-of-scope |
+| 6   | LOW — `isInvalidLocalStateError` fragile string matching (re-raised). | Tracked in docs/tech-debt/2026-09-13-libsql-replica-recovery.md. | already-addressed |
+| 7   | LOW — `resetLocalReplica` hardcoded artifact names (re-raised). | Tracked in the same tech-debt doc. | already-addressed |
+
+### Cycle-3 verification of counts
+
+- ACTION_REQUIRED: 0
+- WORTH_CONSIDERING: 3
+- DISMISSED: 4
