@@ -105,4 +105,4 @@
 - [x] Review artifact created (`docs/reports/self-review-2026-09-13-note-sidebar-unique-keys.md`)
 - [x] Verification artifact created (`docs/reports/verify-2026-09-13-note-sidebar-unique-keys.md`)
 - [x] Test artifact created (`docs/reports/test-2026-09-13-note-sidebar-unique-keys.md`)
-- [ ] PR created
+- [x] PR created
