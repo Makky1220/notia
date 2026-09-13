@@ -27,6 +27,14 @@ const baseArgs = {
   tursoDatabaseUrl: '',
   tursoToken: '',
   onChangeSync: fn(),
+  onSyncNow: fn(),
+  syncStatus: {
+    configured: false,
+    mode: 'local',
+    ok: true,
+    error: null,
+    recovered: false,
+  },
 };
 
 export const Open: Story = {
@@ -38,6 +46,28 @@ export const WithSyncConfigured: Story = {
     ...baseArgs,
     tursoDatabaseUrl: 'libsql://demo.turso.io',
     tursoToken: 'demo',
+    syncStatus: {
+      configured: true,
+      mode: 'remote',
+      ok: true,
+      error: null,
+      recovered: false,
+    },
+  },
+};
+
+export const WithSyncError: Story = {
+  args: {
+    ...baseArgs,
+    tursoDatabaseUrl: 'libsql://demo.turso.io',
+    tursoToken: 'demo',
+    syncStatus: {
+      configured: true,
+      mode: 'remote',
+      ok: false,
+      error: 'Sync(PullDb(401, "Unauthorized: empty JWT token"))',
+      recovered: false,
+    },
   },
 };
 
