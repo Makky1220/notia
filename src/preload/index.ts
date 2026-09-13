@@ -27,6 +27,7 @@ const api = {
   createDailyNote: (dateStr: string) =>
     ipcRenderer.invoke('create-daily-note', dateStr),
   syncNow: () => ipcRenderer.invoke('sync-now'),
+  getSyncStatus: () => ipcRenderer.invoke('get-sync-status'),
   resizeWindow: (width: number, height: number) =>
     ipcRenderer.invoke('resize-window', width, height),
 };
