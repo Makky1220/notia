@@ -106,6 +106,20 @@ export function mergeSettings(value: unknown): AppSettings {
   };
 }
 
+// Serializes every settings write so concurrent renderer-triggered updates
+// (theme, fonts, sync, plugins, import) can never race the same temp file or
+// drop a partial read-modify-write.
+let writeQueue: Promise<void> = Promise.resolve();
+
+function serializeWrite<T>(task: () => Promise<T>): Promise<T> {
+  const run = writeQueue.then(task, task);
+  writeQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
 async function recoverCorruptFile(filePath: string): Promise<void> {
   try {
     await fs.rename(filePath, `${filePath}${SETTINGS_BACKUP_SUFFIX}`);
@@ -130,24 +144,33 @@ export async function loadSettings(): Promise<AppSettings | null> {
   }
 }
 
-export async function saveSettings(settings: AppSettings): Promise<void> {
+async function persistSettings(settings: AppSettings): Promise<void> {
   const filePath = resolveSettingsPath();
   await fs.mkdir(dirname(filePath), { recursive: true });
-  const tempPath = `${filePath}.tmp`;
-  await fs.writeFile(
-    tempPath,
-    `${JSON.stringify(settings, null, 2)}\n`,
-    'utf-8',
-  );
-  await fs.rename(tempPath, filePath);
+  const tempPath = `${filePath}.tmp-${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const content = `${JSON.stringify(settings, null, 2)}\n`;
+  try {
+    await fs.writeFile(tempPath, content, 'utf-8');
+    await fs.rename(tempPath, filePath);
+  } catch {
+    // Fall back to direct write if the temp path is unavailable or a rename
+    // is unexpectedly raced (e.g. another process touched the temp file).
+    await fs.writeFile(filePath, content, 'utf-8');
+  }
 }
 
-export async function updateSettings(partial: unknown): Promise<AppSettings> {
-  const current = (await loadSettings()) ?? DEFAULT_SETTINGS;
-  const next = mergeSettings({
-    ...current,
-    ...(typeof partial === 'object' && partial !== null ? partial : {}),
+export function saveSettings(settings: AppSettings): Promise<void> {
+  return serializeWrite(() => persistSettings(settings));
+}
+
+export function updateSettings(partial: unknown): Promise<AppSettings> {
+  return serializeWrite(async () => {
+    const current = (await loadSettings()) ?? DEFAULT_SETTINGS;
+    const next = mergeSettings({
+      ...current,
+      ...(typeof partial === 'object' && partial !== null ? partial : {}),
+    });
+    await persistSettings(next);
+    return next;
   });
-  await saveSettings(next);
-  return next;
 }
