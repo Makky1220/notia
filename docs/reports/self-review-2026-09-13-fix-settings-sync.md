@@ -51,3 +51,21 @@
 - Merge: yes (after verify + test pass)
 - Follow-ups: add renderer log for swallowed initDb/bootstrap failures; revisit
   libsql artifact naming on next dependency upgrade.
+
+## Re-review (cycle 2, after cross-review ACTION_REQUIRED)
+
+Incremental diff `5be6c87` (post-cross-review fix) was re-reviewed:
+
+- `initDb` final fallback is now wrapped in its own `try/catch`: it records a
+  precise `syncStatus` (mode `local`, `ok=false`, error) before rethrowing, so
+  a failed local-only open can never unwind with silent stale `client`/`db`.
+- Confirmed `initWithConfig` nulls `client`/`db`/`useSync` via `closeDb()` at
+  entry, so a throwing `createClient` leaves a null client — exactly the state
+  the new guard reports; no stale cluster can survive.
+- `index.ts` `update-settings` catch now logs the fatal initDb failure while
+  still never rejecting — addresses cross-review #2's cheap half without
+  changing the IPC contract.
+- `resetLocalReplica` now logs backup-copy failures other than `ENOENT`
+  (nothing to back up), giving visibility into silent copy misses.
+
+No new findings introduced.

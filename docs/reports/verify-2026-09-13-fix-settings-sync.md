@@ -49,3 +49,12 @@
 - Verified: all acceptance criteria via unit tests + static analysis + code walkthrough
 - Partially verified: real-Turso runtime recovery and UI rendering (unit + types only)
 - Not verified: nothing blocking
+
+## Re-run (cycle 2, after cross-review ACTION_REQUIRED fix `5be6c87`)
+
+- `./scripts/run-static-verify.sh` → pass (oxlint clean except pre-existing
+  `migrate.ts` warning; `tsc --noEmit` all projects pass). Evidence:
+  `docs/evidence/verify-2026-09-13-064529.log`.
+- `./scripts/run-test.sh` → 4 files / 12 tests passed.
+- Cross-review finding #1 (unprotected final fallback in `initDb`) is resolved;
+  status recording + rethrow verified. Re-triage of that finding = addressed.

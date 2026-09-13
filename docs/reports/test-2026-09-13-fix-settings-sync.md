@@ -61,3 +61,9 @@
 - Blocked: none — the harness test gate (`run-test.sh`) now executes
   `pnpm run test` after adding the `test` script to `package.json`
   (previously "Skipping test: script not defined")
+
+## Re-run (cycle 2, after cross-review ACTION_REQUIRED fix `5be6c87`)
+
+- `pnpm run test` → 4 files / 12 tests passed (no behavior change to tested
+  pure helpers; `initDb` fallback guard + status recording in `client.ts`,
+  log-only change in `index.ts`).
