@@ -9,6 +9,7 @@
 - Self-review cross-ref: yes
 - Cycle: 2/2 (cap reached)
 - Total reviewer findings: 7 (cycle 1) + 5 (cycle 2)
+- After triage (cycle 1): ACTION_REQUIRED=1, WORTH_CONSIDERING=3, DISMISSED=3
 - After triage (cycle 2): ACTION_REQUIRED=1, WORTH_CONSIDERING=2, DISMISSED=2
 
 ## Triage context
