@@ -40,6 +40,11 @@ describe('repo', () => {
     expect(tree[0].children?.[0]?.name).toBe('Sub');
     expect(tree[0].children?.[0]?.children?.[0]?.name).toBe('note-b');
     expect(await readNoteContent(note.id)).toBe('hello');
+
+    await deleteNote(note.id);
+    expect(await readTree()).toHaveLength( 1 );
+
+
   });
 
   it('renames and deletes folders', async () => {
