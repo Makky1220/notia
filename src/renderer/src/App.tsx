@@ -24,6 +24,7 @@ import {
   type TreeNode,
   type EditorTab,
   type GitStatusResult,
+  type NoteSearchResult,
 } from '#preload/index.d';
 
 type ViewMode = 'editor' | 'split' | 'preview';
@@ -48,8 +49,11 @@ function App() {
     DEFAULT_FONT_SETTINGS,
   );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<NoteSearchResult[]>([]);
   const settingsReadyRef = useRef(false);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeTab = openTabs.find((t) => t.id === activeTabId) ?? null;
   const selectedNote =
@@ -77,6 +81,8 @@ function App() {
     setFolderPath(path);
     setOpenTabs([]);
     setActiveTabId(null);
+    setSearchQuery('');
+    setSearchResults([]);
     const tree = await window.api.readDirectoryTree(path);
     setFolderTree(tree);
     const isRepo = await window.api.gitCheck(path);
@@ -430,6 +436,40 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (!folderPath || !query) {
+      setSearchResults([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void window.api.searchNotes(folderPath, query).then((results) => {
+        if (!cancelled) setSearchResults(results);
+      });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, folderPath]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === 'f' &&
+        searchInputRef.current
+      ) {
+        event.preventDefault();
+        searchInputRef.current.focus();
+        searchInputRef.current.select();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-app-window text-app-text-primary">
       <NoteSidebar
@@ -462,6 +502,10 @@ function App() {
         onRefreshGitStatus={refreshGitStatus}
         onCalendarSelectNote={handleCalendarSelectNote}
         onCalendarCreateDailyNote={handleCalendarCreateDailyNote}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        searchResults={searchResults}
+        searchInputRef={searchInputRef}
       />
       <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <Header
