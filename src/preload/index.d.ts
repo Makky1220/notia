@@ -12,6 +12,12 @@ export interface TreeNode {
   children?: TreeNode[];
 }
 
+export interface NoteSearchResult {
+  name: string;
+  path: string;
+  folder: string;
+}
+
 export interface GitChange {
   path: string;
   status: string;
@@ -75,6 +81,10 @@ declare global {
       renameNote: (oldPath: string, newPath: string) => Promise<NoteFile>;
       resizeWindow: (width: number, height: number) => Promise<void>;
       readDirectoryTree: (dirPath: string) => Promise<TreeNode[]>;
+      searchNotes: (
+        folderPath: string,
+        query: string,
+      ) => Promise<NoteSearchResult[]>;
       createFolder: (parentPath: string, folderName: string) => Promise<TreeNode>;
       listDailyNotes: (folderPath: string) => Promise<string[]>;
       createDailyNoteForDate: (
