@@ -7,7 +7,7 @@
 - Related issue: N/A
 - Related spec: docs/specs/2026-09-19-local-note-filename-search.md
 - Type: feat
-- Branch: docs/spec-local-note-filename-search
+- Branch: feat/local-note-filename-search
 
 ## Objective
 
