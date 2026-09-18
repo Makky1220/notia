@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import {
-  Plus,
   Folder,
   FolderCog,
   FolderPlus,
   Calendar,
   GitBranch,
+  SquarePen,
 } from 'lucide-react';
 import { type TreeNode, type GitStatusResult } from '#preload/index.d';
 import { TreeItem } from '../TreeItem';
@@ -175,8 +175,7 @@ export const NoteSidebar = ({
                   className="flex-1"
                   title="New note"
                 >
-                  <Plus size={14} />
-                  <span>Note</span>
+                  <SquarePen size={14} />
                 </Button>
                 <Button
                   variant="secondary"
@@ -186,7 +185,6 @@ export const NoteSidebar = ({
                   title="New folder"
                 >
                   <FolderPlus size={14} />
-                  <span>Folder</span>
                 </Button>
                 <Button
                   variant="secondary"
