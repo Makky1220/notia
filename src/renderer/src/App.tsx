@@ -444,9 +444,14 @@ function App() {
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      void window.api.searchNotes(folderPath, query).then((results) => {
-        if (!cancelled) setSearchResults(results);
-      });
+      void window.api
+        .searchNotes(folderPath, query)
+        .then((results) => {
+          if (!cancelled) setSearchResults(results);
+        })
+        .catch(() => {
+          if (!cancelled) setSearchResults([]);
+        });
     }, 200);
     return () => {
       cancelled = true;
