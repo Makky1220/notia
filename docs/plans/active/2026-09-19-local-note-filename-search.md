@@ -133,9 +133,9 @@
 
 ## Progress checklist
 
-- [ ] Plan reviewed
-- [ ] Branch created
-- [ ] Implementation started
+- [x] Plan reviewed
+- [x] Branch created
+- [x] Implementation started
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
