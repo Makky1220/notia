@@ -85,13 +85,13 @@
 
 ## Impact
 
-| Target                                                                 | Impact                                        | Severity |
-| ---------------------------------------------------------------------- | --------------------------------------------- | -------- |
-| `src/main/index.ts`                                                    | `search-notes` ハンドラと走査ヘルパー追加     | medium   |
-| `src/preload/index.ts` / `src/preload/index.d.ts`                      | `searchNotes` API と型追加                    | low      |
-| `src/renderer/src/components/layout/NoteSidebar/NoteSidebar.tsx`       | 検索入力・結果リスト・`Cmd/Ctrl+F`/`Esc` 対応 | medium   |
-| `src/renderer/src/components/layout/NoteSidebar/NoteSidebar.stories.tsx` | 検索インタラクションテスト追加               | low      |
-| `src/renderer/src/components/__fixtures__/mock-data.ts`                | 検索結果フィクスチャ追加                      | low      |
+| Target                                                                   | Impact                                        | Severity |
+| ------------------------------------------------------------------------ | --------------------------------------------- | -------- |
+| `src/main/index.ts`                                                      | `search-notes` ハンドラと走査ヘルパー追加     | medium   |
+| `src/preload/index.ts` / `src/preload/index.d.ts`                        | `searchNotes` API と型追加                    | low      |
+| `src/renderer/src/components/layout/NoteSidebar/NoteSidebar.tsx`         | 検索入力・結果リスト・`Cmd/Ctrl+F`/`Esc` 対応 | medium   |
+| `src/renderer/src/components/layout/NoteSidebar/NoteSidebar.stories.tsx` | 検索インタラクションテスト追加                | low      |
+| `src/renderer/src/components/__fixtures__/mock-data.ts`                  | 検索結果フィクスチャ追加                      | low      |
 
 ## Dependencies
 
@@ -110,14 +110,14 @@
 
 ### Alternatives considered and trade-offs
 
-| Option                       | Pros                       | Cons                     | Adopted |
-| ---------------------------- | -------------------------- | ------------------------ | ------- |
-| UI: コマンドパレット型モーダル | キーボード中心、高機能     | 既存 UI からの追加が大きい | ❌      |
-| UI: サイドバー検索タブ       | 既存タブ構造に乗る         | タブが増え操作が 1 段増える | ❌      |
-| UI: 操作バーの入力欄         | 文脈一致、軽量             | 横幅が限られる           | ✅      |
-| 対象: 本文全文 + ファイル名  | 価値が高い                 | 走査/スニペット表示が重い | ❌      |
-| 方式: ファジー               | 省略入力に強い             | ノイズ・複雑化           | ❌      |
-| 実行: renderer インデックス  | 再検索が速い               | メモリ・陳腐化リスク     | ❌      |
+| Option                         | Pros                   | Cons                        | Adopted |
+| ------------------------------ | ---------------------- | --------------------------- | ------- |
+| UI: コマンドパレット型モーダル | キーボード中心、高機能 | 既存 UI からの追加が大きい  | ❌      |
+| UI: サイドバー検索タブ         | 既存タブ構造に乗る     | タブが増え操作が 1 段増える | ❌      |
+| UI: 操作バーの入力欄           | 文脈一致、軽量         | 横幅が限られる              | ✅      |
+| 対象: 本文全文 + ファイル名    | 価値が高い             | 走査/スニペット表示が重い   | ❌      |
+| 方式: ファジー                 | 省略入力に強い         | ノイズ・複雑化              | ❌      |
+| 実行: renderer インデックス    | 再検索が速い           | メモリ・陳腐化リスク        | ❌      |
 
 ## Security considerations
 

@@ -39,16 +39,16 @@
 
 ## Affected areas
 
-| Area | Change |
-| --- | --- |
-| `src/main/index.ts` | `search-notes` ハンドラ追加、走査ヘルパー利用 |
-| `src/main/note-search.ts`（新規） | ツリー平坦化・名前一致・結果整形の純ロジック |
-| `src/preload/index.ts` | `searchNotes` を追加 |
-| `src/preload/index.d.ts` | `NoteSearchResult` 型と `searchNotes` シグネチャ追加 |
-| `src/renderer/src/App.tsx` | 検索 state / デバウンス / `Cmd/Ctrl+F` / 結果取得 |
-| `src/renderer/src/components/layout/NoteSidebar/NoteSidebar.tsx` | 検索入力・結果リスト・クリア・`Esc` |
-| `src/renderer/src/components/__fixtures__/mock-data.ts` | `mockSearchResults` 追加 |
-| `NoteSidebar.stories.tsx` | 検索のインタラクションテスト追加 |
+| Area                                                             | Change                                               |
+| ---------------------------------------------------------------- | ---------------------------------------------------- |
+| `src/main/index.ts`                                              | `search-notes` ハンドラ追加、走査ヘルパー利用        |
+| `src/main/note-search.ts`（新規）                                | ツリー平坦化・名前一致・結果整形の純ロジック         |
+| `src/preload/index.ts`                                           | `searchNotes` を追加                                 |
+| `src/preload/index.d.ts`                                         | `NoteSearchResult` 型と `searchNotes` シグネチャ追加 |
+| `src/renderer/src/App.tsx`                                       | 検索 state / デバウンス / `Cmd/Ctrl+F` / 結果取得    |
+| `src/renderer/src/components/layout/NoteSidebar/NoteSidebar.tsx` | 検索入力・結果リスト・クリア・`Esc`                  |
+| `src/renderer/src/components/__fixtures__/mock-data.ts`          | `mockSearchResults` 追加                             |
+| `NoteSidebar.stories.tsx`                                        | 検索のインタラクションテスト追加                     |
 
 ## Design decisions
 
@@ -113,13 +113,13 @@
 
 ## Risks and mitigations
 
-| Risk | Impact | Mitigation |
-| --- | --- | --- |
-| `NoteSidebar` の必須 props 追加で既存ストーリーが壊れる | medium | `baseArgs` を更新し、既定値を明示 |
-| 大規模 vault での走査コスト | low | デバウンス + 結果上限。同期走査は名前のみで軽量 |
-| 相対 folder 表示のパス区切り差（macOS/Windows） | low | `path.relative` を使い、表示は `/` 区切りに正規化 |
-| `Cmd/Ctrl+F` が Electron 既定の find と競合 | low | `preventDefault` で抑制し、file タブ表示時のみ有効化 |
-| 検索入力追加で操作バーが窮屈 | low | 入力を `flex-1 min-w-0`、ボタンはアイコンサイズ維持 |
+| Risk                                                    | Impact | Mitigation                                           |
+| ------------------------------------------------------- | ------ | ---------------------------------------------------- |
+| `NoteSidebar` の必須 props 追加で既存ストーリーが壊れる | medium | `baseArgs` を更新し、既定値を明示                    |
+| 大規模 vault での走査コスト                             | low    | デバウンス + 結果上限。同期走査は名前のみで軽量      |
+| 相対 folder 表示のパス区切り差（macOS/Windows）         | low    | `path.relative` を使い、表示は `/` 区切りに正規化    |
+| `Cmd/Ctrl+F` が Electron 既定の find と競合             | low    | `preventDefault` で抑制し、file タブ表示時のみ有効化 |
+| 検索入力追加で操作バーが窮屈                            | low    | 入力を `flex-1 min-w-0`、ボタンはアイコンサイズ維持  |
 
 ## Rollout or rollback notes
 
