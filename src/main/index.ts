@@ -5,6 +5,8 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import simpleGit from 'simple-git';
 import icon from '../../resources/icon.png?asset';
 import { loadSettings, updateSettings } from './settings';
+import { searchNoteFiles } from './note-search';
+import type { TreeNode } from '../preload/index.d';
 
 const EXCLUDED_DIRS = ['.git', 'node_modules', '.vscode', '.DS_Store'];
 
@@ -146,6 +148,16 @@ function createWindow(): void {
   ipcMain.handle('read-directory-tree', async (_, dirPath: string) => {
     return await readDirectoryTree(dirPath);
   });
+
+  // search notes by filename
+  ipcMain.handle(
+    'search-notes',
+    async (_, folderPath: string, query: string) => {
+      if (!folderPath || !query.trim()) return [];
+      const tree = (await readDirectoryTree(folderPath)) as TreeNode[];
+      return searchNoteFiles(tree, folderPath, query);
+    },
+  );
 
   // create folder
   ipcMain.handle(

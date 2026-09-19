@@ -1,4 +1,9 @@
-import type { EditorTab, GitStatusResult, TreeNode } from '#preload/index.d';
+import type {
+  EditorTab,
+  GitStatusResult,
+  NoteSearchResult,
+  TreeNode,
+} from '#preload/index.d';
 
 export const mockFolderTree: TreeNode[] = [
   {
@@ -49,6 +54,24 @@ export const mockSelectedNote: TreeNode = {
   path: '/notes/projects/note-app.md',
   type: 'file',
 };
+
+export const mockSearchResults: NoteSearchResult[] = [
+  {
+    name: 'note-app',
+    path: '/notes/projects/note-app.md',
+    folder: 'projects',
+  },
+  {
+    name: 'side-project',
+    path: '/notes/projects/ideas/side-project.md',
+    folder: 'projects/ideas',
+  },
+  {
+    name: 'README',
+    path: '/notes/README.md',
+    folder: '',
+  },
+];
 
 export const mockGitStatus: GitStatusResult = {
   isRepo: true,

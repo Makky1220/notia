@@ -19,6 +19,8 @@ const api = {
     ipcRenderer.invoke('resize-window', width, height),
   readDirectoryTree: (dirPath: string) =>
     ipcRenderer.invoke('read-directory-tree', dirPath),
+  searchNotes: (folderPath: string, query: string) =>
+    ipcRenderer.invoke('search-notes', folderPath, query),
   createFolder: (parentPath: string, folderName: string) =>
     ipcRenderer.invoke('create-folder', parentPath, folderName),
   listDailyNotes: (folderPath: string) =>
