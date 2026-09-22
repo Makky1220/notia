@@ -206,12 +206,20 @@
   → 結果: `useCodeMirror.ts` は変更対象外。`App.tsx` のディスパッチャが `app.*` と `editor.*` の両方を扱い、editor コマンドは `App` が保持する `EditorView` 参照（`MarkdownEditor` の `onEditorViewReady` 経由）へ適用する。
 - **共有モジュール配置（変更）**: `lib/keymap/combo.ts` + `lib/keymap/resolve.ts` の 2 分割案は、`src/shared/keymap.ts` 1 モジュールに集約した（main と renderer の両方から利用するため `#shared` 配下に配置）。
 - **ネイティブメニュー衝突（検査で解決・変更不要）**: `src/main/index.ts` に明示メニューは無く、Electron 既定メニューを利用。コード検査の結果、既定メニューは macOS で `Cmd+W`（閉じる）/`Cmd+M`（最小化）/`Cmd+Q`（終了）と編集ロール（`Cmd+Z/Y/X/C/V/A`）、Windows/Linux は File=quit と標準 Edit のみで、本カタログの既定（`mod+f/n/s/k/b/i/,/1/2/3/backslash` と `mod+shift+7/8/k/q/x/i`）とは衝突しない。`optimizer.watchWindowShortcuts` は F12 と `CmdOrCtrl+R` のみ。よってメニュー調整は不要。
+- **Storybook 用 `#shared` エイリアス（範囲拡張・インフラ）**: テスト基盤として `.storybook/main.ts` の vite エイリアスに `#shared → src/shared` を追加した（`KeymapSettings` が初めて `#shared` を import するストーリー描画コンポーネントになったため、Storybook テストサーバーが解決できない問題を解消。スライス 4 の story/unit テストもこれに依存）。
 
 ## Progress checklist
 
 - [x] Plan reviewed
 - [x] Branch created
 - [x] Implementation started
+
+### 実装スライス進捗（4 スライス分割）
+
+- [x] 1. 共有基盤 — `a3071c4 feat(keymap): add keymap catalog and combo utilities`
+- [x] 2. 挙動層 — `905ecbd feat(keymap): dispatch keymap actions and extract markdown commands`
+- [x] 3. 設定 UI + 永続化 — `ce161f1 feat(keymap): add keymap settings ui and persistence`
+- [ ] 4. 検証/テスト（ユニット + ストーリー + 永続化プローブ + run-verify）
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
