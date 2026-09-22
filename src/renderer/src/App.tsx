@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import { Header } from './components/layout/Header';
 import { MarkdownEditor } from './components/editor/MarkdownEditor';
@@ -26,6 +26,21 @@ import {
   type GitStatusResult,
   type NoteSearchResult,
 } from '#preload/index.d';
+import { resolveKeymap } from '#shared/keymap';
+import { type EditorView } from '@codemirror/view';
+
+import { useKeymapDispatcher } from './hooks/useKeymapDispatcher';
+import {
+  blockquote,
+  bold,
+  bulletList,
+  codeBlock,
+  insertImage,
+  insertLink,
+  italic,
+  orderedList,
+  strikethrough,
+} from './lib/markdown-commands';
 
 type ViewMode = 'editor' | 'split' | 'preview';
 
@@ -54,6 +69,15 @@ function App() {
   const settingsReadyRef = useRef(false);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const editorViewRef = useRef<EditorView | null>(null);
+  // Keymap overrides are persisted in slice 3; defaults only for now.
+  const [keymapOverrides] = useState<Record<string, string>>({});
+  const [saveRequest, setSaveRequest] = useState(0);
+
+  const effectiveKeymap = useMemo(
+    () => resolveKeymap(keymapOverrides),
+    [keymapOverrides],
+  );
 
   const activeTab = openTabs.find((t) => t.id === activeTabId) ?? null;
   const selectedNote =
@@ -459,21 +483,48 @@ function App() {
     };
   }, [searchQuery, folderPath]);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        event.key.toLowerCase() === 'f' &&
-        searchInputRef.current
-      ) {
-        event.preventDefault();
-        searchInputRef.current.focus();
-        searchInputRef.current.select();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  const keymapActions: Record<string, () => void> = {
+    'app.search-notes': () => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    },
+    'app.new-note': () => void handleCreateNote(),
+    'app.save-note': () => setSaveRequest((c) => c + 1),
+    'app.toggle-sidebar': () => setIsSidebarOpen((v) => !v),
+    'app.open-settings': () => setIsSettingsOpen(true),
+    'app.view-editor': () => setViewMode('editor'),
+    'app.view-split': () => setViewMode('split'),
+    'app.view-preview': () => setViewMode('preview'),
+    'editor.bold': () => {
+      if (editorViewRef.current) bold(editorViewRef.current);
+    },
+    'editor.italic': () => {
+      if (editorViewRef.current) italic(editorViewRef.current);
+    },
+    'editor.strikethrough': () => {
+      if (editorViewRef.current) strikethrough(editorViewRef.current);
+    },
+    'editor.bullet-list': () => {
+      if (editorViewRef.current) bulletList(editorViewRef.current);
+    },
+    'editor.ordered-list': () => {
+      if (editorViewRef.current) orderedList(editorViewRef.current);
+    },
+    'editor.code-block': () => {
+      if (editorViewRef.current) codeBlock(editorViewRef.current);
+    },
+    'editor.blockquote': () => {
+      if (editorViewRef.current) blockquote(editorViewRef.current);
+    },
+    'editor.insert-link': () => {
+      if (editorViewRef.current) insertLink(editorViewRef.current);
+    },
+    'editor.insert-image': () => {
+      if (editorViewRef.current) insertImage(editorViewRef.current);
+    },
+  };
+
+  useKeymapDispatcher({ bindings: effectiveKeymap, actions: keymapActions });
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-app-window text-app-text-primary">
@@ -529,6 +580,10 @@ function App() {
             onViewModeChange={setViewMode}
             onContentChange={handleContentChange}
             onSave={handleSaveNote}
+            saveRequest={saveRequest}
+            onEditorViewReady={(view) => {
+              editorViewRef.current = view;
+            }}
             onRename={(notePath, newTitle) => {
               const tab = openTabs.find(
                 (t) => t.type === 'note' && t.note?.path === notePath,

@@ -14,6 +14,8 @@ interface Props {
   onSave: (tabId: string, content: string) => void;
   onRename: (notePath: string, newTitle: string) => void;
   onViewModeChange: (mode: ViewMode) => void;
+  saveRequest?: number;
+  onEditorViewReady?: (view: EditorView) => void;
 }
 
 export const MarkdownEditor = ({
@@ -23,6 +25,8 @@ export const MarkdownEditor = ({
   onSave,
   onRename,
   onViewModeChange,
+  saveRequest = 0,
+  onEditorViewReady,
 }: Props) => {
   const [editorView, setEditorView] = useState<EditorView | undefined>(
     undefined,
@@ -40,6 +44,7 @@ export const MarkdownEditor = ({
     tabId: '',
     content: '',
   });
+  const lastSaveRequestRef = useRef(0);
 
   useEffect(() => {
     setEditingTitle(activeTab?.note?.name ?? '');
@@ -127,6 +132,17 @@ export const MarkdownEditor = ({
 
     prevSaveRef.current = { tabId, content: current };
   }, [activeTab?.id, activeTab?.type, activeTab?.content, onSave]);
+
+  useEffect(() => {
+    if (!saveRequest || saveRequest === lastSaveRequestRef.current) return;
+    lastSaveRequestRef.current = saveRequest;
+    const pending = saveTimerRef.current;
+    if (pending) {
+      clearTimeout(pending.timer);
+      saveTimerRef.current = null;
+      onSave(pending.tabId, pending.content);
+    }
+  }, [saveRequest, onSave]);
 
   useEffect(() => {
     const elements = [editorView?.scrollDOM, previewScrollEl].filter(
@@ -239,7 +255,10 @@ export const MarkdownEditor = ({
             <Editor
               initialDoc={activeTab.content ?? ''}
               onChange={handleContentChange}
-              onViewReady={setEditorView}
+              onViewReady={(view) => {
+                setEditorView(view);
+                onEditorViewReady?.(view);
+              }}
             />
           </div>
         )}
