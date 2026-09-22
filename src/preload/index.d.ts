@@ -60,6 +60,7 @@ export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
   fontSettings: SettingsFont;
+  keymap: Record<string, string>;
 }
 
 declare global {

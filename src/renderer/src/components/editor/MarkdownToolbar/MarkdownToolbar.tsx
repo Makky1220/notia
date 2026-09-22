@@ -14,6 +14,7 @@ import {
 import { type EditorView } from '@codemirror/view';
 import { type ViewMode } from '#preload/index.d';
 
+import { wrapSelection } from '#renderer/lib/markdown-commands';
 import { Button } from '../../ui/Button';
 
 interface Props {
@@ -121,31 +122,6 @@ export const MarkdownToolbar = ({
   viewMode,
   onViewModeChange,
 }: Props) => {
-  const insertMarkdown = (
-    before: string,
-    after: string,
-    placeholder?: string,
-  ) => {
-    if (!editorView) return;
-
-    const { state } = editorView;
-    const { from, to } = state.selection.main;
-    const selectedText = state.sliceDoc(from, to);
-
-    const text = selectedText || placeholder || '';
-    const insert = before + text + after;
-
-    editorView.dispatch({
-      changes: { from, to, insert },
-      selection: {
-        anchor: selectedText ? from + insert.length : from + before.length,
-        head: selectedText ? from + insert.length : from + before.length,
-      },
-    });
-
-    editorView.focus();
-  };
-
   const viewButtonClass = (active: boolean) =>
     active ? 'bg-app-info/20 text-app-info' : '';
 
@@ -155,9 +131,15 @@ export const MarkdownToolbar = ({
         <ToolbarButtonComponent
           key={tool.tooltip}
           {...tool}
-          onClick={() =>
-            insertMarkdown(tool.before, tool.after, tool.placeholder)
-          }
+          onClick={() => {
+            if (!editorView) return;
+            wrapSelection(
+              editorView,
+              tool.before,
+              tool.after,
+              tool.placeholder,
+            );
+          }}
         />
       ))}
 
@@ -167,9 +149,15 @@ export const MarkdownToolbar = ({
         <ToolbarButtonComponent
           key={tool.tooltip}
           {...tool}
-          onClick={() =>
-            insertMarkdown(tool.before, tool.after, tool.placeholder)
-          }
+          onClick={() => {
+            if (!editorView) return;
+            wrapSelection(
+              editorView,
+              tool.before,
+              tool.after,
+              tool.placeholder,
+            );
+          }}
         />
       ))}
 
@@ -179,9 +167,15 @@ export const MarkdownToolbar = ({
         <ToolbarButtonComponent
           key={tool.tooltip}
           {...tool}
-          onClick={() =>
-            insertMarkdown(tool.before, tool.after, tool.placeholder)
-          }
+          onClick={() => {
+            if (!editorView) return;
+            wrapSelection(
+              editorView,
+              tool.before,
+              tool.after,
+              tool.placeholder,
+            );
+          }}
         />
       ))}
 

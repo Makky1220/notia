@@ -1,4 +1,4 @@
-import { Menu, X, FileText, GitCompare, Settings } from 'lucide-react';
+import { Menu, X, FileText, GitCompare } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { type EditorTab } from '#preload/index.d';
 
@@ -11,7 +11,6 @@ interface Props {
   activeTabId: string | null;
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
-  onOpenSettings: () => void;
 }
 
 export const Header = ({
@@ -21,7 +20,6 @@ export const Header = ({
   activeTabId,
   onSelectTab,
   onCloseTab,
-  onOpenSettings,
 }: Props) => {
   const [isMac, setIsMac] = useState(false);
 
@@ -81,19 +79,6 @@ export const Header = ({
             </button>
           </div>
         ))}
-      </div>
-      <div
-        style={{ WebkitAppRegion: 'no-drag' } as any}
-        className="flex shrink-0 items-center gap-0.5 px-2"
-      >
-        <Button
-          variant="icon"
-          size="sm"
-          onClick={onOpenSettings}
-          title="Settings"
-        >
-          <Settings size={18} />
-        </Button>
       </div>
     </header>
   );

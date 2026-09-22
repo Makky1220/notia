@@ -7,3 +7,9 @@
 | テーマID `default-dark` が main 側 DEFAULT_SETTINGS と renderer plugins/registry.ts に二重定義              | 片方だけ変更すると初期テーマが不整合                                        | 共有型エイリアス(#shared 等)の新設をスコープ外とした                | 設定スキーマ v2 または shared エイリアス導入時                    |
 
 Source report: docs/plans/active/2026-08-25-settings-json.md(実装: feat/settings-json)
+
+Update (2026-09-22, feat/keymap-customization): 最初の行の trigger は**部分解消**。
+vitest に `unit` プロジェクト（node 環境、`src/**/*.test.ts`、`#shared/#renderer/#preload`
+エイリアス）を追加し、`src/shared/keymap*.test.ts` / `markdown-commands.test.ts` を unit 化。
+ただし `src/main/settings.ts` の merge/load/save 自体（`mergeSettings`/`mergeKeymap`）の
+ユニットカバレッジと package.json の `test` script 接続は引き続き未実施。

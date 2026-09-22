@@ -33,6 +33,21 @@ export default defineConfig({
           },
         },
       },
+      {
+        extends: true,
+        resolve: {
+          alias: {
+            '#renderer': path.resolve(dirname, 'src/renderer/src'),
+            '#preload': path.resolve(dirname, 'src/preload'),
+            '#shared': path.resolve(dirname, 'src/shared'),
+          },
+        },
+        test: {
+          name: 'unit',
+          environment: 'node',
+          include: ['src/**/*.test.ts'],
+        },
+      },
     ],
   },
 });

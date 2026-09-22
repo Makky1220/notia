@@ -25,7 +25,6 @@ export const WithTabs: Story = {
     activeTabId: mockNoteTab.id,
     onSelectTab: fn(),
     onCloseTab: fn(),
-    onOpenSettings: fn(),
   },
 };
 
@@ -37,7 +36,6 @@ export const EmptyTabs: Story = {
     activeTabId: null,
     onSelectTab: fn(),
     onCloseTab: fn(),
-    onOpenSettings: fn(),
   },
 };
 
@@ -49,6 +47,5 @@ export const SidebarClosed: Story = {
     activeTabId: mockNoteTab.id,
     onSelectTab: fn(),
     onCloseTab: fn(),
-    onOpenSettings: fn(),
   },
 };

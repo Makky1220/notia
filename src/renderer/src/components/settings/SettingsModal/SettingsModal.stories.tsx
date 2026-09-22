@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 
 import { SettingsModal } from './SettingsModal';
 import { DEFAULT_FONT_SETTINGS } from '#renderer/lib/fonts';
@@ -47,5 +47,27 @@ export const Closed: Story = {
     onSelectTheme: fn(),
     fontSettings: DEFAULT_FONT_SETTINGS,
     onChangeFontSettings: fn(),
+  },
+};
+
+export const Keybindings: Story = {
+  args: {
+    open: true,
+    onClose: fn(),
+    themeId: 'one-dark',
+    onSelectTheme: fn(),
+    fontSettings: DEFAULT_FONT_SETTINGS,
+    onChangeFontSettings: fn(),
+    keymapOverrides: { 'app.search-notes': 'ctrl+k' },
+    onChangeKeymap: fn(),
+    onKeymapCaptureChange: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText('Keybindings')).toBeTruthy();
+    expect(canvas.getByText('Search notes')).toBeTruthy();
+    // Mac-rendered glyph for the `ctrl+k` override (formatCombo on macOS).
+    expect(canvas.getByText('⌃K')).toBeTruthy();
+    expect(canvas.getByText('Reset all')).toBeTruthy();
   },
 };
