@@ -277,3 +277,79 @@ export function resolveKeymap(
   }
   return resolved;
 }
+
+/** `event.key` values that only represent a modifier; recording ignores them. */
+const PURE_MODIFIER_KEYS: ReadonlySet<string> = new Set([
+  'shift',
+  'control',
+  'alt',
+  'meta',
+  'os',
+  'capslock',
+  'altgraph',
+  'fn',
+  'fnlock',
+  'printscreen',
+  'scrolllock',
+  'numlock',
+]);
+
+/**
+ * Derive the single canonical key token to bind from a keydown event.
+ * Prefers the layout-independent physical `e.code` (via the shared
+ * `physicalKeyCandidates` mapping), falling back to `e.key`
+ * (`' '`/`'Spacebar'` → `space`, letters lowercased, otherwise the literal
+ * single character). Returns null when no valid combo key can be derived.
+ */
+function preferredEventKey(e: KeyEventLike): string | null {
+  if (typeof e.code === 'string') {
+    for (const candidate of physicalKeyCandidates(e.code)) {
+      if (isValidKey(candidate)) return candidate;
+    }
+  }
+  if (typeof e.key === 'string') {
+    const key = e.key === ' ' || e.key === 'Spacebar' ? 'space' : e.key;
+    const candidate = key.toLowerCase();
+    if (isValidKey(candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Convert a keydown event into a canonical combo string (see
+ * `normalizeCombo`), or `null` when no bindable combo should be produced:
+ * the event is a pure modifier press (recording waits for the real key),
+ * Meta is pressed on `other` (unsupported for binding), or no valid key
+ * token can be derived.
+ *
+ * Modifier mapping: on `mac` `metaKey → mod`, `ctrlKey → ctrl`,
+ * `altKey → alt`, `shiftKey → shift`. On `other` `ctrlKey → mod`,
+ * `altKey → alt`, `shiftKey → shift`.
+ */
+export function comboFromEvent(
+  e: KeyEventLike,
+  platform: 'mac' | 'other',
+): string | null {
+  if (!e) return null;
+  if (
+    typeof e.key === 'string' &&
+    PURE_MODIFIER_KEYS.has(e.key.toLowerCase())
+  ) {
+    return null;
+  }
+
+  const isMac = platform === 'mac';
+  if (!isMac && e.metaKey === true) return null;
+
+  const tokens: string[] = [];
+  if (isMac ? e.metaKey === true : e.ctrlKey === true) tokens.push('mod');
+  if (isMac && e.ctrlKey === true) tokens.push('ctrl');
+  if (e.altKey === true) tokens.push('alt');
+  if (e.shiftKey === true) tokens.push('shift');
+
+  const key = preferredEventKey(e);
+  if (!key) return null;
+  tokens.push(key);
+
+  return normalizeCombo(tokens.join('+'));
+}

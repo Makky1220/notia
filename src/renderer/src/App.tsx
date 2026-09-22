@@ -70,8 +70,10 @@ function App() {
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
-  // Keymap overrides are persisted in slice 3; defaults only for now.
-  const [keymapOverrides] = useState<Record<string, string>>({});
+  const [keymapOverrides, setKeymapOverrides] = useState<Record<string, string>>(
+    {},
+  );
+  const [isKeymapCapturing, setIsKeymapCapturing] = useState(false);
   const [saveRequest, setSaveRequest] = useState(0);
 
   const effectiveKeymap = useMemo(
@@ -147,6 +149,7 @@ function App() {
       settingsReadyRef.current = true;
       setThemeId(themeValid ? loaded.themeId : DEFAULT_THEME_ID);
       setFontSettings(loaded.fontSettings);
+      setKeymapOverrides(loaded.keymap ?? {});
       if (loaded.notesFolder) {
         await loadFolder(loaded.notesFolder).catch(async () => {
           await window.api.updateSettings({ notesFolder: '' });
@@ -455,6 +458,17 @@ function App() {
   }, [fontSettings]);
 
   useEffect(() => {
+    if (settingsReadyRef.current) {
+      void window.api.updateSettings({ keymap: keymapOverrides });
+    }
+  }, [keymapOverrides]);
+
+  useEffect(() => {
+    // Never leave the dispatcher disabled when the settings UI closes.
+    if (!isSettingsOpen) setIsKeymapCapturing(false);
+  }, [isSettingsOpen]);
+
+  useEffect(() => {
     return () => {
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
     };
@@ -524,7 +538,11 @@ function App() {
     },
   };
 
-  useKeymapDispatcher({ bindings: effectiveKeymap, actions: keymapActions });
+  useKeymapDispatcher({
+    bindings: effectiveKeymap,
+    actions: keymapActions,
+    disabled: isKeymapCapturing,
+  });
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-app-window text-app-text-primary">
@@ -602,6 +620,9 @@ function App() {
         onSelectTheme={handleSelectTheme}
         fontSettings={fontSettings}
         onChangeFontSettings={setFontSettings}
+        keymapOverrides={keymapOverrides}
+        onChangeKeymap={setKeymapOverrides}
+        onKeymapCaptureChange={setIsKeymapCapturing}
       />
     </div>
   );

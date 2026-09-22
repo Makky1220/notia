@@ -2,6 +2,9 @@ import * as fs from 'fs/promises';
 import { homedir } from 'os';
 import { dirname, join } from 'path';
 
+import { normalizeCombo } from '#shared/keymap';
+import { KEYMAP_ACTION_IDS } from '#shared/keymap-catalog';
+
 export interface FontSettings {
   ui: string;
   editor: string;
@@ -14,6 +17,8 @@ export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
   fontSettings: FontSettings;
+  /** Keymap overrides: action id → canonical combo (defaults are not stored). */
+  keymap: Record<string, string>;
 }
 
 export const SETTINGS_VERSION = 1;
@@ -33,6 +38,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     editor: 'SF Mono',
     size: 14,
   },
+  keymap: {},
 };
 
 function resolveConfigBaseDir(): string {
@@ -70,6 +76,21 @@ function mergeStringArray(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string');
 }
 
+function mergeKeymap(value: unknown): Record<string, string> {
+  if (typeof value !== 'object' || value === null) return {};
+  const result: Record<string, string> = {};
+  for (const [actionId, raw] of Object.entries(
+    value as Record<string, unknown>,
+  )) {
+    if (!KEYMAP_ACTION_IDS.has(actionId)) continue;
+    if (typeof raw !== 'string') continue;
+    const canonical = normalizeCombo(raw);
+    if (canonical === null) continue;
+    result[actionId] = canonical;
+  }
+  return result;
+}
+
 export function mergeSettings(value: unknown): AppSettings {
   const raw =
     typeof value === 'object' && value !== null
@@ -85,6 +106,7 @@ export function mergeSettings(value: unknown): AppSettings {
       typeof raw.themeId === 'string' ? raw.themeId : DEFAULT_SETTINGS.themeId,
     disabledPlugins: mergeStringArray(raw.disabledPlugins),
     fontSettings: mergeFontSettings(raw.fontSettings),
+    keymap: mergeKeymap(raw.keymap),
   };
 }
 

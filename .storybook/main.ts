@@ -27,6 +27,10 @@ const config: StorybookConfig = {
     config.resolve.alias = [
       ...(config.resolve.alias ?? []),
       {
+        find: '#shared',
+        replacement: path.resolve(dirname, '../src/shared'),
+      },
+      {
         find: '#renderer',
         replacement: path.resolve(dirname, '../src/renderer/src'),
       },

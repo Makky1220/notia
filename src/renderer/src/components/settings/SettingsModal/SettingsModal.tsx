@@ -6,6 +6,7 @@ import { type FontSettings } from '#renderer/lib/fonts';
 import { getEnabledThemes } from '#renderer/plugins';
 import { Button } from '../../ui/Button';
 import { FontInput } from '../../ui/FontInput';
+import { KeymapSettings } from '../KeymapSettings';
 import { PluginManager } from '../PluginManager';
 
 interface Props {
@@ -15,6 +16,9 @@ interface Props {
   onSelectTheme: (id: string) => void;
   fontSettings: FontSettings;
   onChangeFontSettings: (settings: FontSettings) => void;
+  keymapOverrides?: Record<string, string>;
+  onChangeKeymap?: (next: Record<string, string>) => void;
+  onKeymapCaptureChange?: (capturing: boolean) => void;
 }
 
 const inputClass =
@@ -27,6 +31,9 @@ export const SettingsModal = ({
   onSelectTheme,
   fontSettings,
   onChangeFontSettings,
+  keymapOverrides = {},
+  onChangeKeymap = () => {},
+  onKeymapCaptureChange = () => {},
 }: Props) => {
   const [themes, setThemes] = useState(getEnabledThemes);
   const uiMissingFamilies = useMemo(
@@ -188,6 +195,15 @@ export const SettingsModal = ({
             both the editor pane and the markdown preview, including code
             blocks.
           </p>
+
+          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+            Keybindings
+          </p>
+          <KeymapSettings
+            overrides={keymapOverrides}
+            onChange={onChangeKeymap}
+            onCaptureChange={onKeymapCaptureChange}
+          />
         </div>
       </div>
     </div>
