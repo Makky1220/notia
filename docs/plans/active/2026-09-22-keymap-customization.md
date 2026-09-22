@@ -134,6 +134,12 @@
 8. **メニュー衝突確認**: 実行時に `Cmd+N` / `Cmd+M` / `Cmd+W` 等がネイティブメニューに横取りされないか確認し、されていれば最小限のアプリケーションメニュー設定で回避（`src/main/index.ts`）。
 9. **テスト**: ユニット（combo/resolve/commands）+ ストーリーインタラクション（KeymapSettings キャプチャ・リセット、エディタキー適用、ディスパッチ）+ 永続化プローブ。
 
+**実装スライス分割（実行時の細分化）**: 計画上の 3 スライスを、より小さく検証可能な 4 スライスに細分化して進行する。
+1. 共有基盤: `#shared` エイリアス設定（electron.vite.config / tsconfig 両方）+ `keymap-catalog.ts` + `keymap.ts`（combo parse/normalize/match/format/resolve）
+2. 挙動層: `markdown-commands.ts` 共通化 + `useCodeMirror` ユーザーキーマップ注入 + `useKeymapDispatcher` + `App.tsx` 配線（既存 Cmd/Ctrl+F 置換・保存フラッシュ）+ ネイティブメニュー衝突回避
+3. 設定 UI + 永続化: `settings.ts` の `keymap` フィールド + `SettingsModal` の Keybindings セクション（キーキャプチャ・リセット・重複警告）
+4. 検証/テスト: ユニット + ストーリー + 永続化プローブ + `run-verify.sh` + ドキュメント同期
+
 ## Verify plan
 
 - Static analysis checks: `pnpm run lint`、`pnpm run typecheck`、`pnpm run build`。
