@@ -220,7 +220,7 @@
 - [x] 2. 挙動層 — `905ecbd feat(keymap): dispatch keymap actions and extract markdown commands`
 - [x] 3. 設定 UI + 永続化 — `ce161f1 feat(keymap): add keymap settings ui and persistence`
 - [x] 4. 検証/テスト — `99ccc5 test(keymap): add keymap unit, story, and persistence tests`（unit 49 + storybook 77 = 126 tests 全パス、Electron 永続化プローブ 3 フェーズ全パス、run-verify exit 0）
-- [ ] Review artifact created
-- [ ] Verification artifact created
-- [ ] Test artifact created
+- [x] Review artifact created — `docs/reports/self-review-2026-09-22-keymap-customization.md`（merge: Yes、LOW 3 件の follow-up のみ）
+- [x] Verification artifact created — `docs/reports/verify-2026-09-22-keymap-customization.md`（AC 10 件全達成、静的分析 3 コマンド pass）
+- [x] Test artifact created — `docs/reports/test-2026-09-22-keymap-customization.md`（126/126 tests + プローブ 3/3 フェーズ pass）
 - [ ] PR created
