@@ -6,6 +6,7 @@ import {
   Calendar,
   GitBranch,
   Search,
+  Settings,
   SquarePen,
   X,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ interface Props {
   onDeleteNode: (node: TreeNode) => void;
   onRenameNode: (node: TreeNode, newName: string) => void;
   onChangeFolder: () => void;
+  onOpenSettings: () => void;
   expandedFolders: Set<string>;
   onToggleFolder: (path: string) => void;
   gitStatus: GitStatusResult | null;
@@ -71,6 +73,7 @@ export const NoteSidebar = ({
   onDeleteNode,
   onRenameNode,
   onChangeFolder,
+  onOpenSettings,
   expandedFolders,
   onToggleFolder,
   gitStatus,
@@ -162,25 +165,10 @@ export const NoteSidebar = ({
               <Calendar size={14} />
             </Button>
           </div>
-          <Button
-            variant="icon"
-            size="sm"
-            onClick={onChangeFolder}
-            style={{ WebkitAppRegion: 'no-drag' } as any}
-            title="Change folder"
-          >
-            <FolderCog size={16} />
-          </Button>
         </div>
 
         {sidebarTab === 'file' && (
           <>
-            {folderPath && (
-              <div className="min-w-[16rem] truncate border-b border-app-border-strong px-4 py-2 text-[10px] text-app-text-muted">
-                {folderPath}
-              </div>
-            )}
-
             {folderPath && (
               <div className="flex min-w-[16rem] items-center gap-1 border-b border-app-border-strong px-2 py-2">
                 <div className="relative min-w-0 flex-1">
@@ -324,6 +312,37 @@ export const NoteSidebar = ({
             />
           </div>
         )}
+
+        <div className="min-w-[16rem] shrink-0 border-t border-app-border-strong px-2 py-2">
+          <div className="flex items-center gap-1">
+            <div className="min-w-0 flex-1">
+              {folderPath && (
+                <div
+                  className="truncate px-1 text-[10px] text-app-text-muted"
+                  title={folderPath}
+                >
+                  {folderPath}
+                </div>
+              )}
+            </div>
+            <Button
+              variant="icon"
+              size="sm"
+              onClick={onChangeFolder}
+              title="Change folder"
+            >
+              <FolderCog size={16} />
+            </Button>
+            <Button
+              variant="icon"
+              size="sm"
+              onClick={onOpenSettings}
+              title="Settings"
+            >
+              <Settings size={16} />
+            </Button>
+          </div>
+        </div>
 
         {contextMenu && (
           <ContextMenu

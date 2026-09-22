@@ -492,6 +492,7 @@ function App() {
         onDeleteNode={handleDeleteNode}
         onRenameNode={handleRenameNode}
         onChangeFolder={handleSelectFolder}
+        onOpenSettings={() => setIsSettingsOpen(true)}
         expandedFolders={expandedFolders}
         onToggleFolder={handleToggleFolder}
         gitStatus={gitStatus}
@@ -520,7 +521,6 @@ function App() {
           activeTabId={activeTabId}
           onSelectTab={setActiveTabId}
           onCloseTab={handleCloseTab}
-          onOpenSettings={() => setIsSettingsOpen(true)}
         />
         <div className="min-h-0 flex-1">
           <MarkdownEditor
