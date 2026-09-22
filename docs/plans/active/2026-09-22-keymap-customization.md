@@ -219,7 +219,7 @@
 - [x] 1. 共有基盤 — `a3071c4 feat(keymap): add keymap catalog and combo utilities`
 - [x] 2. 挙動層 — `905ecbd feat(keymap): dispatch keymap actions and extract markdown commands`
 - [x] 3. 設定 UI + 永続化 — `ce161f1 feat(keymap): add keymap settings ui and persistence`
-- [ ] 4. 検証/テスト（ユニット + ストーリー + 永続化プローブ + run-verify）
+- [x] 4. 検証/テスト — `99ccc5 test(keymap): add keymap unit, story, and persistence tests`（unit 49 + storybook 77 = 126 tests 全パス、Electron 永続化プローブ 3 フェーズ全パス、run-verify exit 0）
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
