@@ -6,10 +6,10 @@
 
 ## 実行コマンドと結果
 
-| Gate | 結果 | Mode | Scope | 実行チェック数 |
-| --- | --- | --- | --- | --- |
-| `./scripts/run-static-verify.sh` | pass (exit 0) | static | changed (docs_only) | 0 |
-| `./scripts/run-test.sh` | pass (exit 0) | test | changed (docs_only) | 0 |
+| Gate                             | 結果          | Mode   | Scope               | 実行チェック数 |
+| -------------------------------- | ------------- | ------ | ------------------- | -------------- |
+| `./scripts/run-static-verify.sh` | pass (exit 0) | static | changed (docs_only) | 0              |
+| `./scripts/run-test.sh`          | pass (exit 0) | test   | changed (docs_only) | 0              |
 
 ## 詳細
 
@@ -46,15 +46,15 @@ changed スコープ既定の下では docs のみの変更では言語検証が
 RESULT を agmsg チーム `ralph-note-app` 経由で lead へ送信しようとしたが、
 配達の検証ができない:
 
-| 手順 | コマンド | 結果 |
-| --- | --- | --- |
-| 1 | `team.sh ralph-note-app` | `Team not found` |
-| 2 | `team-list.sh --json --scope all` | 一覧に `ralph-note-app` なし (類似: `ralph-note-app-ai` のみ) |
-| 3 | `send.sh ralph-note-app smoke1 lead ... --force` | `Sent to lead in team ralph-note-app` (exit 0) |
-| 4 | `team.sh ralph-note-app` (再確認) | `Team not found` |
-| 5 | `history.sh ralph-note-app` | `No message history.` |
-| 6 | `history.sh ralph-note-app` (再実行座席による再確認) | RESULT 形式のメッセージ 1 件を表示 (`2026-08-24T11:15:28Z` smoke1 → lead, TASK_ID: t-smoke1)。手順 3 の `--force` 送信が DB に書き込んだ孤児レコードと推定 |
-| 7 | `send.sh ... --force` なし | `Error: team 'ralph-note-app' has no registered agents — cannot send as from 'smoke1'` (exit 1) |
+| 手順 | コマンド                                             | 結果                                                                                                                                                       |
+| ---- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | `team.sh ralph-note-app`                             | `Team not found`                                                                                                                                           |
+| 2    | `team-list.sh --json --scope all`                    | 一覧に `ralph-note-app` なし (類似: `ralph-note-app-ai` のみ)                                                                                              |
+| 3    | `send.sh ralph-note-app smoke1 lead ... --force`     | `Sent to lead in team ralph-note-app` (exit 0)                                                                                                             |
+| 4    | `team.sh ralph-note-app` (再確認)                    | `Team not found`                                                                                                                                           |
+| 5    | `history.sh ralph-note-app`                          | `No message history.`                                                                                                                                      |
+| 6    | `history.sh ralph-note-app` (再実行座席による再確認) | RESULT 形式のメッセージ 1 件を表示 (`2026-08-24T11:15:28Z` smoke1 → lead, TASK_ID: t-smoke1)。手順 3 の `--force` 送信が DB に書き込んだ孤児レコードと推定 |
+| 7    | `send.sh ... --force` なし                           | `Error: team 'ralph-note-app' has no registered agents — cannot send as from 'smoke1'` (exit 1)                                                            |
 
 - Root cause(推定ではなく manifest からの決定論的事実):
   `.harness/state/org/manifest.jsonl` によれば org `note-app` の smoke1 /

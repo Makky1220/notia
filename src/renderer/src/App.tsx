@@ -70,9 +70,9 @@ function App() {
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
-  const [keymapOverrides, setKeymapOverrides] = useState<Record<string, string>>(
-    {},
-  );
+  const [keymapOverrides, setKeymapOverrides] = useState<
+    Record<string, string>
+  >({});
   const [isKeymapCapturing, setIsKeymapCapturing] = useState(false);
   const [saveRequest, setSaveRequest] = useState(0);
 

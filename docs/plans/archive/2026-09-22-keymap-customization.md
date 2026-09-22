@@ -96,30 +96,30 @@
 
 アプリ操作（scope: app）:
 
-| actionId | default | 挙動 |
-|---|---|---|
-| `app.search-notes` | `mod+f` | 検索入力へフォーカス |
-| `app.new-note` | `mod+n` | 新規ノート作成 |
-| `app.save-note` | `mod+s` | 保留中自動保存をフラッシュ |
-| `app.toggle-sidebar` | `mod+\` | サイドバー開閉 |
-| `app.open-settings` | `mod+,` | 設定モーダル表示 |
-| `app.view-editor` | `mod+1` | 表示モード=エディタ |
-| `app.view-split` | `mod+2` | 表示モード=分割 |
-| `app.view-preview` | `mod+3` | 表示モード=プレビュー |
+| actionId             | default | 挙動                       |
+| -------------------- | ------- | -------------------------- |
+| `app.search-notes`   | `mod+f` | 検索入力へフォーカス       |
+| `app.new-note`       | `mod+n` | 新規ノート作成             |
+| `app.save-note`      | `mod+s` | 保留中自動保存をフラッシュ |
+| `app.toggle-sidebar` | `mod+\` | サイドバー開閉             |
+| `app.open-settings`  | `mod+,` | 設定モーダル表示           |
+| `app.view-editor`    | `mod+1` | 表示モード=エディタ        |
+| `app.view-split`     | `mod+2` | 表示モード=分割            |
+| `app.view-preview`   | `mod+3` | 表示モード=プレビュー      |
 
 エディタ操作（scope: editor）:
 
-| actionId | default | 挙動 |
-|---|---|---|
-| `editor.bold` | `mod+b` | 太字 `**…**` |
-| `editor.italic` | `mod+i` | 斜体 `*…*` |
+| actionId               | default       | 挙動               |
+| ---------------------- | ------------- | ------------------ |
+| `editor.bold`          | `mod+b`       | 太字 `**…**`       |
+| `editor.italic`        | `mod+i`       | 斜体 `*…*`         |
 | `editor.strikethrough` | `mod+shift+x` | 取り消し線 `~~…~~` |
-| `editor.bullet-list` | `mod+shift+8` | 箇条書き |
-| `editor.ordered-list` | `mod+shift+7` | 番号付きリスト |
-| `editor.code-block` | `mod+shift+k` | コードブロック |
-| `editor.blockquote` | `mod+shift+q` | 引用 |
-| `editor.insert-link` | `mod+k` | リンク挿入 |
-| `editor.insert-image` | `mod+shift+i` | 画像挿入 |
+| `editor.bullet-list`   | `mod+shift+8` | 箇条書き           |
+| `editor.ordered-list`  | `mod+shift+7` | 番号付きリスト     |
+| `editor.code-block`    | `mod+shift+k` | コードブロック     |
+| `editor.blockquote`    | `mod+shift+q` | 引用               |
+| `editor.insert-link`   | `mod+k`       | リンク挿入         |
+| `editor.insert-image`  | `mod+shift+i` | 画像挿入           |
 
 ※ 既定値は実装時の確認で調整可（コンフリクト検証結果に従う）。ユーザーは自由に再バインド可能。
 
@@ -136,6 +136,7 @@
 9. **テスト**: ユニット（combo/resolve/commands）+ ストーリーインタラクション（KeymapSettings キャプチャ・リセット、エディタキー適用、ディスパッチ）+ 永続化プローブ。
 
 **実装スライス分割（実行時の細分化）**: 計画上の 3 スライスを、より小さく検証可能な 4 スライスに細分化して進行する。
+
 1. 共有基盤: `#shared` エイリアス設定（electron.vite.config / tsconfig 両方）+ `keymap-catalog.ts` + `keymap.ts`（combo parse/normalize/match/format/resolve）
 2. 挙動層: `markdown-commands.ts` 共通化 + `useKeymapDispatcher`（`app.*` / `editor.*` 両スコープ）+ `App.tsx` 配線（既存 Cmd/Ctrl+F 置換・保存フラッシュ・EditorView 参照中継）。※CodeMirror 注入は乖離の通り不採用、`useCodeMirror.ts` / `src/main/index.ts` は変更なし
 3. 設定 UI + 永続化: `settings.ts` の `keymap` フィールド + `SettingsModal` の Keybindings セクション（キーキャプチャ・リセット・重複警告）

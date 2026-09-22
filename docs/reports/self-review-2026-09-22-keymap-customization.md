@@ -13,11 +13,11 @@
 
 ## Findings
 
-| Severity | Area | Finding | Evidence | Recommendation |
-| -------- | ---- | ------- | -------- | -------------- |
-| LOW | maintainability | `KeymapSettings` syncs three refs (`overrides`/`onChange`/`onCaptureChange`) with three dep-less `useEffect`s that run on every render | `KeymapSettings.tsx:61-69` | Consolidate into one effect or a single `useRef`-assignment pattern; behavior is correct as-is (refs must be fresh during capture) |
-| LOW | readability | App's `keymapActions` object is rebuilt on every render | `App.tsx:500-539` | Fine — the dispatcher hook keeps it in a ref; could be memoized if profiling ever shows contention, otherwise leave |
-| LOW | maintainability | Tests rely on catalog row order (`1st row = app.search-notes`, `2nd = app.new-note`, `6th = app.view-editor`) | `KeymapSettings.stories.tsx` | Add comment already present; if catalog order ever changes, these selectors break — acceptable for story tests |
+| Severity | Area            | Finding                                                                                                                                | Evidence                     | Recommendation                                                                                                                     |
+| -------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| LOW      | maintainability | `KeymapSettings` syncs three refs (`overrides`/`onChange`/`onCaptureChange`) with three dep-less `useEffect`s that run on every render | `KeymapSettings.tsx:61-69`   | Consolidate into one effect or a single `useRef`-assignment pattern; behavior is correct as-is (refs must be fresh during capture) |
+| LOW      | readability     | App's `keymapActions` object is rebuilt on every render                                                                                | `App.tsx:500-539`            | Fine — the dispatcher hook keeps it in a ref; could be memoized if profiling ever shows contention, otherwise leave                |
+| LOW      | maintainability | Tests rely on catalog row order (`1st row = app.search-notes`, `2nd = app.new-note`, `6th = app.view-editor`)                          | `KeymapSettings.stories.tsx` | Add comment already present; if catalog order ever changes, these selectors break — acceptable for story tests                     |
 
 ## Positive notes
 
@@ -31,9 +31,9 @@
 
 ## Tech debt identified
 
-| Debt item | Impact | Why deferred | Trigger to pay down | Related plan/report |
-| --------- | ------ | ------------ | ------------------- | ------------------- |
-| (none new) | — | — | — | — |
+| Debt item  | Impact | Why deferred | Trigger to pay down | Related plan/report |
+| ---------- | ------ | ------------ | ------------------- | ------------------- |
+| (none new) | —      | —            | —                   | —                   |
 
 _(The pre-existing settings-store unit-test gap in `docs/tech-debt/2026-08-25-settings-json-store.md` is partially addressed by the new vitest `unit` project; full settings merge/save unit coverage remains future work — tracked in `/sync-docs`.)_
 

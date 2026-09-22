@@ -146,12 +146,22 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
   await fs.rename(tempPath, filePath);
 }
 
-export async function updateSettings(partial: unknown): Promise<AppSettings> {
-  const current = (await loadSettings()) ?? DEFAULT_SETTINGS;
-  const next = mergeSettings({
-    ...current,
-    ...(typeof partial === 'object' && partial !== null ? partial : {}),
+let writeChain: Promise<void> = Promise.resolve();
+
+export function updateSettings(partial: unknown): Promise<AppSettings> {
+  const run = writeChain.then(async () => {
+    const current = (await loadSettings()) ?? DEFAULT_SETTINGS;
+    const next = mergeSettings({
+      ...current,
+      ...(typeof partial === 'object' && partial !== null ? partial : {}),
+    });
+    await saveSettings(next);
+    return next;
   });
-  await saveSettings(next);
-  return next;
+  // 失敗しても後続の書き込みをブロックしないよう、チェーンには拒否を伝播させない
+  writeChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }

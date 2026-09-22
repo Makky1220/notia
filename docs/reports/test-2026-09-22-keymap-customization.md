@@ -8,14 +8,15 @@
 
 ## Test execution
 
-| Suite / Command | Tests | Passed | Failed | Skipped | Duration |
-| --------------- | ----- | ------ | ------ | ------- | -------- |
-| vitest `unit` project (node) — `src/**/*.test.ts` | 49 | 49 | 0 | 0 | incl. below |
-| vitest `storybook` project (chromium) — `src/**/*.stories.tsx` | 77 | 77 | 0 | 0 | incl. below |
-| `npx vitest run` total | **126** | **126** | **0** | **0** | 4.68s (setup 8.37s) |
-| Electron persistence probe `node --experimental-strip-types docs/evidence/keymap-persistence-probe.mts` | 3 phases | 3 | 0 | 0 | — |
+| Suite / Command                                                                                         | Tests    | Passed  | Failed | Skipped | Duration            |
+| ------------------------------------------------------------------------------------------------------- | -------- | ------- | ------ | ------- | ------------------- |
+| vitest `unit` project (node) — `src/**/*.test.ts`                                                       | 49       | 49      | 0      | 0       | incl. below         |
+| vitest `storybook` project (chromium) — `src/**/*.stories.tsx`                                          | 77       | 77      | 0      | 0       | incl. below         |
+| `npx vitest run` total                                                                                  | **126**  | **126** | **0**  | **0**   | 4.68s (setup 8.37s) |
+| Electron persistence probe `node --experimental-strip-types docs/evidence/keymap-persistence-probe.mts` | 3 phases | 3       | 0      | 0       | —                   |
 
 Probe output:
+
 ```
 PHASE1 keymap-sanitize+cache PASSED
 PHASE2 keymap-restart-restore PASSED
@@ -35,19 +36,19 @@ Note: `./scripts/run-verify.sh` test mode reports "Skipping test: script not def
 
 ## Failure analysis
 
-| Test | Error | Root cause | Proposed fix |
-| ---- | ----- | ---------- | ------------ |
-| — (none) | — | — | — |
+| Test     | Error | Root cause | Proposed fix |
+| -------- | ----- | ---------- | ------------ |
+| — (none) | —     | —          | —            |
 
 ## Regression checks
 
-| Previously broken behavior | Status | Evidence |
-| -------------------------- | ------ | -------- |
-| Cmd/Ctrl+F search focus | passing | `app.search-notes` via dispatcher (AppActionFires story); legacy handler removed, same focus+select |
-| CodeMirror editing / undo-redo | passing | `useCodeMirror.ts` untouched (0 diffs vs base); Editor stories (incl. EmojiCompletion typing) pass |
-| Toolbar markdown output | passing | MarkdownToolbar stories pass; `markdown-commands.test.ts` asserts identical wrap params/cursor |
-| Settings modal (Theme/Font/Plugins) | passing | SettingsModal + PluginManager stories pass with the new Keybindings section added |
-| settings.json merge/sanitize (theme/font/plugins) | passing | Probe phases + existing settings probe unaffected (isolated dirs) |
+| Previously broken behavior                        | Status  | Evidence                                                                                            |
+| ------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| Cmd/Ctrl+F search focus                           | passing | `app.search-notes` via dispatcher (AppActionFires story); legacy handler removed, same focus+select |
+| CodeMirror editing / undo-redo                    | passing | `useCodeMirror.ts` untouched (0 diffs vs base); Editor stories (incl. EmojiCompletion typing) pass  |
+| Toolbar markdown output                           | passing | MarkdownToolbar stories pass; `markdown-commands.test.ts` asserts identical wrap params/cursor      |
+| Settings modal (Theme/Font/Plugins)               | passing | SettingsModal + PluginManager stories pass with the new Keybindings section added                   |
+| settings.json merge/sanitize (theme/font/plugins) | passing | Probe phases + existing settings probe unaffected (isolated dirs)                                   |
 
 ## Test gaps
 

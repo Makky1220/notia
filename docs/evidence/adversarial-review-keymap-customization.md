@@ -20,10 +20,11 @@ The diff introduces a substantial keymap customization feature with unit tests, 
 **Line:** `const next = mergeSettings({ ...current, ...(typeof partial === 'object' && partial !== null ? partial : {}) });`
 
 **What can go wrong:**
-When a user makes multiple keymap changes over time (e.g., first sets `app.search-notes` to `ctrl+k`, then later sets `editor.bold` to `mod+b`), each `updateSettings({ keymap: {...} })` call spreads the *entire current keymap* and then overwrites it with the *new partial*. Previously set overrides that are not included in the new partial are **permanently lost**.
+When a user makes multiple keymap changes over time (e.g., first sets `app.search-notes` to `ctrl+k`, then later sets `editor.bold` to `mod+b`), each `updateSettings({ keymap: {...} })` call spreads the _entire current keymap_ and then overwrites it with the _new partial_. Previously set overrides that are not included in the new partial are **permanently lost**.
 
 **Why it is vulnerable:**
 The `mergeSettings` function calls `mergeKeymap(raw.keymap)`, which starts with an empty object `{}`. The object spread `...current, ...partial` in `updateSettings` replaces the entire `keymap` property rather than merging it additively. This means:
+
 - Session 1: User sets `app.search-notes` → `settings.json` has `{"keymap": {"app.search-notes": "ctrl+k"}}`
 - Session 2: User sets `editor.bold` → `updateSettings` spreads current + partial, but the spread overwrites `keymap` entirely, losing `app.search-notes`
 - Result: User's first keymap vanishes unexpectedly
@@ -34,7 +35,10 @@ The `mergeSettings` function calls `mergeKeymap(raw.keymap)`, which starts with 
 Revise `mergeKeymap` to merge with existing keymap rather than replacing:
 
 ```typescript
-function mergeKeymap(value: unknown, existing: Record<string, string> = {}): Record<string, string> {
+function mergeKeymap(
+  value: unknown,
+  existing: Record<string, string> = {},
+): Record<string, string> {
   if (typeof value !== 'object' || value === null) return existing;
   const result: Record<string, string> = { ...existing };
   for (const [actionId, raw] of Object.entries(
@@ -51,6 +55,7 @@ function mergeKeymap(value: unknown, existing: Record<string, string> = {}): Rec
 ```
 
 Then in `updateSettings`, pass the existing keymap:
+
 ```typescript
 const next = mergeSettings({
   ...current,
@@ -64,7 +69,10 @@ Actually, the cleaner fix is to modify `mergeSettings` to accept an existing key
 In `src/main/settings.ts`, change `mergeKeymap` to accept and merge with existing:
 
 ```typescript
-function mergeKeymap(value: unknown, existing: Record<string, string> = {}): Record<string, string> {
+function mergeKeymap(
+  value: unknown,
+  existing: Record<string, string> = {},
+): Record<string, string> {
   if (typeof value !== 'object' || value === null) return existing;
   const result: Record<string, string> = { ...existing };
   for (const [actionId, raw] of Object.entries(
@@ -81,8 +89,12 @@ function mergeKeymap(value: unknown, existing: Record<string, string> = {}): Rec
 ```
 
 And update `mergeSettings` to pass `current.keymap`:
+
 ```typescript
-export function mergeSettings(value: unknown, existingSettings?: AppSettings): AppSettings {
+export function mergeSettings(
+  value: unknown,
+  existingSettings?: AppSettings,
+): AppSettings {
   const raw =
     typeof value === 'object' && value !== null
       ? (value as Record<string, unknown>)
@@ -90,8 +102,12 @@ export function mergeSettings(value: unknown, existingSettings?: AppSettings): A
   const existingKeymap = existingSettings?.keymap ?? {};
   return {
     version: SETTINGS_VERSION,
-    notesFolder: typeof raw.notesFolder === 'string' ? raw.notesFolder : DEFAULT_SETTINGS.notesFolder,
-    themeId: typeof raw.themeId === 'string' ? raw.themeId : DEFAULT_SETTINGS.themeId,
+    notesFolder:
+      typeof raw.notesFolder === 'string'
+        ? raw.notesFolder
+        : DEFAULT_SETTINGS.notesFolder,
+    themeId:
+      typeof raw.themeId === 'string' ? raw.themeId : DEFAULT_SETTINGS.themeId,
     disabledPlugins: mergeStringArray(raw.disabledPlugins),
     fontSettings: mergeFontSettings(raw.fontSettings),
     keymap: mergeKeymap(raw.keymap, existingKeymap), // <-- merge instead of replace
@@ -100,13 +116,17 @@ export function mergeSettings(value: unknown, existingSettings?: AppSettings): A
 ```
 
 And update `updateSettings` to pass current settings:
+
 ```typescript
 export async function updateSettings(partial: unknown): Promise<AppSettings> {
   const current = (await loadSettings()) ?? DEFAULT_SETTINGS;
-  const next = mergeSettings({
-    ...current,
-    ...(typeof partial === 'object' && partial !== null ? partial : {}),
-  }, current); // pass current for mergeKeymap to use as base
+  const next = mergeSettings(
+    {
+      ...current,
+      ...(typeof partial === 'object' && partial !== null ? partial : {}),
+    },
+    current,
+  ); // pass current for mergeKeymap to use as base
   await saveSettings(next);
   return next;
 }
@@ -140,6 +160,7 @@ The `mergeKeymap` function only keeps entries where `KEYMAP_ACTION_IDS.has(actio
 
 **What can go wrong:**
 The `mod` modifier resolves to `metaKey` (Cmd on macOS) or `ctrlKey` (Ctrl elsewhere). This means default combos like `mod+shift+x` behave differently across platforms:
+
 - macOS: Cmd+Shift+X
 - Windows/Linux: Ctrl+Shift+X
 
@@ -154,9 +175,11 @@ it('matches ctrl to mod on other platforms', () => {
 
 **Why it is vulnerable:**
 The `needCtrl` calculation in `matchesCombo`:
+
 ```javascript
 const needCtrl = parsed.ctrl || (parsed.mod && !isMac);
 ```
+
 On non-mac platforms, `mod` alone implies `ctrl`, so `mod+shift+x` requires Ctrl+Shift+X. This is intentional per the plan (`mod` resolves to Cmd on macOS, Ctrl elsewhere), but it means the default keybindings are not cross-platform consistent.
 
 **Likely impact:** Medium — power users on multiple OSes may experience inconsistent behavior.
@@ -213,6 +236,7 @@ Redundant configuration. If one gets updated and the other doesn't, Storybook ma
 
 **Why it is vulnerable:**
 The Storybook config adds it in the `viteFinal` hook:
+
 ```javascript
 config.resolve.alias = [
   ...(config.resolve.alias ?? []),
@@ -222,6 +246,7 @@ config.resolve.alias = [
 ```
 
 The Electron Vite config adds it at the top level:
+
 ```javascript
 const sharedAlias = { '#shared': resolve('src/shared') };
 // ...
@@ -242,6 +267,7 @@ main: { resolve: { alias: sharedAlias } },
 
 **What can go wrong:**
 If the order of `KEYMAP_ACTIONS` in `src/shared/keymap-catalog.ts` changes (e.g., adding a new action or reordering), several story tests and the catalog invariants test will break. The catalog test checks:
+
 ```javascript
 expect(KEYMAP_ACTIONS.slice(0, 8).every((a) => a.scope === 'app')).toBe(true);
 expect(KEYMAP_ACTIONS.slice(8).every((a) => a.scope === 'editor')).toBe(true);
@@ -260,6 +286,7 @@ The catalog order is a de facto API. Any consumer (tests, UI, dispatcher) that d
 
 **Affected file:** `docs/evidence/keymap-persistence-probe.mts`
 **Verdict:** All 3 phases pass based on code inspection:
+
 - Phase 1: Sanitization + canonicalize on save (drops invalid combos, normalizes `meta+F` → `mod+f`, drops `???`, `123`, `bogus.action`)
 - Phase 2: Overrides survive app restart (readSettings restores persisted keymap)
 - Phase 3: Reset-all (`keymap: {}`) deletes entries and persists
@@ -270,11 +297,11 @@ The catalog order is a de facto API. Any consumer (tests, UI, dispatcher) that d
 
 ## 📋 SUMMARY OF FINDINGS
 
-| Severity | Count | Description |
-|----------|-------|-------------|
-| HIGH | 2 | Critical keymap merge bug in `updateSettings`; `mergeKeymap` replaces instead of merges |
-| MEDIUM | 3 | Platform-dependent default combos; backslash combo usability; comma combo conflicts |
-| LOW | 5 | System shortcut conflicts; alias duplication; catalog order dependence; storytest fragility; forward-compatibility |
+| Severity | Count | Description                                                                                                        |
+| -------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
+| HIGH     | 2     | Critical keymap merge bug in `updateSettings`; `mergeKeymap` replaces instead of merges                            |
+| MEDIUM   | 3     | Platform-dependent default combos; backslash combo usability; comma combo conflicts                                |
+| LOW      | 5     | System shortcut conflicts; alias duplication; catalog order dependence; storytest fragility; forward-compatibility |
 
 **Overall verdict:** The diff looks solid for a **fresh-start** scenario (new app install, first-time keymap setup). All static analysis passes, all 126 vitest tests pass, and the 3-phase e2e persistence probe passes. However, the **incremental update path has a critical bug** that will cause data loss for users who make multiple keymap changes over time. This is the highest-risk issue in the diff.
 

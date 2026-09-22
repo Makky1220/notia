@@ -8,33 +8,33 @@
 
 ## Spec compliance
 
-| Acceptance criterion | Status | Evidence |
-| -------------------- | ------ | -------- |
-| `list-daily-notes` IPC returns YYYY-MM-DD.md filenames | Verified | `src/main/index.ts:165-177` — regex filter + sort |
-| DailyCalendar renders month grid (7 cols, 5-6 rows) | Verified | `DailyCalendar.tsx:100-120` — grid-cols-7, cells array length |
-| Current month/year with prev/next navigation | Verified | `DailyCalendar.tsx:79-97` — goToPrevMonth/goToNextMonth, formatMonth |
-| Today highlighted | Verified | `DailyCalendar.tsx:113` — bg-app-accent conditional |
-| Dot indicator on dates with notes | Verified | `DailyCalendar.tsx:116-118` — accent dot span |
-| Click existing note opens it | Verified | `App.tsx:236-253` — handleCalendarSelectNote reads and opens tab |
-| Click empty date creates note | Verified | `App.tsx:255-282` — handleCalendarCreateDailyNote calls createDailyNoteForDate |
-| Calendar re-fetches on folderPath change | Verified | `DailyCalendar.tsx:63-67` — useEffect with fetchNoteDates |
-| Theme compliance | Verified | Uses app-accent, app-surface-hover, app-text-primary/secondary/muted CSS vars |
-| `pnpm run lint` passes | Verified | Static verify log shows oxlint pass |
-| `pnpm run build` succeeds | Verified | Build output shows successful compilation |
+| Acceptance criterion                                   | Status   | Evidence                                                                       |
+| ------------------------------------------------------ | -------- | ------------------------------------------------------------------------------ |
+| `list-daily-notes` IPC returns YYYY-MM-DD.md filenames | Verified | `src/main/index.ts:165-177` — regex filter + sort                              |
+| DailyCalendar renders month grid (7 cols, 5-6 rows)    | Verified | `DailyCalendar.tsx:100-120` — grid-cols-7, cells array length                  |
+| Current month/year with prev/next navigation           | Verified | `DailyCalendar.tsx:79-97` — goToPrevMonth/goToNextMonth, formatMonth           |
+| Today highlighted                                      | Verified | `DailyCalendar.tsx:113` — bg-app-accent conditional                            |
+| Dot indicator on dates with notes                      | Verified | `DailyCalendar.tsx:116-118` — accent dot span                                  |
+| Click existing note opens it                           | Verified | `App.tsx:236-253` — handleCalendarSelectNote reads and opens tab               |
+| Click empty date creates note                          | Verified | `App.tsx:255-282` — handleCalendarCreateDailyNote calls createDailyNoteForDate |
+| Calendar re-fetches on folderPath change               | Verified | `DailyCalendar.tsx:63-67` — useEffect with fetchNoteDates                      |
+| Theme compliance                                       | Verified | Uses app-accent, app-surface-hover, app-text-primary/secondary/muted CSS vars  |
+| `pnpm run lint` passes                                 | Verified | Static verify log shows oxlint pass                                            |
+| `pnpm run build` succeeds                              | Verified | Build output shows successful compilation                                      |
 
 ## Static analysis
 
-| Command | Result | Notes |
-| ------- | ------ | ----- |
-| `oxlint` | Pass | No lint errors |
-| `tsc --noEmit` | Pass | No TypeScript errors |
+| Command        | Result | Notes                |
+| -------------- | ------ | -------------------- |
+| `oxlint`       | Pass   | No lint errors       |
+| `tsc --noEmit` | Pass   | No TypeScript errors |
 
 ## Documentation drift
 
-| Doc / contract | In sync? | Notes |
-| -------------- | -------- | ----- |
-| `src/preload/index.d.ts` types | Yes | listDailyNotes and createDailyNoteForDate match IPC handlers |
-| `src/preload/index.ts` bridge | Yes | Exposes correct IPC channel names |
+| Doc / contract                 | In sync? | Notes                                                        |
+| ------------------------------ | -------- | ------------------------------------------------------------ |
+| `src/preload/index.d.ts` types | Yes      | listDailyNotes and createDailyNoteForDate match IPC handlers |
+| `src/preload/index.ts` bridge  | Yes      | Exposes correct IPC channel names                            |
 
 ## Observational checks
 

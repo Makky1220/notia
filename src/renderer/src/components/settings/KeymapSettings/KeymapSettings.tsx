@@ -176,55 +176,55 @@ export const KeymapSettings = ({
             {group.title}
           </p>
           <div className="flex flex-col gap-1.5">
-            {KEYMAP_ACTIONS.filter((action) => action.scope === group.scope).map(
-              (action) => {
-                const recording = recordingId === action.id;
-                const isCustom = action.id in overrides;
-                return (
-                  <div
-                    key={action.id}
-                    className={`flex items-center gap-2 rounded-md border px-3 py-2 ${
-                      recording
-                        ? 'border-app-accent bg-app-selection'
-                        : 'border-app-border bg-app-surface'
-                    }`}
+            {KEYMAP_ACTIONS.filter(
+              (action) => action.scope === group.scope,
+            ).map((action) => {
+              const recording = recordingId === action.id;
+              const isCustom = action.id in overrides;
+              return (
+                <div
+                  key={action.id}
+                  className={`flex items-center gap-2 rounded-md border px-3 py-2 ${
+                    recording
+                      ? 'border-app-accent bg-app-selection'
+                      : 'border-app-border bg-app-surface'
+                  }`}
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm text-app-text-primary">
+                    {action.label}
+                  </span>
+                  {recording && (
+                    <span className="shrink-0 text-xs text-app-text-secondary">
+                      Press a key… (Esc to cancel, Backspace to reset)
+                    </span>
+                  )}
+                  {!recording && isCustom && (
+                    <span className="shrink-0 rounded bg-app-hover-strong px-1.5 py-0.5 text-[10px] text-app-text-secondary">
+                      custom
+                    </span>
+                  )}
+                  <span className="shrink-0 rounded border border-app-border-strong bg-app-surface px-1.5 py-0.5 font-mono text-xs text-app-text-secondary">
+                    {formatCombo(effective[action.id], { mac: IS_MAC })}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => startRecording(action.id)}
                   >
-                    <span className="min-w-0 flex-1 truncate text-sm text-app-text-primary">
-                      {action.label}
-                    </span>
-                    {recording && (
-                      <span className="shrink-0 text-xs text-app-text-secondary">
-                        Press a key… (Esc to cancel, Backspace to reset)
-                      </span>
-                    )}
-                    {!recording && isCustom && (
-                      <span className="shrink-0 rounded bg-app-hover-strong px-1.5 py-0.5 text-[10px] text-app-text-secondary">
-                        custom
-                      </span>
-                    )}
-                    <span className="shrink-0 rounded border border-app-border-strong bg-app-surface px-1.5 py-0.5 font-mono text-xs text-app-text-secondary">
-                      {formatCombo(effective[action.id], { mac: IS_MAC })}
-                    </span>
+                    Change
+                  </Button>
+                  {isCustom && (
                     <Button
                       size="sm"
-                      variant="secondary"
-                      onClick={() => startRecording(action.id)}
+                      variant="ghost"
+                      onClick={() => resetAction(action.id)}
                     >
-                      Change
+                      Reset
                     </Button>
-                    {isCustom && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => resetAction(action.id)}
-                      >
-                        Reset
-                      </Button>
-                    )}
-                  </div>
-                );
-              },
-            )}
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       ))}
