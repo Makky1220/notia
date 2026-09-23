@@ -1,49 +1,54 @@
 import { ElectronAPI } from '@electron-toolkit/preload';
 
-export interface NoteFile {
+export interface NoteMeta {
+  id: string;
+  title: string;
+  folderId: string | null;
+  updatedAt: number;
+}
+
+export interface Note extends NoteMeta {
+  content: string;
+  createdAt: number;
+}
+
+export interface FolderMeta {
+  id: string;
   name: string;
-  path: string;
+  parentId: string | null;
 }
 
-export interface TreeNode {
-  name: string;
-  path: string;
-  type: 'file' | 'folder';
-  children?: TreeNode[];
+export interface Folder extends FolderMeta {
+  createdAt: number;
+  updatedAt: number;
 }
 
-export interface NoteSearchResult {
-  name: string;
-  path: string;
-  folder: string;
-}
+type TreeItemBase = { id: string; name: string };
+export type TreeItem =
+  | (TreeItemBase & {
+      type: 'folder';
+      parentId: string | null;
+      children: TreeItem[];
+    })
+  | (TreeItemBase & {
+      type: 'note';
+      title: string;
+      folderId: string | null;
+      updatedAt: number;
+    });
 
-export interface GitChange {
-  path: string;
-  status: string;
-}
-
-export interface GitStatusResult {
-  isRepo: boolean;
-  branch?: string;
-  staged?: GitChange[];
-  unstaged?: GitChange[];
-  conflicted?: GitChange[];
-  untracked?: string[];
-  ahead?: number;
-  behind?: number;
-  hasRemote?: boolean;
-  currentRemoteUrl?: string;
+export interface SearchResult {
+  id: string;
+  title: string;
+  folderId: string | null;
+  snippet: string;
 }
 
 export interface EditorTab {
   id: string;
-  type: 'note' | 'diff';
-  note?: TreeNode;
-  content?: string;
-  diffFilePath?: string;
-  diffStaged?: boolean;
-  diffContent?: string;
+  type: 'note';
+  note: NoteMeta;
+  content: string;
 }
 
 export type ViewMode = 'editor' | 'split' | 'preview';
@@ -55,8 +60,6 @@ export interface SettingsFont {
 }
 
 export interface AppSettings {
-  version: number;
-  notesFolder: string;
   themeId: string;
   disabledPlugins: string[];
   fontSettings: SettingsFont;
@@ -67,51 +70,32 @@ declare global {
   interface Window {
     electron: ElectronAPI;
     api: {
-      readSettings: () => Promise<AppSettings | null>;
+      readSettings: () => Promise<AppSettings>;
       updateSettings: (
         partial: Record<string, unknown>,
       ) => Promise<AppSettings>;
-      selectFolder: () => Promise<{
-        folderPath: string;
-        files: NoteFile[];
-      } | null>;
-      readNote: (path: string) => Promise<string>;
-      createNote: (folderPath: string, title: string) => Promise<NoteFile>;
-      saveNote: (path: string, content: string) => Promise<boolean>;
-      deleteNote: (path: string) => Promise<boolean>;
-      renameNote: (oldPath: string, newPath: string) => Promise<NoteFile>;
+      getTree: () => Promise<TreeItem[]>;
+      createNote: (input?: {
+        title?: string;
+        folderId?: string | null;
+      }) => Promise<Note>;
+      readNote: (id: string) => Promise<Note | null>;
+      saveNote: (id: string, content: string) => Promise<Note | null>;
+      renameNote: (id: string, title: string) => Promise<Note | null>;
+      deleteNote: (id: string) => Promise<boolean>;
+      createFolder: (input?: {
+        name?: string;
+        parentId?: string | null;
+      }) => Promise<Folder>;
+      renameFolder: (id: string, name: string) => Promise<Folder | null>;
+      deleteFolder: (id: string) => Promise<string[]>;
+      searchNotes: (query: string) => Promise<SearchResult[]>;
+      listDailyNotes: () => Promise<string[]>;
+      getOrCreateDailyNote: (dateStr?: string) => Promise<{
+        note: Note;
+        created: boolean;
+      }>;
       resizeWindow: (width: number, height: number) => Promise<void>;
-      readDirectoryTree: (dirPath: string) => Promise<TreeNode[]>;
-      searchNotes: (
-        folderPath: string,
-        query: string,
-      ) => Promise<NoteSearchResult[]>;
-      createFolder: (
-        parentPath: string,
-        folderName: string,
-      ) => Promise<TreeNode>;
-      listDailyNotes: (folderPath: string) => Promise<string[]>;
-      createDailyNoteForDate: (
-        folderPath: string,
-        dateStr: string,
-      ) => Promise<NoteFile>;
-      createDailyNote: (folderPath: string) => Promise<NoteFile>;
-      deleteFolder: (folderPath: string) => Promise<boolean>;
-      renameFolder: (oldPath: string, newName: string) => Promise<TreeNode>;
-      gitCheck: (folderPath: string) => Promise<boolean>;
-      gitInit: (folderPath: string) => Promise<boolean>;
-      gitStatus: (folderPath: string) => Promise<GitStatusResult>;
-      gitAdd: (folderPath: string, files: string[]) => Promise<boolean>;
-      gitUnstage: (folderPath: string, files: string[]) => Promise<boolean>;
-      gitCommit: (folderPath: string, message: string) => Promise<boolean>;
-      gitPush: (folderPath: string) => Promise<boolean | { error: string }>;
-      gitPull: (folderPath: string) => Promise<boolean>;
-      gitAddRemote: (folderPath: string, url: string) => Promise<boolean>;
-      gitDiff: (
-        folderPath: string,
-        file: string,
-        staged?: boolean,
-      ) => Promise<string>;
     };
   }
 }
