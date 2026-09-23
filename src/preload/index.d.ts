@@ -56,6 +56,19 @@ export interface DailyNoteEntry {
   noteId: string;
 }
 
+export interface ImportSummary {
+  imported: number;
+  skipped: number;
+  failed: number;
+  errors: string[];
+}
+
+export interface ExportSummary {
+  exported: number;
+  skipped: number;
+  errors: string[];
+}
+
 export type ViewMode = 'editor' | 'split' | 'preview';
 
 export interface SettingsFont {
@@ -100,6 +113,8 @@ declare global {
         note: Note;
         created: boolean;
       }>;
+      importMarkdown: () => Promise<ImportSummary | null>;
+      exportMarkdown: () => Promise<ExportSummary | null>;
       resizeWindow: (width: number, height: number) => Promise<void>;
     };
   }

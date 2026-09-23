@@ -104,6 +104,20 @@ function App() {
   >({});
   const [isKeymapCapturing, setIsKeymapCapturing] = useState(false);
   const [saveRequest, setSaveRequest] = useState(0);
+  const [actionStatus, setActionStatus] = useState<string | null>(null);
+  const actionStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  const flashStatus = useCallback((message: string) => {
+    setActionStatus(message);
+    if (actionStatusTimerRef.current)
+      clearTimeout(actionStatusTimerRef.current);
+    actionStatusTimerRef.current = setTimeout(
+      () => setActionStatus(null),
+      5000,
+    );
+  }, []);
 
   const effectiveKeymap = useMemo(
     () => resolveKeymap(keymapOverrides),
@@ -310,6 +324,22 @@ function App() {
     });
   }, []);
 
+  const handleImportMarkdown = useCallback(async () => {
+    const result = await window.api.importMarkdown();
+    if (!result) return;
+    await refreshTree();
+    const message = result.failed
+      ? `Imported ${result.imported}, skipped ${result.skipped} (${result.failed} failed)`
+      : `Imported ${result.imported}, skipped ${result.skipped}`;
+    flashStatus(message);
+  }, [refreshTree, flashStatus]);
+
+  const handleExportMarkdown = useCallback(async () => {
+    const result = await window.api.exportMarkdown();
+    if (!result) return;
+    flashStatus(`Exported ${result.exported}, skipped ${result.skipped}`);
+  }, [flashStatus]);
+
   const handleSelectTheme = useCallback((id: string) => {
     setThemeId(id);
   }, []);
@@ -338,6 +368,13 @@ function App() {
     // Never leave the dispatcher disabled when the settings UI closes.
     if (!isSettingsOpen) setIsKeymapCapturing(false);
   }, [isSettingsOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (actionStatusTimerRef.current)
+        clearTimeout(actionStatusTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const query = searchQuery.trim();
@@ -425,6 +462,9 @@ function App() {
         onDeleteNode={handleDeleteNode}
         onRenameNode={handleRenameNode}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onImportMarkdown={handleImportMarkdown}
+        onExportMarkdown={handleExportMarkdown}
+        statusMessage={actionStatus}
         expandedFolders={expandedFolders}
         onToggleFolder={handleToggleFolder}
         dailyNotes={dailyNotes}

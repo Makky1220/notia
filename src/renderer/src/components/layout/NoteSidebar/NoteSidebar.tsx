@@ -9,6 +9,8 @@ import {
   X,
   FolderOpen,
   FileText,
+  FileInput,
+  FileOutput,
 } from 'lucide-react';
 import {
   type DailyNoteEntry,
@@ -35,6 +37,9 @@ interface Props {
   onDeleteNode: (node: TreeItem) => void;
   onRenameNode: (node: TreeItem, newName: string) => void;
   onOpenSettings: () => void;
+  onImportMarkdown: () => void;
+  onExportMarkdown: () => void;
+  statusMessage: string | null;
   expandedFolders: Set<string>;
   onToggleFolder: (id: string) => void;
   dailyNotes: DailyNoteEntry[];
@@ -60,6 +65,9 @@ export const NoteSidebar = ({
   onDeleteNode,
   onRenameNode,
   onOpenSettings,
+  onImportMarkdown,
+  onExportMarkdown,
+  statusMessage,
   expandedFolders,
   onToggleFolder,
   dailyNotes,
@@ -268,8 +276,24 @@ export const NoteSidebar = ({
           <div className="flex items-center gap-1">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 px-1 text-[10px] text-app-text-muted">
               <FileText size={12} className="shrink-0" />
-              <span className="truncate">Local notes</span>
+              <span className="truncate">{statusMessage ?? 'Local notes'}</span>
             </div>
+            <Button
+              variant="icon"
+              size="sm"
+              onClick={onImportMarkdown}
+              title="Import Markdown folder"
+            >
+              <FileInput size={16} />
+            </Button>
+            <Button
+              variant="icon"
+              size="sm"
+              onClick={onExportMarkdown}
+              title="Export Markdown folder"
+            >
+              <FileOutput size={16} />
+            </Button>
             <Button
               variant="icon"
               size="sm"

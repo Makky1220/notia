@@ -1,9 +1,13 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron';
+import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron';
 import { join } from 'path';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
 import { getDatabase } from './db/database';
 import * as repo from './db/repositories';
+import {
+  exportMarkdownDirectory,
+  importMarkdownDirectory,
+} from './import-export';
 
 function createWindow(): void {
   // ---- settings (synced app preferences, stored in SQLite) ----
@@ -83,6 +87,29 @@ function createWindow(): void {
   ipcMain.handle('daily:get-or-create', async (_, dateStr?: string) => {
     const day = dateStr ?? new Date().toISOString().split('T')[0];
     return repo.getOrCreateDailyNote(getDatabase(), day);
+  });
+
+  // ---- import / export ----
+  ipcMain.handle('import:markdown', async () => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) return null;
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Import Markdown folder',
+      properties: ['openDirectory'],
+    });
+    if (result.canceled || !result.filePaths[0]) return null;
+    return importMarkdownDirectory(getDatabase(), result.filePaths[0]);
+  });
+
+  ipcMain.handle('export:markdown', async () => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) return null;
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Export Markdown folder',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (result.canceled || !result.filePaths[0]) return null;
+    return exportMarkdownDirectory(getDatabase(), result.filePaths[0]);
   });
 
   // ---- window ----

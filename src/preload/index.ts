@@ -24,6 +24,8 @@ const api = {
   listDailyNotes: () => ipcRenderer.invoke('daily:list'),
   getOrCreateDailyNote: (dateStr?: string) =>
     ipcRenderer.invoke('daily:get-or-create', dateStr),
+  importMarkdown: () => ipcRenderer.invoke('import:markdown'),
+  exportMarkdown: () => ipcRenderer.invoke('export:markdown'),
   resizeWindow: (width: number, height: number) =>
     ipcRenderer.invoke('resize-window', width, height),
 };
