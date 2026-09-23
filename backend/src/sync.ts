@@ -136,7 +136,8 @@ async function upsertRow(
          content = excluded.content,
          created_at = excluded.created_at,
          updated_at = excluded.updated_at,
-         deleted_at = excluded.deleted_at`,
+         deleted_at = excluded.deleted_at
+       WHERE notes.user_id = excluded.user_id`,
       [
         r.id,
         userId,
@@ -158,7 +159,8 @@ async function upsertRow(
          parent_id = excluded.parent_id,
          created_at = excluded.created_at,
          updated_at = excluded.updated_at,
-         deleted_at = excluded.deleted_at`,
+         deleted_at = excluded.deleted_at
+       WHERE folders.user_id = excluded.user_id`,
       [
         r.id,
         userId,
@@ -204,6 +206,16 @@ export async function pushChanges(
 
   for (const send of rows) {
     if (!isValidRow(send)) continue;
+    // 分離保証: 他ユーザーが id を所有している行は受け付けない（内容も返さない）。
+    // settings は PK (user_id, id) で構造的に分離済みのため対象外。
+    if (send.entity !== 'settings') {
+      const ownerRes = await db.run(
+        `SELECT user_id FROM ${TABLE_BY_ENTITY[send.entity]} WHERE id = ? LIMIT 1`,
+        [send.row.id],
+      );
+      const owner = ownerRes.rows[0]?.user_id;
+      if (owner != null && String(owner) !== userId) continue;
+    }
     const existing = await selectRow(db, send.entity, send.row.id, userId);
     if (lwwOursWins(send.row, existing)) {
       await upsertRow(db, userId, send.entity, send.row);

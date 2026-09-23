@@ -42,7 +42,7 @@ function bind(selector: string, provider: 'google' | 'github'): void {
   });
 }
 
-googleBtn && bind('#google', 'google');
-githubBtn && bind('#github', 'github');
+if (googleBtn) bind('#google', 'google');
+if (githubBtn) bind('#github', 'github');
 
 showManualCode();
