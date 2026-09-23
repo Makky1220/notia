@@ -48,6 +48,14 @@ export default defineConfig({
           include: ['src/**/*.test.ts'],
         },
       },
+      {
+        extends: true,
+        test: {
+          name: 'backend',
+          environment: 'node',
+          include: ['backend/src/**/*.test.ts'],
+        },
+      },
     ],
   },
 });

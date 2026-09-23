@@ -1,0 +1,27 @@
+{
+  "name": "@note-app/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.web.json",
+    "web:build": "vite build -c web/vite.config.ts",
+    "web:dev": "vite -c web/vite.config.ts"
+  },
+  "dependencies": {
+    "@better-auth/electron": "^1.7.5",
+    "@libsql/client": "^0.18.0",
+    "@libsql/kysely-libsql": "^0.4.1",
+    "better-auth": "^1.7.5",
+    "hono": "^4.13.8",
+    "kysely": "^0.29.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260922.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0",
+    "wrangler": "^4.136.2"
+  }
+}

@@ -1,0 +1,19 @@
+# Cloudflare Workers 同期 API 用の環境変数
+# ローカル開発時はこのファイルを backend/.dev.vars にコピーして値を埋める。
+# (wrangler.toml の [vars] は BASE_URL のみ。残りはシークレット扱いで .dev.vars に置く)
+
+# Turso (https://turso.tech) の DB URL とトークン
+TURSO_URL=libsql://your-database-name.turso.io
+TURSO_AUTH_TOKEN=your-turso-auth-token
+
+# Better Auth の署名シークレット (例: openssl rand -base64 32)
+BETTER_AUTH_SECRET=replace-with-random-base64
+
+# OAuth (取得方法は Google Cloud Console / GitHub OAuth Apps を参照)
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+
+# 開発時: http://localhost:8787 (wrangler dev のデフォルト)
+BASE_URL=http://localhost:8787
