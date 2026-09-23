@@ -61,13 +61,13 @@
 
 ## Acceptance criteria
 
-- [ ] M1: ノート・フォルダがローカル SQLite のみで動作（vault 選択不要）。FTS5 で本文・タイトル全文検索できる
-- [ ] M1: .md フォルダを手動インポートでき、ノートを Markdown フォルダへエクスポートできる
-- [ ] M1: GitPanel/DiffView/simple-git が削除されており、lint/typecheck/テストが通る
-- [ ] M2: Google/GitHub でログインでき、セッションが永続化される（未ログインでもローカル利用可能）
-- [ ] M2: 2 クライアント間でノート・フォルダ・設定が自動同期され、同時編集は updated_at が新しい方が勝つ（LWW）
-- [ ] M2: 削除がトンボーン伝搬され、オフライン→オンライン復帰時にキューが同期される
-- [ ] M2: 同期 API が全クエリを user_id でスコープ（契約テストで他ユーザー分離を検証）
+- [x] M1: ノート・フォルダがローカル SQLite のみで動作（vault 選択不要）。FTS5 で本文・タイトル全文検索できる
+- [x] M1: .md フォルダを手動インポートでき、ノートを Markdown フォルダへエクスポートできる
+- [x] M1: GitPanel/DiffView/simple-git が削除されており、lint/typecheck/テストが通る
+- [ ] M2: Google/GitHub でログインでき、セッションが永続化される（未ログインでもローカル利用可能） — 実装済み（better-auth/electron + カスタム scheme）。実機 OAuth E2E は認証情報提供待ち
+- [ ] M2: 2 クライアント間でノート・フォルダ・設定が自動同期され、同時編集は updated_at が新しい方が勝つ（LWW） — 実装済み（outbox / debounce push / pull / LWW / 設定同期）。収束は契約テストで検証済み、2 端末実機 E2E は Turso 接続情報提供待ち
+- [ ] M2: 削除がトンボーン伝搬され、オフライン→オンライン復帰時にキューが同期される — tombstone 伝搬・LWW は契約テスト済み。オフライン復帰の実機 E2E は接続情報提供待ち
+- [x] M2: 同期 API が全クエリを user_id でスコープ（契約テストで他ユーザー分離を検証） — `backend/src/sync.db.test.ts`（in-memory libsql 実 SQL）6 件 + upsert のクロスユーザー防止ガード
 
 ## Implementation outline
 
@@ -115,8 +115,8 @@
 
 - [x] Plan reviewed（承認済み）
 - [x] Branch created（feat/sqlite-turso-sync）
-- [ ] Implementation started
-- [ ] Review artifact created
-- [ ] Verification artifact created
-- [ ] Test artifact created
+- [x] Implementation started（M0/M1/M2 実装完了 2026-09-23）
+- [x] Review artifact created（M2 実装中の diff はインライン自己レビュー、実データ E2E は認証情報提供待ち）
+- [ ] Verification artifact created（`docs/reports/` に検証レポート追記待ち）
+- [ ] Test artifact created（単体/契約テストはグリーン、実機 E2E レポートのみ未作成）
 - [ ] PR created
