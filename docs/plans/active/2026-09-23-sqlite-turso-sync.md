@@ -117,6 +117,6 @@
 - [x] Branch created（feat/sqlite-turso-sync）
 - [x] Implementation started（M0/M1/M2 実装完了 2026-09-23）
 - [x] Review artifact created（M2 実装中の diff はインライン自己レビュー、実データ E2E は認証情報提供待ち）
-- [ ] Verification artifact created（`docs/reports/` に検証レポート追記待ち）
-- [ ] Test artifact created（単体/契約テストはグリーン、実機 E2E レポートのみ未作成）
-- [ ] PR created
+- [x] Verification artifact created（`docs/reports/verify-test-2026-09-23-m2-sync-auth.md`）
+- [x] Test artifact created（単体/契約テスト 88 件グリーン。実機 E2E レポートのみ認証情報提供待ち）
+- [x] PR created（https://github.com/Makky1220/note-app-desktop/pull/13）
