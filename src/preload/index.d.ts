@@ -84,6 +84,48 @@ export interface AppSettings {
   keymap: Record<string, string>;
 }
 
+// ---- sync (M2.3) ----
+
+export type SyncState =
+  | 'signed-out'
+  | 'idle'
+  | 'syncing'
+  | 'offline'
+  | 'error';
+
+export interface SyncStatus {
+  state: SyncState;
+  accountName: string | null;
+  signedInAsEmail: string | null;
+  lastSyncedAt: number | null;
+  error: string | null;
+}
+
+// ---- auth (Better Auth electron bridges, exposed by @better-auth/electron) ----
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  image?: string | null;
+  [key: string]: unknown;
+}
+
+export interface ElectronAuthBridges {
+  getUser: () => Promise<AuthUser | null>;
+  requestAuth: (options?: { provider?: string }) => Promise<void>;
+  signOut: () => Promise<void>;
+  authenticate: (data: { token: string }) => Promise<void>;
+  onAuthenticated: (
+    callback: (user: AuthUser) => void,
+  ) => () => void;
+  onUserUpdated: (
+    callback: (user: AuthUser | null) => void,
+  ) => () => void;
+  onAuthError: (callback: (error: unknown) => void) => () => void;
+}
+
 declare global {
   interface Window {
     electron: ElectronAPI;
@@ -116,6 +158,28 @@ declare global {
       importMarkdown: () => Promise<ImportSummary | null>;
       exportMarkdown: () => Promise<ExportSummary | null>;
       resizeWindow: (width: number, height: number) => Promise<void>;
+      // sync / auth
+      getSyncStatus: () => Promise<SyncStatus>;
+      pullNow: () => Promise<SyncStatus>;
+      notifyAuthChanged: (user: AuthUser | null) => Promise<void>;
+      onSyncStatus: (
+        callback: (status: SyncStatus) => void,
+      ) => () => void;
+      onSyncSettingsChanged: (
+        callback: (settings: AppSettings) => void,
+      ) => () => void;
+      onSyncNotesChanged: (
+        callback: (noteIds: string[]) => void,
+      ) => () => void;
     };
+    // Better Auth electron bridges (exposed directly on window by
+    // setupRenderer in preload)
+    getUser: ElectronAuthBridges['getUser'];
+    requestAuth: ElectronAuthBridges['requestAuth'];
+    signOut: ElectronAuthBridges['signOut'];
+    authenticate: ElectronAuthBridges['authenticate'];
+    onAuthenticated: ElectronAuthBridges['onAuthenticated'];
+    onUserUpdated: ElectronAuthBridges['onUserUpdated'];
+    onAuthError: ElectronAuthBridges['onAuthError'];
   }
 }

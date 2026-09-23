@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { electronAPI } from '@electron-toolkit/preload';
+import { setupRenderer } from '@better-auth/electron/preload';
 
 // Custom APIs for renderer
 const api = {
@@ -28,6 +29,31 @@ const api = {
   exportMarkdown: () => ipcRenderer.invoke('export:markdown'),
   resizeWindow: (width: number, height: number) =>
     ipcRenderer.invoke('resize-window', width, height),
+
+  // ---- sync / auth (M2.3) ----
+  getSyncStatus: () => ipcRenderer.invoke('sync:get-status'),
+  pullNow: () => ipcRenderer.invoke('sync:pull'),
+  notifyAuthChanged: (user: unknown) =>
+    ipcRenderer.invoke('auth:user-changed', user),
+  onSyncStatus: (callback: (status: unknown) => void) => {
+    const listener = (_event: unknown, status: unknown): void =>
+      callback(status);
+    ipcRenderer.on('sync:status', listener);
+    return () => ipcRenderer.removeListener('sync:status', listener);
+  },
+  onSyncSettingsChanged: (callback: (settings: unknown) => void) => {
+    const listener = (_event: unknown, settings: unknown): void =>
+      callback(settings);
+    ipcRenderer.on('sync:settings-changed', listener);
+    return () =>
+      ipcRenderer.removeListener('sync:settings-changed', listener);
+  },
+  onSyncNotesChanged: (callback: (noteIds: unknown) => void) => {
+    const listener = (_event: unknown, noteIds: unknown): void =>
+      callback(noteIds);
+    ipcRenderer.on('sync:notes-changed', listener);
+    return () => ipcRenderer.removeListener('sync:notes-changed', listener);
+  },
 };
 
 // Use `contextBridge` APIs to expose Electron APIs to
@@ -37,6 +63,7 @@ if (process.contextIsolated) {
   try {
     contextBridge.exposeInMainWorld('electron', electronAPI);
     contextBridge.exposeInMainWorld('api', api);
+    setupRenderer();
   } catch (error) {
     console.error(error);
   }
@@ -45,4 +72,5 @@ if (process.contextIsolated) {
   window.electron = electronAPI;
   // @ts-ignore (define in dts)
   window.api = api;
+  setupRenderer();
 }

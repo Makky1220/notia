@@ -8,6 +8,7 @@ import {
   exportMarkdownDirectory,
   importMarkdownDirectory,
 } from './import-export';
+import { authClient, PROTOCOL_SCHEME } from './auth/auth-client';
 
 function createWindow(): void {
   // ---- settings (synced app preferences, stored in SQLite) ----
@@ -163,7 +164,15 @@ function createWindow(): void {
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
   // Set app user model id for windows
-  electronApp.setAppUserModelId('com.electron');
+  electronApp.setAppUserModelId('com.note-app.app');
+
+  // ---- auth (Better Auth + Electron) ----
+  // カスタムスキーム (com.note-app.app://) を OS に登録し、
+  // OAuth 完了後のディープリンク復帰を有効化する。
+  app.setAsDefaultProtocolClient(PROTOCOL_SCHEME);
+  authClient.setupMain({
+    getWindow: () => BrowserWindow.getAllWindows()[0],
+  });
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
