@@ -51,6 +51,11 @@ export interface EditorTab {
   content: string;
 }
 
+export interface DailyNoteEntry {
+  date: string;
+  noteId: string;
+}
+
 export type ViewMode = 'editor' | 'split' | 'preview';
 
 export interface SettingsFont {

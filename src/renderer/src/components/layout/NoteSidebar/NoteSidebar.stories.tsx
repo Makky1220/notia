@@ -5,7 +5,6 @@ import { createRef, useState, type ComponentProps } from 'react';
 import { NoteSidebar } from './NoteSidebar';
 import {
   mockFolderTree,
-  mockGitStatus,
   mockSearchResults,
   mockSelectedNote,
 } from '../../__fixtures__/mock-data';
@@ -33,8 +32,7 @@ type Story = StoryObj<typeof meta>;
 const baseArgs = {
   isOpen: true,
   onClose: fn(),
-  folderPath: '/Users/demo/notes',
-  folderTree: mockFolderTree,
+  tree: mockFolderTree,
   selectedNote: mockSelectedNote,
   onSelectNote: fn(),
   onCreateNote: fn(),
@@ -42,21 +40,10 @@ const baseArgs = {
   onCreateDailyNote: fn(),
   onDeleteNode: fn(),
   onRenameNode: fn(),
-  onChangeFolder: fn(),
   onOpenSettings: fn(),
-  expandedFolders: new Set(['/notes/projects']),
+  expandedFolders: new Set(['folder-projects']),
   onToggleFolder: fn(),
-  gitStatus: mockGitStatus,
-  isGitRepo: true,
-  onGitInit: fn(),
-  onGitStage: fn(),
-  onGitUnstage: fn(),
-  onGitCommit: fn(),
-  onGitPush: fn(),
-  onGitPull: fn(),
-  onGitAddRemote: fn(),
-  onOpenDiff: fn(),
-  onRefreshGitStatus: fn(),
+  dailyNotes: [{ date: '2026-08-21', noteId: 'note-2026-08-21' }],
   onCalendarSelectNote: fn(),
   onCalendarCreateDailyNote: fn(),
   searchQuery: '',
@@ -73,10 +60,10 @@ export const FileTab: Story = {
   },
 };
 
-export const GitTab: Story = {
+export const CalendarTab: Story = {
   args: {
     ...baseArgs,
-    sidebarTab: 'git',
+    sidebarTab: 'calendar',
     onSidebarTabChange: fn(),
   },
 };
@@ -86,7 +73,7 @@ export const EmptyTree: Story = {
     ...baseArgs,
     sidebarTab: 'file',
     onSidebarTabChange: fn(),
-    folderTree: [],
+    tree: [],
     selectedNote: null,
   },
 };
@@ -115,13 +102,10 @@ export const SearchResults: Story = {
   },
   play: async ({ canvas, args }) => {
     expect(canvas.getByText('note-app')).toBeTruthy();
-    expect(canvas.getByText('projects/ideas')).toBeTruthy();
     await userEvent.click(canvas.getByText('note-app'));
-    expect(args.onSelectNote).toHaveBeenCalledWith({
-      name: 'note-app',
-      path: '/notes/projects/note-app.md',
-      type: 'file',
-    });
+    expect(args.onSelectNote).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'note-note-app', type: 'note' }),
+    );
   },
 };
 

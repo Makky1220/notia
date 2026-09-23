@@ -5,14 +5,13 @@ import { type EditorTab, type ViewMode } from '#preload/index.d';
 import { Editor } from '../Editor';
 import { MarkdownToolbar } from '../MarkdownToolbar';
 import { Preview } from '../Preview';
-import { DiffView } from '../../git/DiffView';
 
 interface Props {
   activeTab: EditorTab | null;
   viewMode: ViewMode;
   onContentChange: (tabId: string, content: string) => void;
   onSave: (tabId: string, content: string) => void;
-  onRename: (notePath: string, newTitle: string) => void;
+  onRename: (noteId: string, newTitle: string) => void;
   onViewModeChange: (mode: ViewMode) => void;
   saveRequest?: number;
   onEditorViewReady?: (view: EditorView) => void;
@@ -47,8 +46,8 @@ export const MarkdownEditor = ({
   const lastSaveRequestRef = useRef(0);
 
   useEffect(() => {
-    setEditingTitle(activeTab?.note?.name ?? '');
-  }, [activeTab?.note?.name]);
+    setEditingTitle(activeTab?.note?.title ?? '');
+  }, [activeTab?.note?.title]);
 
   useEffect(() => {
     return () => {
@@ -69,10 +68,10 @@ export const MarkdownEditor = ({
 
   const handleTitleBlur = useCallback(() => {
     if (!activeTab || activeTab.type !== 'note' || !activeTab.note) return;
-    if (editingTitle.trim() && editingTitle !== activeTab.note.name) {
-      onRename(activeTab.note.path, editingTitle.trim());
+    if (editingTitle.trim() && editingTitle !== activeTab.note.title) {
+      onRename(activeTab.note.id, editingTitle.trim());
     } else {
-      setEditingTitle(activeTab.note.name);
+      setEditingTitle(activeTab.note.title);
     }
   }, [activeTab, editingTitle, onRename]);
 
@@ -216,17 +215,6 @@ export const MarkdownEditor = ({
     return (
       <div className="flex h-full items-center justify-center bg-app-bg text-app-text-muted">
         Please select a note
-      </div>
-    );
-  }
-
-  if (activeTab.type === 'diff') {
-    return (
-      <div className="flex h-full bg-app-bg">
-        <DiffView
-          diffContent={activeTab.diffContent ?? ''}
-          filePath={activeTab.diffFilePath ?? ''}
-        />
       </div>
     );
   }

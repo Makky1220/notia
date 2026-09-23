@@ -1,4 +1,4 @@
-import { Menu, X, FileText, GitCompare } from 'lucide-react';
+import { Menu, X, FileText } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { type EditorTab } from '#preload/index.d';
 
@@ -58,16 +58,8 @@ export const Header = ({
                 : 'text-app-text-muted hover:bg-app-surface-hover hover:text-app-text-secondary'
             }`}
           >
-            {tab.type === 'diff' ? (
-              <GitCompare size={14} className="shrink-0 text-app-warning" />
-            ) : (
-              <FileText size={14} className="shrink-0 text-app-accent" />
-            )}
-            <span className="truncate max-w-32">
-              {tab.type === 'diff'
-                ? `Diff: ${tab.diffFilePath?.split('/').pop()}`
-                : tab.note?.name}
-            </span>
+            <FileText size={14} className="shrink-0 text-app-accent" />
+            <span className="truncate max-w-32">{tab.note?.title}</span>
             <button
               onClick={(e) => {
                 e.stopPropagation();
