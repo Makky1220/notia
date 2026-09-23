@@ -99,6 +99,8 @@ function App() {
   const settingsReadyRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
+  // pull で適用された設定のエコーバック（同一内容の再 push）を防ぐフラグ
+  const syncedSettingsRef = useRef(false);
   const [keymapOverrides, setKeymapOverrides] = useState<
     Record<string, string>
   >({});
@@ -149,6 +151,29 @@ function App() {
     setKeymapOverrides(loaded.keymap ?? {});
     await refreshTree();
   }, [refreshTree]);
+
+  /** pull で他端末が変更した設定を UI に適用する（永続化はしない）。 */
+  const applySyncedSettings = useCallback((settings: unknown) => {
+    const partial =
+      typeof settings === 'object' && settings !== null
+        ? (settings as Record<string, unknown>)
+        : {};
+    syncedSettingsRef.current = true;
+    if (Array.isArray(partial.disabledPlugins)) {
+      hydrateDisabledPlugins(partial.disabledPlugins as string[]);
+    }
+    if (typeof partial.themeId === 'string') {
+      const nextId = partial.themeId;
+      const valid = nextId === DEFAULT_THEME_ID || isPluginEnabled(nextId);
+      setThemeId(valid ? nextId : DEFAULT_THEME_ID);
+    }
+    if (partial.fontSettings && typeof partial.fontSettings === 'object') {
+      setFontSettings(partial.fontSettings as FontSettings);
+    }
+    if (partial.keymap && typeof partial.keymap === 'object') {
+      setKeymapOverrides(partial.keymap as Record<string, string>);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -340,29 +365,90 @@ function App() {
     flashStatus(`Exported ${result.exported}, skipped ${result.skipped}`);
   }, [flashStatus]);
 
+  /** pull で他端末が変更したノートを開いているタブへ反映する。 */
+  const handleSyncNotesChanged = useCallback(
+    async (noteIds: unknown) => {
+      await refreshTree();
+      const ids = new Set((Array.isArray(noteIds) ? noteIds : []) as string[]);
+      if (ids.size === 0) return;
+      const targets = openTabs.filter(
+        (t) => t.type === 'note' && t.note && ids.has(t.note.id),
+      );
+      if (targets.length === 0) return;
+      const refreshed = await Promise.all(
+        targets.map(async (t) => {
+          if (t.type !== 'note' || !t.note) return null;
+          const note = await window.api.readNote(t.note.id);
+          if (!note) return null;
+          return {
+            tabId: t.id,
+            note,
+            content: note.content,
+            syncVersion: (t.syncVersion ?? 0) + 1,
+          };
+        }),
+      );
+      setOpenTabs((prev) =>
+        prev.map((t) => {
+          const r = refreshed.find((x) => x && x.tabId === t.id);
+          if (!r || t.type !== 'note') return t;
+          return {
+            ...t,
+            note: r.note,
+            content: r.content,
+            syncVersion: r.syncVersion,
+          };
+        }),
+      );
+    },
+    [openTabs, refreshTree],
+  );
+
+  useEffect(() => {
+    const offSettings = window.api.onSyncSettingsChanged((settings) =>
+      applySyncedSettings(settings),
+    );
+    const offNotes = window.api.onSyncNotesChanged((noteIds) => {
+      void handleSyncNotesChanged(noteIds);
+    });
+    return () => {
+      offSettings();
+      offNotes();
+    };
+  }, [applySyncedSettings, handleSyncNotesChanged]);
+
   const handleSelectTheme = useCallback((id: string) => {
     setThemeId(id);
   }, []);
 
   useEffect(() => {
     applyTheme(themeId);
-    if (settingsReadyRef.current) {
+    if (settingsReadyRef.current && !syncedSettingsRef.current) {
       void window.api.updateSettings({ themeId });
     }
   }, [themeId]);
 
   useEffect(() => {
     applyFontSettings(fontSettings);
-    if (settingsReadyRef.current) {
+    if (settingsReadyRef.current && !syncedSettingsRef.current) {
       void window.api.updateSettings({ fontSettings });
     }
   }, [fontSettings]);
 
   useEffect(() => {
-    if (settingsReadyRef.current) {
+    if (settingsReadyRef.current && !syncedSettingsRef.current) {
       void window.api.updateSettings({ keymap: keymapOverrides });
     }
   }, [keymapOverrides]);
+
+  useEffect(() => {
+    if (!syncedSettingsRef.current) return;
+    // 上の永続化 effect が今回のコミットで走った後にフラグを解除する
+    const timer = setTimeout(() => {
+      syncedSettingsRef.current = false;
+    }, 0);
+    return () => clearTimeout(timer);
+  });
 
   useEffect(() => {
     // Never leave the dispatcher disabled when the settings UI closes.

@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sign in · Note App</title>
     <style>
-      * { box-sizing: border-box; }
+      * {
+        box-sizing: border-box;
+      }
       body {
         margin: 0;
         min-height: 100vh;
@@ -25,8 +27,16 @@
         border-radius: 12px;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
       }
-      h1 { margin: 0 0 4px; font-size: 22px; }
-      .sub { margin: 0 0 24px; color: #5b616b; font-size: 14px; line-height: 1.5; }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+      }
+      .sub {
+        margin: 0 0 24px;
+        color: #5b616b;
+        font-size: 14px;
+        line-height: 1.5;
+      }
       button {
         display: flex;
         align-items: center;
@@ -41,13 +51,34 @@
         border: 1px solid #d7dbe0;
         border-radius: 8px;
         cursor: pointer;
-        transition: background 0.15s ease, border-color 0.15s ease;
+        transition:
+          background 0.15s ease,
+          border-color 0.15s ease;
       }
-      button:hover { background: #eceff2; border-color: #b9c0c7; }
-      button:disabled { opacity: 0.6; cursor: default; }
-      .hint { margin: 16px 0 0; color: #8a9199; font-size: 12px; line-height: 1.5; }
-      .error { color: #c0392b; font-size: 13px; min-height: 18px; margin: 0 0 8px; }
-      .code-hint { color: #5b616b; font-size: 13px; }
+      button:hover {
+        background: #eceff2;
+        border-color: #b9c0c7;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .hint {
+        margin: 16px 0 0;
+        color: #8a9199;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .error {
+        color: #c0392b;
+        font-size: 13px;
+        min-height: 18px;
+        margin: 0 0 8px;
+      }
+      .code-hint {
+        color: #5b616b;
+        font-size: 13px;
+      }
       code {
         background: #f1f3f5;
         padding: 2px 6px;
@@ -59,7 +90,9 @@
   <body>
     <main>
       <h1>Note App</h1>
-      <p class="sub">サインインするとノート・フォルダ・設定が複数デバイス間で自動同期されます。</p>
+      <p class="sub">
+        サインインするとノート・フォルダ・設定が複数デバイス間で自動同期されます。
+      </p>
       <p class="error" id="error" role="alert"></p>
       <button id="google" type="button">Continue with Google</button>
       <button id="github" type="button">Continue with GitHub</button>

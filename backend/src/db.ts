@@ -27,7 +27,9 @@ export interface TursoDb {
  * execute({sql,args}) / transaction() / close() しか要求しないため、
  * Workers 公式推奨の @libsql/client/web (HTTP) を外挿して動かす。
  */
-export function createDb(env: Pick<Env, 'TURSO_URL' | 'TURSO_AUTH_TOKEN'>): TursoDb {
+export function createDb(
+  env: Pick<Env, 'TURSO_URL' | 'TURSO_AUTH_TOKEN'>,
+): TursoDb {
   const client = createClient({
     url: env.TURSO_URL,
     authToken: env.TURSO_AUTH_TOKEN,

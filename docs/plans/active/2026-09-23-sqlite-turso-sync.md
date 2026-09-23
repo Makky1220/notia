@@ -47,17 +47,17 @@
 
 ## Design decisions
 
-| 決定 | 選択 | 理由 |
-|---|---|---|
-| 保存方式 | SQLite プライマリ | 同期が単純。.md はインポート/エクスポートとして扱う |
-| 既存 vault | 自動移行なし + 手動インポートを v1 に含める | 旧ユーザー救済しつつ自動移行のリスクを回避 |
-| 同期方式 | 自動同期 + ノート単位 LWW（updated_at 勝ち） | 実装が安定。マージ UI なし |
-| 認証 | Better Auth + `@better-auth/electron`、OAuth (Google/GitHub) のみ | 公式 Electron 統合でディープリンク+PKCE+手動コードフォールバックを標準装備 |
-| 接続経路 | 同期 API (Worker) 経由、サーバーのみ Turso トークン保持 | トークン漏洩リスク回避 |
-| 検索 | FTS5 全文検索 | SQLite プライマリに自然。node:sqlite で動作検証済み |
-| ログイン | 任意（同期時のみ必須） | エントリーバリア低減 |
-| 同期スコープ | ノート+フォルダ+設定（theme/keymap） | ユーザー要望 |
-| リリース分割 | M0 → M1 → M2 | 各段でレビュー容易 |
+| 決定         | 選択                                                              | 理由                                                                       |
+| ------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 保存方式     | SQLite プライマリ                                                 | 同期が単純。.md はインポート/エクスポートとして扱う                        |
+| 既存 vault   | 自動移行なし + 手動インポートを v1 に含める                       | 旧ユーザー救済しつつ自動移行のリスクを回避                                 |
+| 同期方式     | 自動同期 + ノート単位 LWW（updated_at 勝ち）                      | 実装が安定。マージ UI なし                                                 |
+| 認証         | Better Auth + `@better-auth/electron`、OAuth (Google/GitHub) のみ | 公式 Electron 統合でディープリンク+PKCE+手動コードフォールバックを標準装備 |
+| 接続経路     | 同期 API (Worker) 経由、サーバーのみ Turso トークン保持           | トークン漏洩リスク回避                                                     |
+| 検索         | FTS5 全文検索                                                     | SQLite プライマリに自然。node:sqlite で動作検証済み                        |
+| ログイン     | 任意（同期時のみ必須）                                            | エントリーバリア低減                                                       |
+| 同期スコープ | ノート+フォルダ+設定（theme/keymap）                              | ユーザー要望                                                               |
+| リリース分割 | M0 → M1 → M2                                                      | 各段でレビュー容易                                                         |
 
 ## Acceptance criteria
 
@@ -92,14 +92,14 @@
 
 ## Risks and mitigations
 
-| リスク | 対策 |
-|---|---|
-| Worker で kysely-libsql (Hrana/WS) が動かない | M0 で先に検証。HTTP クライアント + カスタム adapter に切替可能 |
+| リスク                                            | 対策                                                                                    |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Worker で kysely-libsql (Hrana/WS) が動かない     | M0 で先に検証。HTTP クライアント + カスタム adapter に切替可能                          |
 | `@better-auth/electron` が preload sandbox と衝突 | 公式 electron-vite 設定（externalizeDeps.exclude）適用。必要なら sandbox 無効化を局所化 |
-| OAuth ディープリンクが Linux 等で不安定 | 公式の手動コード入力フォールバックを UI に実装 |
-| クライアント/サーバー時刻ずれで LWW 逆転 | 許容差で緩和。深刻な逆転は v1 後半の rev ベクタで解決 |
-| 共有 DB で他ユーザーの行が見える不具合 | 全クエリを user_id バインド + backend 契約テストで分離検証 |
-| node:sqlite が Electron 環境で制限 | main プロセス内利用のみ。必要なら better-sqlite3 へ移行（native rebuild 設定追加） |
+| OAuth ディープリンクが Linux 等で不安定           | 公式の手動コード入力フォールバックを UI に実装                                          |
+| クライアント/サーバー時刻ずれで LWW 逆転          | 許容差で緩和。深刻な逆転は v1 後半の rev ベクタで解決                                   |
+| 共有 DB で他ユーザーの行が見える不具合            | 全クエリを user_id バインド + backend 契約テストで分離検証                              |
+| node:sqlite が Electron 環境で制限                | main プロセス内利用のみ。必要なら better-sqlite3 へ移行（native rebuild 設定追加）      |
 
 ## Rollout or rollback notes
 

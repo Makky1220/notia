@@ -1,0 +1,200 @@
+import type { DatabaseSync } from 'node:sqlite';
+
+import type {
+  SyncEntity,
+  SyncEntityRow,
+  SyncFolderRow,
+  SyncNoteRow,
+  SyncSettingsRow,
+} from '#shared/sync-types';
+
+/** ローカル設定の同期行 ID（サーバー側は user_id ごとに 1 行持つ）。 */
+export const LOCAL_SETTINGS_ID = 'local';
+
+export interface OutboxEntry {
+  entity: SyncEntity;
+  entity_id: string;
+}
+
+export function getSyncMeta(db: DatabaseSync, key: string): string | null {
+  const row = db
+    .prepare('SELECT value FROM sync_meta WHERE key = ?')
+    .get(key) as { value: string } | undefined;
+  return row?.value ?? null;
+}
+
+export function setSyncMeta(
+  db: DatabaseSync,
+  key: string,
+  value: string,
+): void {
+  db.prepare(
+    `INSERT INTO sync_meta (key, value) VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+  ).run(key, value);
+}
+
+export function listOutbox(db: DatabaseSync): OutboxEntry[] {
+  return db
+    .prepare('SELECT entity, entity_id FROM outbox ORDER BY created_at ASC')
+    .all() as unknown as OutboxEntry[];
+}
+
+export function clearOutbox(db: DatabaseSync, entries: OutboxEntry[]): void {
+  const statement = db.prepare(
+    'DELETE FROM outbox WHERE entity = ? AND entity_id = ?',
+  );
+  for (const { entity, entity_id } of entries) {
+    statement.run(entity, entity_id);
+  }
+}
+
+/** outbox エントリの現在スナップショット（snake_case）。 */
+export function rowSnapshot(
+  db: DatabaseSync,
+  entity: SyncEntity,
+  id: string,
+): SyncEntityRow | null {
+  if (entity === 'note') {
+    const row = db
+      .prepare(
+        `SELECT id, folder_id, title, content, created_at, updated_at, deleted_at
+         FROM notes WHERE id = ?`,
+      )
+      .get(id) as SyncNoteRow | undefined;
+    return row ?? null;
+  }
+  if (entity === 'folder') {
+    const row = db
+      .prepare(
+        `SELECT id, name, parent_id, created_at, updated_at, deleted_at
+         FROM folders WHERE id = ?`,
+      )
+      .get(id) as SyncFolderRow | undefined;
+    return row ?? null;
+  }
+  const row = db
+    .prepare('SELECT data, updated_at FROM settings WHERE user_id = ?')
+    .get(LOCAL_SETTINGS_ID) as { data: string; updated_at: number } | undefined;
+  if (!row) return null;
+  return {
+    id: LOCAL_SETTINGS_ID,
+    data: row.data,
+    created_at: row.updated_at,
+    updated_at: row.updated_at,
+    deleted_at: null,
+  };
+}
+
+function localUpdatedAt(
+  db: DatabaseSync,
+  entity: SyncEntity,
+  id: string,
+): number | undefined {
+  if (entity === 'note') {
+    const row = db
+      .prepare('SELECT updated_at FROM notes WHERE id = ?')
+      .get(id) as { updated_at: number } | undefined;
+    return row?.updated_at;
+  }
+  if (entity === 'folder') {
+    const row = db
+      .prepare('SELECT updated_at FROM folders WHERE id = ?')
+      .get(id) as { updated_at: number } | undefined;
+    return row?.updated_at;
+  }
+  const row = db
+    .prepare('SELECT updated_at FROM settings WHERE user_id = ?')
+    .get(LOCAL_SETTINGS_ID) as { updated_at: number } | undefined;
+  return row?.updated_at;
+}
+
+/**
+ * pull 適用の LWW ガード。ローカル行が存在しない（初回）なら常に適用、
+ * 既存行がある場合は「サーバー版が新しい」ときだけ上書きする。
+ * （サーバー push 側と対称の updated_at 比較で収束を保証）
+ */
+export function shouldApplyRemoteRow(
+  db: DatabaseSync,
+  entity: SyncEntity,
+  row: SyncEntityRow,
+): boolean {
+  const local = localUpdatedAt(db, entity, row.id);
+  if (local === undefined) return true;
+  return row.updated_at >= local;
+}
+
+/**
+ * リモート行のローカル適用。直接 SQL のみ（outbox には入れない）。
+ * 削除行 (deleted_at あり) も同じく upsert して保持し、クエリ側で隠す。
+ */
+export function applyRemoteRow(
+  db: DatabaseSync,
+  entity: SyncEntity,
+  row: SyncEntityRow,
+): void {
+  if (entity === 'note') {
+    const r = row as SyncNoteRow;
+    db.prepare(
+      `INSERT INTO notes
+         (id, folder_id, title, content, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         folder_id = excluded.folder_id,
+         title = excluded.title,
+         content = excluded.content,
+         created_at = excluded.created_at,
+         updated_at = excluded.updated_at,
+         deleted_at = excluded.deleted_at`,
+    ).run(
+      r.id,
+      r.folder_id,
+      r.title,
+      r.content,
+      r.created_at,
+      r.updated_at,
+      r.deleted_at,
+    );
+    return;
+  }
+  if (entity === 'folder') {
+    const r = row as SyncFolderRow;
+    db.prepare(
+      `INSERT INTO folders
+         (id, name, parent_id, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         parent_id = excluded.parent_id,
+         created_at = excluded.created_at,
+         updated_at = excluded.updated_at,
+         deleted_at = excluded.deleted_at`,
+    ).run(r.id, r.name, r.parent_id, r.created_at, r.updated_at, r.deleted_at);
+    return;
+  }
+  const r = row as SyncSettingsRow;
+  if (r.deleted_at != null) {
+    db.prepare('DELETE FROM settings WHERE user_id = ?').run(LOCAL_SETTINGS_ID);
+  } else {
+    db.prepare(
+      `INSERT INTO settings (user_id, data, updated_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         data = excluded.data, updated_at = excluded.updated_at`,
+    ).run(LOCAL_SETTINGS_ID, r.data, r.updated_at);
+  }
+}
+
+export function localSettingsPayload(
+  db: DatabaseSync,
+): Record<string, unknown> {
+  const row = db
+    .prepare('SELECT data FROM settings WHERE user_id = ?')
+    .get(LOCAL_SETTINGS_ID) as { data: string } | undefined;
+  if (!row) return {};
+  try {
+    return JSON.parse(row.data) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}

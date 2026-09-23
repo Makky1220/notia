@@ -44,6 +44,26 @@ export interface SearchResult {
 /** Local (device-only) settings row key; per-user key is used once synced. */
 export const LOCAL_USER_ID = 'local';
 
+/** 同期エンティティ種別（サーバーの changes テーブルと対応）。 */
+export type SyncEntity = 'note' | 'folder' | 'settings';
+
+/**
+ * 変更を同期 outbox に登録する（dirty フラグ）。
+ * push 成功 or サーバー勝ちの引き戻し適用時に除去される。
+ * 冪等: 既に未同期なら何もしない。
+ */
+export function enqueueChange(
+  db: DatabaseSync,
+  entity: SyncEntity,
+  id: string,
+): void {
+  db.prepare(
+    `INSERT INTO outbox (entity, entity_id, created_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(entity, entity_id) DO NOTHING`,
+  ).run(entity, id, now());
+}
+
 interface NoteRow {
   id: string;
   folder_id: string | null;
@@ -120,6 +140,7 @@ export function createFolder(
     `INSERT INTO folders (id, name, parent_id, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?)`,
   ).run(id, input.name, input.parentId ?? null, timestamp, timestamp);
+  enqueueChange(db, 'folder', id);
   return {
     id,
     parentId: input.parentId ?? null,
@@ -142,6 +163,7 @@ export function renameFolder(
     )
     .run(name, timestamp, id);
   if (result.changes === 0) return null;
+  enqueueChange(db, 'folder', id);
   return getFolder(db, id);
 }
 
@@ -167,6 +189,7 @@ export function deleteFolder(db: DatabaseSync, id: string): string[] {
       `UPDATE folders SET deleted_at = ?, updated_at = ?
        WHERE id = ? AND deleted_at IS NULL`,
     ).run(timestamp, timestamp, folderId);
+    enqueueChange(db, 'folder', folderId);
   }
   const deletedNoteIds: string[] = [];
   for (const n of allNotes) {
@@ -175,6 +198,7 @@ export function deleteFolder(db: DatabaseSync, id: string): string[] {
         `UPDATE notes SET deleted_at = ?, updated_at = ?
          WHERE id = ? AND deleted_at IS NULL`,
       ).run(timestamp, timestamp, n.id);
+      enqueueChange(db, 'note', n.id);
       deletedNoteIds.push(n.id);
     }
   }
@@ -231,6 +255,7 @@ export function createNote(
     timestamp,
     timestamp,
   );
+  enqueueChange(db, 'note', id);
   return {
     id,
     folderId: input.folderId ?? null,
@@ -254,6 +279,7 @@ export function saveNoteContent(
     )
     .run(content, timestamp, id);
   if (result.changes === 0) return null;
+  enqueueChange(db, 'note', id);
   return getNote(db, id);
 }
 
@@ -270,6 +296,7 @@ export function renameNote(
     )
     .run(title, timestamp, id);
   if (result.changes === 0) return null;
+  enqueueChange(db, 'note', id);
   return getNote(db, id);
 }
 
@@ -279,6 +306,7 @@ export function deleteNote(db: DatabaseSync, id: string): void {
     `UPDATE notes SET deleted_at = ?, updated_at = ?
      WHERE id = ? AND deleted_at IS NULL`,
   ).run(timestamp, timestamp, id);
+  enqueueChange(db, 'note', id);
 }
 
 // ---------------------------------------------------------------------------
@@ -479,5 +507,6 @@ export function storeSettings(
      VALUES (?, ?, ?)
      ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
   ).run(LOCAL_USER_ID, JSON.stringify(next), timestamp);
+  enqueueChange(db, 'settings', LOCAL_USER_ID);
   return next;
 }

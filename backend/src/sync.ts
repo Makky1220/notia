@@ -60,7 +60,11 @@ function isValidRow(send: SyncSendRow): boolean {
   const row = send.row;
   if (!row || typeof row.id !== 'string') return false;
   if (typeof row.updated_at !== 'number') return false;
-  return send.entity === 'note' || send.entity === 'folder' || send.entity === 'settings';
+  return (
+    send.entity === 'note' ||
+    send.entity === 'folder' ||
+    send.entity === 'settings'
+  );
 }
 
 function toNote(raw: Record<string, unknown>): NoteRow {
@@ -133,7 +137,16 @@ async function upsertRow(
          created_at = excluded.created_at,
          updated_at = excluded.updated_at,
          deleted_at = excluded.deleted_at`,
-      [r.id, userId, r.folder_id, r.title, r.content, r.created_at, r.updated_at, r.deleted_at],
+      [
+        r.id,
+        userId,
+        r.folder_id,
+        r.title,
+        r.content,
+        r.created_at,
+        r.updated_at,
+        r.deleted_at,
+      ],
     );
   } else if (entity === 'folder') {
     const r = row as FolderRow;
@@ -146,7 +159,15 @@ async function upsertRow(
          created_at = excluded.created_at,
          updated_at = excluded.updated_at,
          deleted_at = excluded.deleted_at`,
-      [r.id, userId, r.name, r.parent_id, r.created_at, r.updated_at, r.deleted_at],
+      [
+        r.id,
+        userId,
+        r.name,
+        r.parent_id,
+        r.created_at,
+        r.updated_at,
+        r.deleted_at,
+      ],
     );
   } else {
     const r = row as SettingsRow;
@@ -237,7 +258,8 @@ export function createSyncRouter(): Hono<SyncBindings> {
 
     const rawSince = c.req.query('since');
     const since = Number(rawSince ?? 0);
-    const safeSince = Number.isFinite(since) && since >= 0 ? Math.floor(since) : 0;
+    const safeSince =
+      Number.isFinite(since) && since >= 0 ? Math.floor(since) : 0;
     return c.json(await pullChanges(c.var.db, userId, safeSince));
   });
 

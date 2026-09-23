@@ -2,11 +2,11 @@
   "name": "note-app-desktop",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
-  "main": "./out/main/index.js",
   "workspaces": [
     "backend"
   ],
+  "type": "module",
+  "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "tsc --noEmit -p tsconfig.node.json --composite false && tsc --noEmit -p tsconfig.web.json --composite false && electron-vite build",

@@ -45,8 +45,7 @@ const api = {
     const listener = (_event: unknown, settings: unknown): void =>
       callback(settings);
     ipcRenderer.on('sync:settings-changed', listener);
-    return () =>
-      ipcRenderer.removeListener('sync:settings-changed', listener);
+    return () => ipcRenderer.removeListener('sync:settings-changed', listener);
   },
   onSyncNotesChanged: (callback: (noteIds: unknown) => void) => {
     const listener = (_event: unknown, noteIds: unknown): void =>

@@ -28,10 +28,7 @@ function showManualCode(): void {
   }
 }
 
-function bind(
-  selector: string,
-  provider: 'google' | 'github',
-): void {
+function bind(selector: string, provider: 'google' | 'github'): void {
   const btn = document.querySelector<HTMLButtonElement>(selector);
   btn?.addEventListener('click', (event) => {
     event.preventDefault();

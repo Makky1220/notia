@@ -9,6 +9,13 @@ import {
   importMarkdownDirectory,
 } from './import-export';
 import { authClient, PROTOCOL_SCHEME } from './auth/auth-client';
+import { createSyncEngine, type SyncEngine } from './sync/sync-engine';
+
+let syncEngine: SyncEngine | null = null;
+
+function notifyLocalChange(): void {
+  syncEngine?.notifyLocalChange();
+}
 
 function createWindow(): void {
   // ---- settings (synced app preferences, stored in SQLite) ----
@@ -17,10 +24,12 @@ function createWindow(): void {
   });
 
   ipcMain.handle('settings:set', async (_, partial: unknown) => {
-    return repo.storeSettings(
+    const settings = repo.storeSettings(
       getDatabase(),
       (partial ?? {}) as Record<string, unknown>,
     );
+    notifyLocalChange();
+    return settings;
   });
 
   // ---- tree / notes / folders ----
@@ -32,10 +41,12 @@ function createWindow(): void {
     'note:create',
     async (_, input?: { title?: string; folderId?: string | null }) => {
       const title = input?.title?.trim() || `note ${Date.now()}`;
-      return repo.createNote(getDatabase(), {
+      const note = repo.createNote(getDatabase(), {
         title,
         folderId: input?.folderId ?? null,
       });
+      notifyLocalChange();
+      return note;
     },
   );
 
@@ -44,15 +55,20 @@ function createWindow(): void {
   });
 
   ipcMain.handle('note:save', async (_, id: string, content: string) => {
-    return repo.saveNoteContent(getDatabase(), id, content);
+    const note = repo.saveNoteContent(getDatabase(), id, content);
+    notifyLocalChange();
+    return note;
   });
 
   ipcMain.handle('note:rename', async (_, id: string, title: string) => {
-    return repo.renameNote(getDatabase(), id, title);
+    const note = repo.renameNote(getDatabase(), id, title);
+    notifyLocalChange();
+    return note;
   });
 
   ipcMain.handle('note:delete', async (_, id: string) => {
     repo.deleteNote(getDatabase(), id);
+    notifyLocalChange();
     return true;
   });
 
@@ -60,19 +76,25 @@ function createWindow(): void {
     'folder:create',
     async (_, input?: { name?: string; parentId?: string | null }) => {
       const name = input?.name?.trim() || `folder ${Date.now()}`;
-      return repo.createFolder(getDatabase(), {
+      const folder = repo.createFolder(getDatabase(), {
         name,
         parentId: input?.parentId ?? null,
       });
+      notifyLocalChange();
+      return folder;
     },
   );
 
   ipcMain.handle('folder:rename', async (_, id: string, name: string) => {
-    return repo.renameFolder(getDatabase(), id, name);
+    const folder = repo.renameFolder(getDatabase(), id, name);
+    notifyLocalChange();
+    return folder;
   });
 
   ipcMain.handle('folder:delete', async (_, id: string) => {
-    return repo.deleteFolder(getDatabase(), id);
+    const deletedNoteIds = repo.deleteFolder(getDatabase(), id);
+    notifyLocalChange();
+    return deletedNoteIds;
   });
 
   // ---- search ----
@@ -87,7 +109,23 @@ function createWindow(): void {
 
   ipcMain.handle('daily:get-or-create', async (_, dateStr?: string) => {
     const day = dateStr ?? new Date().toISOString().split('T')[0];
-    return repo.getOrCreateDailyNote(getDatabase(), day);
+    const result = repo.getOrCreateDailyNote(getDatabase(), day);
+    notifyLocalChange();
+    return result;
+  });
+
+  // ---- sync / auth (M2.3) ----
+  ipcMain.handle('sync:get-status', async () => {
+    return syncEngine?.getStatus() ?? null;
+  });
+
+  ipcMain.handle('sync:pull', async () => {
+    if (!syncEngine) return null;
+    return syncEngine.pull();
+  });
+
+  ipcMain.handle('auth:user-changed', async () => {
+    syncEngine?.onAuthChanged();
   });
 
   // ---- import / export ----
@@ -99,7 +137,12 @@ function createWindow(): void {
       properties: ['openDirectory'],
     });
     if (result.canceled || !result.filePaths[0]) return null;
-    return importMarkdownDirectory(getDatabase(), result.filePaths[0]);
+    const summary = await importMarkdownDirectory(
+      getDatabase(),
+      result.filePaths[0],
+    );
+    notifyLocalChange();
+    return summary;
   });
 
   ipcMain.handle('export:markdown', async () => {
@@ -144,6 +187,11 @@ function createWindow(): void {
     mainWindow.show();
   });
 
+  // フォーカス時に別端末で発生した変更を取り込む（throttle 付き）
+  mainWindow.on('focus', () => {
+    syncEngine?.notifyWindowFocused();
+  });
+
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url);
     return { action: 'deny' };
@@ -180,6 +228,11 @@ app.whenReady().then(() => {
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window);
   });
+
+  // ---- sync engine (M2.3) ----
+  syncEngine = createSyncEngine(getDatabase());
+  // 起動時: ログイン済みなら差分を取り込む
+  syncEngine.onAuthChanged();
 
   createWindow();
 

@@ -49,6 +49,8 @@ export interface EditorTab {
   type: 'note';
   note: NoteMeta;
   content: string;
+  /** 同期 pull で内容が置き換えられた回数（Editor 再マウントと自動保存抑止に使う）。 */
+  syncVersion?: number;
 }
 
 export interface DailyNoteEntry {
@@ -86,31 +88,15 @@ export interface AppSettings {
 
 // ---- sync (M2.3) ----
 
-export type SyncState =
-  | 'signed-out'
-  | 'idle'
-  | 'syncing'
-  | 'offline'
-  | 'error';
+import type {
+  AuthUser,
+  SyncState,
+  SyncStatus,
+} from '#shared/sync-types';
 
-export interface SyncStatus {
-  state: SyncState;
-  accountName: string | null;
-  signedInAsEmail: string | null;
-  lastSyncedAt: number | null;
-  error: string | null;
-}
+export type { AuthUser, SyncState, SyncStatus };
 
 // ---- auth (Better Auth electron bridges, exposed by @better-auth/electron) ----
-
-export interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-  emailVerified: boolean;
-  image?: string | null;
-  [key: string]: unknown;
-}
 
 export interface ElectronAuthBridges {
   getUser: () => Promise<AuthUser | null>;

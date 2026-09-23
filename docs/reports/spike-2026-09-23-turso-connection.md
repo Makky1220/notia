@@ -10,11 +10,11 @@
 
 候補と調査結果:
 
-| 候補 | 方式 | Workers での動作 | 結論 |
-|---|---|---|---|
-| `@libsql/kysely-libsql` (Hrana/WS) | `LibsqlDialect` が自前で `@libsql/client` (Node) を生成 | Node API 依存で非推奨 | dialect に **client を外挿**すれば解決 |
-| `@libsql/kysely-libsql` + **`@libsql/client/web` を外挿** | 同上（client 差し替え） | ✅ | **採用** |
-| `@libsql/client/web` (HTTP) 直叩き | REST + 定期ポーリング | ✅（Cloudflare 公式ドキュメントで明記） | フォールバック |
+| 候補                                                      | 方式                                                    | Workers での動作                        | 結論                                   |
+| --------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------- | -------------------------------------- |
+| `@libsql/kysely-libsql` (Hrana/WS)                        | `LibsqlDialect` が自前で `@libsql/client` (Node) を生成 | Node API 依存で非推奨                   | dialect に **client を外挿**すれば解決 |
+| `@libsql/kysely-libsql` + **`@libsql/client/web` を外挿** | 同上（client 差し替え）                                 | ✅                                      | **採用**                               |
+| `@libsql/client/web` (HTTP) 直叩き                        | REST + 定期ポーリング                                   | ✅（Cloudflare 公式ドキュメントで明記） | フォールバック                         |
 
 根拠（`kysely-libsql@0.5.0` の `src/index.ts` を確認）:
 

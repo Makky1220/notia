@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 /** Current schema version stored in `PRAGMA user_version`. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const MIGRATIONS: string[] = [
   // v1: notes / folders / settings / sync_meta + FTS5 (trigram) on notes.
@@ -62,6 +62,18 @@ const MIGRATIONS: string[] = [
     INSERT INTO note_fts(rowid, title, content)
     VALUES (new.rowid, new.title, new.content);
   END;
+  `,
+  // v2: outbox — 同期対象を洗い出す dirty フラグ。
+  // すべてのアプリ書き込み (notes/folders/settings) で登録され、
+  // push 成功（またはサーバー勝ちの引き戻し適用）で消える。
+  `
+  CREATE TABLE outbox (
+    entity     TEXT NOT NULL,
+    entity_id  TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (entity, entity_id)
+  );
+  CREATE INDEX idx_outbox_created ON outbox(created_at);
   `,
 ];
 

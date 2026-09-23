@@ -43,7 +43,10 @@ export const MarkdownEditor = ({
     tabId: '',
     content: '',
   });
+  const prevSyncVersionRef = useRef(0);
   const lastSaveRequestRef = useRef(0);
+  // 同期 pull で置き換えられたときは Editor を再マウントして新しい内容を見せる
+  const syncVersion = activeTab?.syncVersion ?? 0;
 
   useEffect(() => {
     setEditingTitle(activeTab?.note?.title ?? '');
@@ -117,6 +120,13 @@ export const MarkdownEditor = ({
       onSave(pending.tabId, pending.content);
     }
 
+    // 同期 pull で置き換えられた内容の差分は自動保存しない（echo 防止）。
+    if (prevSyncVersionRef.current !== syncVersion) {
+      prevSyncVersionRef.current = syncVersion;
+      prevSaveRef.current = { tabId, content: current };
+      return;
+    }
+
     if (prev.tabId === tabId && prev.content !== current) {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current.timer);
       saveTimerRef.current = {
@@ -130,7 +140,7 @@ export const MarkdownEditor = ({
     }
 
     prevSaveRef.current = { tabId, content: current };
-  }, [activeTab?.id, activeTab?.type, activeTab?.content, onSave]);
+  }, [activeTab?.id, activeTab?.type, activeTab?.content, syncVersion, onSave]);
 
   useEffect(() => {
     if (!saveRequest || saveRequest === lastSaveRequestRef.current) return;
@@ -241,6 +251,7 @@ export const MarkdownEditor = ({
         {(viewMode === 'editor' || viewMode === 'split') && (
           <div className="min-w-0 flex-1 border-r border-app-border">
             <Editor
+              key={`${activeTab.id}:${syncVersion}`}
               initialDoc={activeTab.content ?? ''}
               onChange={handleContentChange}
               onViewReady={(view) => {
