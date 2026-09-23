@@ -1,42 +1,26 @@
-# React + TypeScript + Vite
+# Note App Desktop
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Electron 製の Markdown ノートアプリ。ノートはローカル SQLite（`node:sqlite` + FTS5 全文検索）に保存されます。
 
-## App settings
+## Storage
 
-Settings are stored as JSON at `$XDG_CONFIG_HOME/note-app/settings.json`
-(falls back to `~/.config/note-app/settings.json` when `XDG_CONFIG_HOME` is
-unset). The file holds the notes folder, theme, fonts, plugin enablement, and
-keymap overrides (`keymap` maps action ids to shortcut combos; overrides are
-configured from the settings modal → Keybindings and merged over the built-in
-defaults). A corrupted file is backed up to `settings.json.bak` and recreated
-with defaults on the next launch.
+- ノート・フォルダ・設定は `app.getPath('userData')/notes.db`（SQLite, WAL モード）に保存されます
+- ノート本文は FTS5（trigram トークナイザ）で全文検索できます（3 文字未満のクエリは LIKE フォールバック）
+- 設定（theme / font / plugin / keymap）はユーザー設定行（`settings` テーブルの `local` 行）に保存され、JSON ファイルは使われません
+- 旧 vault（.md 直書き）からの自動移行は行いません。サイドバー下部のインポートボタンから Markdown フォルダを手動インポートできます（エクスポートも同様）
+- 日次ノートは `daily/YYYY-MM-DD` として DB 内フォルダに作成されます（カレンダータブから操作）
 
-Currently, two official plugins are available:
+## Development commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Install**: `pnpm install`
+- **Build**: `pnpm run build`
+- **Format**: `pnpm run format`
+- **Format:Check**: `pnpm run format:check`
+- **Lint**: `pnpm run lint`
 
-## React Compiler
+## Architecture
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+- `src/main/` — Electron メインプロセス（SQLite repositories、IPC ハンドラ、Markdown import/export）
+- `src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
+- `src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / SettingsModal）
+- `backend/` — Cloudflare Workers 同期 API + 認証（M2 で追加予定）
