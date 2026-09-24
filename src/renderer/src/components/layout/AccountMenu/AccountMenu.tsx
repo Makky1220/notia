@@ -122,7 +122,10 @@ export const AccountMenu = () => {
   if (!user) {
     return (
       <>
-        <div className="flex shrink-0 items-center gap-1 px-2">
+        <div
+          style={{ WebkitAppRegion: 'no-drag' } as any}
+          className="flex shrink-0 items-center gap-1 px-2"
+        >
           <Button
             variant="ghost"
             size="sm"
