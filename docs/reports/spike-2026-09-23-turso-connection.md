@@ -31,11 +31,12 @@
 
 ### 3. @better-auth/electron 構成
 
-- サーバ側: `plugins: [electron()]` + `trustedOrigins: ["com.note-app.app:/"]`（公式ガイド準拠）
-- サーバ側 OAuth は `social: { google, github }`（Email+Password は無効化＝初期状態）
-- クライアント側 (Electron main): `electronClient({ signInURL, protocol: { scheme: "com.note-app.app" }, storage })`
-- ブラウザ側 (sign-in ページ): `electronProxyClient({ protocol })` + `ensureElectronRedirect()` + PKCE/state 保持
-- preload sandbox 対策: `electron.vite.config.ts` の `preload.build.externalizeDeps.exclude` に `@better-auth/electron` を指定（公式 electron-vite 例）
+> **追記（2026-09-23）**: 認証方式を Email+Password に変更したため、下記の OAuth 前提（sign-in ページ・
+> `electronProxyClient`・ディープリンク復帰）は**採用しない**。確定構成: サーバ側
+> `plugins: [electron()]` + `trustedOrigins: ["com.note-app.app:/"]`（electron main からの
+> `origin` ヘッダーに合わせ維持）+ `emailAndPassword: { enabled: true, disableSignUp: true }`。
+> クライアント側 (Electron main): `electronClient({ signInURL(未使用), protocol: { scheme }, storage })` を
+> 維持し、**アプリ内フォームから main で `signIn.email` を直接呼ぶ**（fetch フックが set-cookie を永続化）。
 
 ## 未実施（外部前提）事項
 

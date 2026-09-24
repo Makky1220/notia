@@ -14,7 +14,7 @@ Electron 製の Markdown ノートアプリ。ノートはローカル SQLite（
 
 ローカル SQLite がソース・オブ・トゥルースです。`backend/`（Cloudflare Workers + Hono + Turso）を認証・同期サーバーとして使い、ノート / フォルダ / 設定を Turso ミラーへ自動同期します。
 
-- **認証**: Better Auth（Google / GitHub OAuth のみ）。ログインはヘッダー右端のアカウントメニューから。OAuth はシステムブラウザで開き、`com.note-app.app://` ディープリンクでアプリに復帰します（任意ログイン: ログインしなくてもローカル利用は可能）
+- **認証**: Better Auth（メールアドレス + パスワードのみ / OAuth なし）。ログインはヘッダー右端のアカウントメニューから開くアプリ内フォームで行います（任意ログイン: ログインしなくてもローカル利用は可能）。新規登録（サインアップ）は無効で、アカウントは管理者が作成します。セッションは OS の暗号化ストレージ（safeStorage）に永続化されます
 - **同期プロトコル**: サーバーは `changes` テーブルに seq を採番して変更ログを保持。pull（`since` カーソル）、push は更新日時（`updated_at`）による LWW で、サーバーが新しい場合は rejected として返しクライアントがサーバー版を上書き適用します（マージ UI はありません）
 - **トリガー**: ローカル変更は 2.5 秒 debounce で push、起動時・ウィンドウフォーカス時・ログイン時に pull（30 秒 throttle）。オフライン時は exponential backoff（最大 60 秒）で再試行します
 - **設定の同期**: アカウントに紐づく設定行も同期されます（theme / keymap / font / plugin）。別端末の変更が当てられた場合、UI が即時反映されます
@@ -23,19 +23,27 @@ Electron 製の Markdown ノートアプリ。ノートはローカル SQLite（
 
 ```bash
 cd backend
-cp .dev.vars.example .dev.vars        # TURSO_URL / TURSO_AUTH_TOKEN / BETTER_AUTH_SECRET / OAuth client_id・secret を設定
+cp .dev.vars.example .dev.vars        # TURSO_URL / TURSO_AUTH_TOKEN / BETTER_AUTH_SECRET を設定
 pnpm exec wrangler dev                # 既定では http://localhost:8787
 ```
 
 - アプリ側は既定で `http://localhost:8787` を参照します。本番は `NOTE_APP_AUTH_URL` 環境変数でデプロイ先 URL を指定してください
 - 初回アクセス時に better-auth テーブル + 同期テーブルを冪等に作成します（`ensureSchema`）
-- sign-in ページは `backend/web`（Vite）で、`pnpm --filter backend web:build` でビルドし、`wrangler.toml` の `assets` バインディングから配信されます
+
+### アカウントの作成（管理者運用）
+
+サインアップは無効のため、ログイン用アカウントを Turso に直接作成します（パスワードは対話入力）。
+
+```bash
+cd backend
+pnpm create-user you@example.com "Your Name"
+```
 
 ### 実機 E2E（未実施）
 
-Turso と Google / GitHub OAuth の認証情報が用意され次第、以下を実施する必要があります（M0 スパイクレポートに詳細あり）
+Turso の接続情報が用意され次第、以下を実施する必要があります。
 
-- OAuth → ディープリンク復帰 → セッション永続化（`better-auth/electron`）
+- Email+Password ログイン → セッション永続化（アプリ再起動後もログイン状態）
 - 2 端末間の push / pull 収束（更新日時 LWW・ソフトデリート・設定同期）
 
 ## Development commands
@@ -50,5 +58,5 @@ Turso と Google / GitHub OAuth の認証情報が用意され次第、以下を
 
 - `src/main/` — Electron メインプロセス（SQLite repositories、IPC ハンドラ、Markdown import/export、同期エンジン `sync/`）
 - `src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
-- `src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / SettingsModal / AccountMenu）
-- `backend/` — Cloudflare Workers 同期 API + 認証（Better Auth + Hono + Turso、sign-in ページ含む）
+- `src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / SettingsModal / AccountMenu / AuthModal）
+- `backend/` — Cloudflare Workers 同期 API + 認証（Better Auth Email+Password + Hono + Turso）
