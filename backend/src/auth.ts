@@ -17,8 +17,10 @@ export function createAuth(env: Env, db: Kysely<Database>) {
   return betterAuth({
     baseURL: env.BASE_URL,
     secret: env.BETTER_AUTH_SECRET,
-    // Turso は better-auth 公式の Kysely 経由で接続 (LibsqlDialect)
-    database: db,
+    // Kysely インスタンスは素で渡すとアダプタが認識できない（kysely: null →
+    // "Failed to initialize database adapter"）。{ db, type } 形式でラップする必要がある
+    // （better-auth 公式の Kysely アダプタ仕様。Turso は LibsqlDialect = SQLite 互換）。
+    database: { db, type: 'sqlite' },
     trustedOrigins: ['com.note-app.app:/'],
     emailAndPassword: {
       enabled: true,
