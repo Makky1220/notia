@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import { cors } from 'hono/cors';
 
 import type { Auth } from './auth';
 import { createAuth } from './auth';
@@ -44,8 +43,8 @@ app.use('*', async (c, next) => {
   await next();
 });
 
-// sign-in ページ (vite dev) からのクロスオリジン API 呼び出しを許可
-app.use('/api/*', cors());
+// sign-in ページは廃止（認証は Electron アプリ内フォーム）。CORS ミドルウェアも不要
+// （main プロセスからのリクエストはブラウザの CORS 制約を受けない）。
 
 app.all('/api/auth/*', (c) => c.var.auth.handler(c.req.raw));
 

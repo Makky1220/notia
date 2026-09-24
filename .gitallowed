@@ -11,3 +11,8 @@ replace-with-random-base64
 env[.]GOOGLE_CLIENT_SECRET
 env[.]GITHUB_CLIENT_SECRET
 env[.]TURSO_AUTH_TOKEN
+env\['TURSO_AUTH_TOKEN'\]
+
+# backend/scripts/create-user.ts の誤検出（パスワード入力を受け取る変数名・エラー文言のみ）
+USER_PASSWORD
+password = lines

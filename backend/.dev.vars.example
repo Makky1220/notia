@@ -9,11 +9,10 @@ TURSO_AUTH_TOKEN=your-turso-auth-token
 # Better Auth の署名シークレット (例: openssl rand -base64 32)
 BETTER_AUTH_SECRET=replace-with-random-base64
 
-# OAuth (取得方法は Google Cloud Console / GitHub OAuth Apps を参照)
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GITHUB_CLIENT_ID=
-GITHUB_CLIENT_SECRET=
-
 # 開発時: http://localhost:8787 (wrangler dev のデフォルト)
 BASE_URL=http://localhost:8787
+
+# アカウント作成は管理者運用（アプリからのサインアップは無効）。
+# ログイン用アカウントは Turso に直接作成する:
+#   cd backend && pnpm create-user <email> [name]
+# (パスワードは対話入力。.dev.vars の TURSO_URL / TURSO_AUTH_TOKEN を使用)
