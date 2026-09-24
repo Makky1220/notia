@@ -1,54 +1,60 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { electronAPI } from '@electron-toolkit/preload';
+import { setupRenderer } from '@better-auth/electron/preload';
 
 // Custom APIs for renderer
 const api = {
-  readSettings: () => ipcRenderer.invoke('read-settings'),
+  readSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (partial: Record<string, unknown>) =>
-    ipcRenderer.invoke('update-settings', partial),
-  selectFolder: () => ipcRenderer.invoke('select-folder'),
-  readNote: (path: string) => ipcRenderer.invoke('read-note', path),
-  createNote: (folderPath: string, title: string) =>
-    ipcRenderer.invoke('create-note', folderPath, title),
-  saveNote: (path: string, content: string) =>
-    ipcRenderer.invoke('save-note', path, content),
-  deleteNote: (path: string) => ipcRenderer.invoke('delete-note', path),
-  renameNote: (oldPath: string, newPath: string) =>
-    ipcRenderer.invoke('rename-note', oldPath, newPath),
+    ipcRenderer.invoke('settings:set', partial),
+  getTree: () => ipcRenderer.invoke('tree:get'),
+  createNote: (input?: { title?: string; folderId?: string | null }) =>
+    ipcRenderer.invoke('note:create', input),
+  readNote: (id: string) => ipcRenderer.invoke('note:read', id),
+  saveNote: (id: string, content: string) =>
+    ipcRenderer.invoke('note:save', id, content),
+  renameNote: (id: string, title: string) =>
+    ipcRenderer.invoke('note:rename', id, title),
+  deleteNote: (id: string) => ipcRenderer.invoke('note:delete', id),
+  createFolder: (input?: { name?: string; parentId?: string | null }) =>
+    ipcRenderer.invoke('folder:create', input),
+  renameFolder: (id: string, name: string) =>
+    ipcRenderer.invoke('folder:rename', id, name),
+  deleteFolder: (id: string) => ipcRenderer.invoke('folder:delete', id),
+  searchNotes: (query: string) => ipcRenderer.invoke('notes:search', query),
+  listDailyNotes: () => ipcRenderer.invoke('daily:list'),
+  getOrCreateDailyNote: (dateStr?: string) =>
+    ipcRenderer.invoke('daily:get-or-create', dateStr),
+  importMarkdown: () => ipcRenderer.invoke('import:markdown'),
+  exportMarkdown: () => ipcRenderer.invoke('export:markdown'),
   resizeWindow: (width: number, height: number) =>
     ipcRenderer.invoke('resize-window', width, height),
-  readDirectoryTree: (dirPath: string) =>
-    ipcRenderer.invoke('read-directory-tree', dirPath),
-  searchNotes: (folderPath: string, query: string) =>
-    ipcRenderer.invoke('search-notes', folderPath, query),
-  createFolder: (parentPath: string, folderName: string) =>
-    ipcRenderer.invoke('create-folder', parentPath, folderName),
-  listDailyNotes: (folderPath: string) =>
-    ipcRenderer.invoke('list-daily-notes', folderPath),
-  createDailyNoteForDate: (folderPath: string, dateStr: string) =>
-    ipcRenderer.invoke('create-daily-note-for-date', folderPath, dateStr),
-  createDailyNote: (folderPath: string) =>
-    ipcRenderer.invoke('create-daily-note', folderPath),
-  deleteFolder: (folderPath: string) =>
-    ipcRenderer.invoke('delete-folder', folderPath),
-  renameFolder: (oldPath: string, newName: string) =>
-    ipcRenderer.invoke('rename-folder', oldPath, newName),
-  gitCheck: (folderPath: string) => ipcRenderer.invoke('git-check', folderPath),
-  gitInit: (folderPath: string) => ipcRenderer.invoke('git-init', folderPath),
-  gitStatus: (folderPath: string) =>
-    ipcRenderer.invoke('git-status', folderPath),
-  gitAdd: (folderPath: string, files: string[]) =>
-    ipcRenderer.invoke('git-add', folderPath, files),
-  gitUnstage: (folderPath: string, files: string[]) =>
-    ipcRenderer.invoke('git-unstage', folderPath, files),
-  gitCommit: (folderPath: string, message: string) =>
-    ipcRenderer.invoke('git-commit', folderPath, message),
-  gitPush: (folderPath: string) => ipcRenderer.invoke('git-push', folderPath),
-  gitPull: (folderPath: string) => ipcRenderer.invoke('git-pull', folderPath),
-  gitAddRemote: (folderPath: string, url: string) =>
-    ipcRenderer.invoke('git-add-remote', folderPath, url),
-  gitDiff: (folderPath: string, file: string, staged?: boolean) =>
-    ipcRenderer.invoke('git-diff', folderPath, file, staged),
+
+  // ---- sync / auth (M2.3) ----
+  getSyncStatus: () => ipcRenderer.invoke('sync:get-status'),
+  pullNow: () => ipcRenderer.invoke('sync:pull'),
+  signIn: (input: { email: string; password: string }) =>
+    ipcRenderer.invoke('auth:sign-in', input),
+  notifyAuthChanged: (user: unknown) =>
+    ipcRenderer.invoke('auth:user-changed', user),
+  onSyncStatus: (callback: (status: unknown) => void) => {
+    const listener = (_event: unknown, status: unknown): void =>
+      callback(status);
+    ipcRenderer.on('sync:status', listener);
+    return () => ipcRenderer.removeListener('sync:status', listener);
+  },
+  onSyncSettingsChanged: (callback: (settings: unknown) => void) => {
+    const listener = (_event: unknown, settings: unknown): void =>
+      callback(settings);
+    ipcRenderer.on('sync:settings-changed', listener);
+    return () => ipcRenderer.removeListener('sync:settings-changed', listener);
+  },
+  onSyncNotesChanged: (callback: (noteIds: unknown) => void) => {
+    const listener = (_event: unknown, noteIds: unknown): void =>
+      callback(noteIds);
+    ipcRenderer.on('sync:notes-changed', listener);
+    return () => ipcRenderer.removeListener('sync:notes-changed', listener);
+  },
 };
 
 // Use `contextBridge` APIs to expose Electron APIs to
@@ -58,6 +64,7 @@ if (process.contextIsolated) {
   try {
     contextBridge.exposeInMainWorld('electron', electronAPI);
     contextBridge.exposeInMainWorld('api', api);
+    setupRenderer();
   } catch (error) {
     console.error(error);
   }
@@ -66,4 +73,5 @@ if (process.contextIsolated) {
   window.electron = electronAPI;
   // @ts-ignore (define in dts)
   window.api = api;
+  setupRenderer();
 }

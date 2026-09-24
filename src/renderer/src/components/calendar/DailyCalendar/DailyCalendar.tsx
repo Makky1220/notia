@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../ui/Button';
+import { type DailyNoteEntry } from '#preload/index.d';
 
 interface Props {
-  folderPath: string;
-  onSelectNote: (path: string) => void;
+  dailyNotes: DailyNoteEntry[];
+  onSelectNote: (noteId: string) => void;
   onCreateDailyNote: (dateStr: string) => void;
 }
 
@@ -32,24 +33,19 @@ function toDateString(year: number, month: number, day: number): string {
 }
 
 export const DailyCalendar = ({
-  folderPath,
+  dailyNotes,
   onSelectNote,
   onCreateDailyNote,
 }: Props) => {
   const today = new Date();
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
-  const [noteDates, setNoteDates] = useState<Set<string>>(new Set());
 
-  const fetchNoteDates = useCallback(async () => {
-    if (!folderPath) return;
-    const dates: string[] = await window.api.listDailyNotes(folderPath);
-    setNoteDates(new Set(dates));
-  }, [folderPath]);
-
-  useEffect(() => {
-    fetchNoteDates();
-  }, [fetchNoteDates]);
+  const noteById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of dailyNotes) map.set(entry.date, entry.noteId);
+    return map;
+  }, [dailyNotes]);
 
   const goToPrevMonth = () => {
     if (currentMonth === 0) {
@@ -89,9 +85,9 @@ export const DailyCalendar = ({
 
   const handleDayClick = (day: number) => {
     const dateStr = toDateString(currentYear, currentMonth, day);
-    if (noteDates.has(dateStr)) {
-      const path = `${folderPath}/daily/${dateStr}.md`;
-      onSelectNote(path);
+    const noteId = noteById.get(dateStr);
+    if (noteId) {
+      onSelectNote(noteId);
     } else {
       onCreateDailyNote(dateStr);
     }
@@ -133,7 +129,7 @@ export const DailyCalendar = ({
 
           const dateStr = toDateString(currentYear, currentMonth, day);
           const isToday = dateStr === todayStr;
-          const hasNote = noteDates.has(dateStr);
+          const hasNote = noteById.has(dateStr);
 
           return (
             <button

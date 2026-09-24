@@ -2,6 +2,9 @@
   "name": "note-app-desktop",
   "version": "0.0.0",
   "private": true,
+  "workspaces": [
+    "backend"
+  ],
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
@@ -17,6 +20,7 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
+    "@better-auth/electron": "^1.7.5",
     "@codemirror/autocomplete": "^6.20.3",
     "@codemirror/commands": "^6.10.4",
     "@codemirror/lang-markdown": "^6.5.1",
@@ -26,6 +30,8 @@
     "@codemirror/view": "^6.43.6",
     "@lezer/highlight": "^1.2.3",
     "@tailwindcss/vite": "^4.3.3",
+    "better-auth": "^1.7.5",
+    "conf": "^15.1.0",
     "gemoji": "^8.1.0",
     "katex": "^0.16.47",
     "lucide-react": "^1.25.0",
@@ -39,7 +45,6 @@
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
-    "simple-git": "^3.36.0",
     "tailwindcss": "^4.3.3",
     "unified": "^11.0.5"
   },

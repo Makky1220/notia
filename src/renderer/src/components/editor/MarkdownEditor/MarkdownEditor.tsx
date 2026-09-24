@@ -5,14 +5,13 @@ import { type EditorTab, type ViewMode } from '#preload/index.d';
 import { Editor } from '../Editor';
 import { MarkdownToolbar } from '../MarkdownToolbar';
 import { Preview } from '../Preview';
-import { DiffView } from '../../git/DiffView';
 
 interface Props {
   activeTab: EditorTab | null;
   viewMode: ViewMode;
   onContentChange: (tabId: string, content: string) => void;
   onSave: (tabId: string, content: string) => void;
-  onRename: (notePath: string, newTitle: string) => void;
+  onRename: (noteId: string, newTitle: string) => void;
   onViewModeChange: (mode: ViewMode) => void;
   saveRequest?: number;
   onEditorViewReady?: (view: EditorView) => void;
@@ -44,11 +43,14 @@ export const MarkdownEditor = ({
     tabId: '',
     content: '',
   });
+  const prevSyncVersionRef = useRef(0);
   const lastSaveRequestRef = useRef(0);
+  // 同期 pull で置き換えられたときは Editor を再マウントして新しい内容を見せる
+  const syncVersion = activeTab?.syncVersion ?? 0;
 
   useEffect(() => {
-    setEditingTitle(activeTab?.note?.name ?? '');
-  }, [activeTab?.note?.name]);
+    setEditingTitle(activeTab?.note?.title ?? '');
+  }, [activeTab?.note?.title]);
 
   useEffect(() => {
     return () => {
@@ -69,10 +71,10 @@ export const MarkdownEditor = ({
 
   const handleTitleBlur = useCallback(() => {
     if (!activeTab || activeTab.type !== 'note' || !activeTab.note) return;
-    if (editingTitle.trim() && editingTitle !== activeTab.note.name) {
-      onRename(activeTab.note.path, editingTitle.trim());
+    if (editingTitle.trim() && editingTitle !== activeTab.note.title) {
+      onRename(activeTab.note.id, editingTitle.trim());
     } else {
-      setEditingTitle(activeTab.note.name);
+      setEditingTitle(activeTab.note.title);
     }
   }, [activeTab, editingTitle, onRename]);
 
@@ -118,6 +120,13 @@ export const MarkdownEditor = ({
       onSave(pending.tabId, pending.content);
     }
 
+    // 同期 pull で置き換えられた内容の差分は自動保存しない（echo 防止）。
+    if (prevSyncVersionRef.current !== syncVersion) {
+      prevSyncVersionRef.current = syncVersion;
+      prevSaveRef.current = { tabId, content: current };
+      return;
+    }
+
     if (prev.tabId === tabId && prev.content !== current) {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current.timer);
       saveTimerRef.current = {
@@ -131,7 +140,7 @@ export const MarkdownEditor = ({
     }
 
     prevSaveRef.current = { tabId, content: current };
-  }, [activeTab?.id, activeTab?.type, activeTab?.content, onSave]);
+  }, [activeTab?.id, activeTab?.type, activeTab?.content, syncVersion, onSave]);
 
   useEffect(() => {
     if (!saveRequest || saveRequest === lastSaveRequestRef.current) return;
@@ -220,17 +229,6 @@ export const MarkdownEditor = ({
     );
   }
 
-  if (activeTab.type === 'diff') {
-    return (
-      <div className="flex h-full bg-app-bg">
-        <DiffView
-          diffContent={activeTab.diffContent ?? ''}
-          filePath={activeTab.diffFilePath ?? ''}
-        />
-      </div>
-    );
-  }
-
   return (
     <div className="flex h-full w-full flex-col bg-app-bg">
       <div className="flex shrink-0 items-center border-b border-app-border bg-app-surface-hover px-4 py-2">
@@ -253,6 +251,7 @@ export const MarkdownEditor = ({
         {(viewMode === 'editor' || viewMode === 'split') && (
           <div className="min-w-0 flex-1 border-r border-app-border">
             <Editor
+              key={`${activeTab.id}:${syncVersion}`}
               initialDoc={activeTab.content ?? ''}
               onChange={handleContentChange}
               onViewReady={(view) => {

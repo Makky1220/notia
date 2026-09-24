@@ -1,104 +1,96 @@
 import type {
   EditorTab,
-  GitStatusResult,
-  NoteSearchResult,
-  TreeNode,
+  NoteMeta,
+  SearchResult,
+  TreeItem,
 } from '#preload/index.d';
 
-export const mockFolderTree: TreeNode[] = [
+export const mockFolderTree: TreeItem[] = [
   {
-    name: 'projects',
-    path: '/notes/projects',
     type: 'folder',
+    id: 'folder-projects',
+    name: 'projects',
+    parentId: null,
     children: [
       {
-        name: 'note-app.md',
-        path: '/notes/projects/note-app.md',
-        type: 'file',
+        type: 'note',
+        id: 'note-note-app',
+        name: 'note-app',
+        title: 'note-app',
+        folderId: 'folder-projects',
+        updatedAt: 1,
       },
       {
-        name: 'ideas',
-        path: '/notes/projects/ideas',
         type: 'folder',
+        id: 'folder-ideas',
+        name: 'ideas',
+        parentId: 'folder-projects',
         children: [
           {
-            name: 'side-project.md',
-            path: '/notes/projects/ideas/side-project.md',
-            type: 'file',
+            type: 'note',
+            id: 'note-side-project',
+            name: 'side-project',
+            title: 'side-project',
+            folderId: 'folder-ideas',
+            updatedAt: 2,
           },
         ],
       },
     ],
   },
   {
-    name: 'daily',
-    path: '/notes/daily',
     type: 'folder',
+    id: 'folder-daily',
+    name: 'daily',
+    parentId: null,
     children: [
       {
-        name: '2026-08-21.md',
-        path: '/notes/daily/2026-08-21.md',
-        type: 'file',
+        type: 'note',
+        id: 'note-2026-08-21',
+        name: '2026-08-21',
+        title: '2026-08-21',
+        folderId: 'folder-daily',
+        updatedAt: 3,
       },
     ],
   },
   {
-    name: 'README.md',
-    path: '/notes/README.md',
-    type: 'file',
-  },
-];
-
-export const mockSelectedNote: TreeNode = {
-  name: 'note-app.md',
-  path: '/notes/projects/note-app.md',
-  type: 'file',
-};
-
-export const mockSearchResults: NoteSearchResult[] = [
-  {
-    name: 'note-app',
-    path: '/notes/projects/note-app.md',
-    folder: 'projects',
-  },
-  {
-    name: 'side-project',
-    path: '/notes/projects/ideas/side-project.md',
-    folder: 'projects/ideas',
-  },
-  {
+    type: 'note',
+    id: 'note-readme',
     name: 'README',
-    path: '/notes/README.md',
-    folder: '',
+    title: 'README',
+    folderId: null,
+    updatedAt: 4,
   },
 ];
 
-export const mockGitStatus: GitStatusResult = {
-  isRepo: true,
-  branch: 'main',
-  staged: [
-    { path: 'src/renderer/src/App.tsx', status: 'M' },
-    { path: 'src/new-feature.ts', status: 'A' },
-  ],
-  unstaged: [
-    { path: 'README.md', status: 'M' },
-    { path: 'src/renderer/src/components/header.tsx', status: 'D' },
-  ],
-  untracked: ['docs/architecture.md', 'notes/draft.md'],
-  ahead: 2,
-  behind: 1,
-  hasRemote: true,
+export const mockSelectedNote: NoteMeta = {
+  id: 'note-note-app',
+  title: 'note-app',
+  folderId: 'folder-projects',
+  updatedAt: 1,
 };
 
-export const mockGitStatusConflicted: GitStatusResult = {
-  isRepo: true,
-  branch: 'feature/rebase',
-  conflicted: [
-    { path: 'src/renderer/src/App.tsx', status: 'C' },
-    { path: 'package.json', status: 'C' },
-  ],
-  hasRemote: false,
-};
+export const mockSearchResults: SearchResult[] = [
+  {
+    id: 'note-note-app',
+    title: 'note-app',
+    folderId: 'folder-projects',
+    snippet: 'a **Markdown** note app built with React',
+  },
+  {
+    id: 'note-side-project',
+    title: 'side-project',
+    folderId: 'folder-ideas',
+    snippet: 'side project ideas and notes',
+  },
+  {
+    id: 'note-readme',
+    title: 'README',
+    folderId: null,
+    snippet: 'readme for the project',
+  },
+];
 
 const codeBlock = [
   '```ts',
@@ -163,27 +155,4 @@ export const mockNoteTab: EditorTab = {
   type: 'note',
   note: mockSelectedNote,
   content: sampleMarkdown,
-};
-
-export const mockDiffContent = [
-  'diff --git a/src/renderer/src/App.tsx b/src/renderer/src/App.tsx',
-  'index 83db48f..bf269f4 100644',
-  '--- a/src/renderer/src/App.tsx',
-  '+++ b/src/renderer/src/App.tsx',
-  '@@ -10,7 +10,9 @@ import {',
-  ' const App = () => {',
-  '-  const [count, setCount] = useState(0);',
-  '+  const [count, setCount] = useState<number>(0);',
-  '+  const [ready, setReady] = useState(false);',
-  '',
-  '   useEffect(() => {',
-  '     console.log("mounted");',
-].join('\n');
-
-export const mockDiffTab: EditorTab = {
-  id: 'tab-diff-1',
-  type: 'diff',
-  diffFilePath: 'src/renderer/src/App.tsx',
-  diffStaged: false,
-  diffContent: mockDiffContent,
 };

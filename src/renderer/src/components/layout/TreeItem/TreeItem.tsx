@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight, Check, X, ChevronDown } from 'lucide-react';
-import { type TreeNode } from '#preload/index.d';
+import { type NoteMeta, type TreeItem as TreeItemType } from '#preload/index.d';
 
 import { Button } from '../../ui/Button';
 
 interface Props {
-  node: TreeNode;
+  node: TreeItemType;
   depth: number;
-  selectedNote: TreeNode | null;
-  onSelectNote: (note: TreeNode) => void;
-  onRenameNode: (node: TreeNode, newName: string) => void;
-  onContextMenu?: (e: React.MouseEvent, node: TreeNode) => void;
+  selectedNote: NoteMeta | null;
+  onSelectNote: (note: TreeItemType) => void;
+  onRenameNode: (node: TreeItemType, newName: string) => void;
+  onContextMenu?: (e: React.MouseEvent, node: TreeItemType) => void;
   renameTarget?: string | null;
   onClearRenameTarget?: () => void;
   expandedFolders: Set<string>;
-  onToggleFolder: (path: string) => void;
+  onToggleFolder: (id: string) => void;
 }
 
 export const TreeItem = ({
@@ -33,14 +33,14 @@ export const TreeItem = ({
   const [newName, setNewName] = useState(node.name);
 
   useEffect(() => {
-    if (renameTarget === node.path) {
+    if (renameTarget === node.id) {
       setIsRenaming(true);
       setNewName(node.name);
       onClearRenameTarget?.();
     }
-  }, [renameTarget, node.path, node.name, onClearRenameTarget]);
-  const isExpanded = expandedFolders.has(node.path);
-  const isSelected = selectedNote?.path === node.path;
+  }, [renameTarget, node.id, node.name, onClearRenameTarget]);
+  const isExpanded = expandedFolders.has(node.id);
+  const isSelected = selectedNote?.id === node.id;
   const paddingLeft = `${depth * 12 + 8}px`;
 
   const handleRenameSubmit = () => {
@@ -54,35 +54,41 @@ export const TreeItem = ({
     if (e.key === 'Enter') {
       handleRenameSubmit();
     } else if (e.key === 'Escape') {
-      setNewName(node.name);
       setIsRenaming(false);
+      setNewName(node.name);
     }
   };
 
   if (node.type === 'folder') {
     return (
-      <div>
+      <div
+        className="group select-none"
+        style={{ paddingLeft }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onContextMenu?.(e, node);
+        }}
+      >
         <div
-          className={`group flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-sm transition-colors ${
-            isSelected
-              ? 'bg-app-selection text-app-text-primary'
-              : 'text-app-text-muted hover:bg-app-hover hover:text-app-text-secondary'
-          }`}
-          style={{ paddingLeft }}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            onContextMenu?.(e, node);
+          className="flex cursor-pointer items-center justify-between rounded-md py-1.5 pr-1 text-sm text-app-text-muted transition-colors hover:bg-app-hover hover:text-app-text-secondary"
+          onClick={() => onToggleFolder(node.id)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onToggleFolder(node.id);
+            }
           }}
         >
-          <span
-            className="flex min-w-0 flex-1 items-center gap-1"
-            onClick={() => onToggleFolder(node.path)}
-          >
-            {isExpanded ? (
-              <ChevronDown size={14} className="shrink-0" />
-            ) : (
-              <ChevronRight size={14} className="shrink-0" />
-            )}
+          <span className="flex min-w-0 items-center gap-1">
+            <span className="shrink-0">
+              {isExpanded ? (
+                <ChevronDown size={14} className="shrink-0" />
+              ) : (
+                <ChevronRight size={14} className="shrink-0" />
+              )}
+            </span>
             {isRenaming ? (
               <input
                 type="text"
@@ -127,7 +133,7 @@ export const TreeItem = ({
           <div>
             {node.children.map((child) => (
               <TreeItem
-                key={child.path}
+                key={child.id}
                 node={child}
                 depth={depth + 1}
                 selectedNote={selectedNote}

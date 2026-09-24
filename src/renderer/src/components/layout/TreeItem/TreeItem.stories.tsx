@@ -3,10 +3,9 @@ import { fn } from 'storybook/test';
 
 import { TreeItem } from './TreeItem';
 import { mockFolderTree, mockSelectedNote } from '../../__fixtures__/mock-data';
-import type { TreeNode } from '#preload/index.d';
+import type { TreeItem as TreeItemType } from '#preload/index.d';
 
 const projectsFolder = mockFolderTree[0];
-const readmeFile = mockFolderTree[2];
 
 const meta = {
   title: 'Components/layout/TreeItem',
@@ -28,21 +27,30 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const noteNode: TreeItemType = {
+  type: 'note',
+  id: 'note-readme',
+  name: 'README',
+  title: 'README',
+  folderId: null,
+  updatedAt: 4,
+};
+
 export const FolderExpanded: Story = {
   args: {
-    node: projectsFolder as TreeNode,
+    node: projectsFolder,
     depth: 0,
     selectedNote: null,
     onSelectNote: fn(),
     onRenameNode: fn(),
-    expandedFolders: new Set([projectsFolder.path]),
+    expandedFolders: new Set([projectsFolder.id]),
     onToggleFolder: fn(),
   },
 };
 
 export const FolderCollapsed: Story = {
   args: {
-    node: projectsFolder as TreeNode,
+    node: projectsFolder,
     depth: 0,
     selectedNote: null,
     onSelectNote: fn(),
@@ -54,7 +62,7 @@ export const FolderCollapsed: Story = {
 
 export const FileUnselected: Story = {
   args: {
-    node: readmeFile,
+    node: noteNode,
     depth: 0,
     selectedNote: null,
     onSelectNote: fn(),
@@ -66,7 +74,7 @@ export const FileUnselected: Story = {
 
 export const FileSelected: Story = {
   args: {
-    node: mockSelectedNote,
+    node: noteNode,
     depth: 1,
     selectedNote: mockSelectedNote,
     onSelectNote: fn(),
@@ -78,12 +86,12 @@ export const FileSelected: Story = {
 
 export const Renaming: Story = {
   args: {
-    node: readmeFile,
+    node: noteNode,
     depth: 0,
     selectedNote: null,
     onSelectNote: fn(),
     onRenameNode: fn(),
-    renameTarget: readmeFile.path,
+    renameTarget: noteNode.id,
     onClearRenameTarget: fn(),
     expandedFolders: new Set(),
     onToggleFolder: fn(),

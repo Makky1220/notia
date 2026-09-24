@@ -1,0 +1,21 @@
+# Narrow allowlist for false-positive secret scans.
+# Each line is a regex; only lines matching one are ignored.
+# NOTE: keep each entry free of `^...$`/`\X` self-non-matching forms and of
+# `KEY=value`-shaped text so this file itself never trips the scanner.
+
+# backend/.dev.vars.example のプレースホルダ値（例示固定値のみ）
+your-turso-auth-token
+replace-with-random-base64
+
+# env 変数から読み込むコード（シークレットのリテラルを含まない参照）
+env[.]GOOGLE_CLIENT_SECRET
+env[.]GITHUB_CLIENT_SECRET
+env[.]TURSO_AUTH_TOKEN
+env\['TURSO_AUTH_TOKEN'\]
+
+# backend/scripts/create-user.ts の誤検出（パスワード入力を受け取る変数名・エラー文言のみ）
+USER_PASSWORD
+password = lines
+
+# src/main/index.ts の誤検出（auth:sign-in IPC がフォーム値を分解する変数）
+const password = input

@@ -17,14 +17,10 @@ import {
   isPluginEnabled,
 } from './plugins';
 import {
-  clearLegacySettings,
-  readLegacySettingsSeed,
-} from './lib/legacy-settings';
-import {
-  type TreeNode,
   type EditorTab,
-  type GitStatusResult,
-  type NoteSearchResult,
+  type NoteMeta,
+  type SearchResult,
+  type TreeItem,
 } from '#preload/index.d';
 import { resolveKeymap } from '#shared/keymap';
 import { type EditorView } from '@codemirror/view';
@@ -43,38 +39,87 @@ import {
 } from './lib/markdown-commands';
 
 type ViewMode = 'editor' | 'split' | 'preview';
+type SidebarTab = 'file' | 'calendar';
+interface DailyNoteEntry {
+  date: string;
+  noteId: string;
+}
+
+const DAILY_TITLE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function collectDailyNotes(tree: TreeItem[]): DailyNoteEntry[] {
+  const dailyRoot = tree.find(
+    (node) =>
+      node.type === 'folder' && node.name === 'daily' && node.parentId === null,
+  );
+  if (!dailyRoot || dailyRoot.type !== 'folder') return [];
+  const entries: DailyNoteEntry[] = [];
+  const walk = (items: TreeItem[]): void => {
+    for (const item of items) {
+      if (
+        item.type === 'note' &&
+        DAILY_TITLE_RE.test(item.title) &&
+        item.folderId === dailyRoot.id
+      ) {
+        entries.push({ date: item.title, noteId: item.id });
+      } else if (item.type === 'folder') {
+        walk(item.children);
+      }
+    }
+  };
+  walk(dailyRoot.children);
+  return entries.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function findDailyFolderId(tree: TreeItem[]): string | null {
+  const root = tree.find(
+    (node) =>
+      node.type === 'folder' && node.name === 'daily' && node.parentId === null,
+  );
+  return root && root.type === 'folder' ? root.id : null;
+}
 
 function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [sidebarTab, setSidebarTab] = useState<'file' | 'git' | 'calendar'>(
-    'file',
-  );
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>('file');
   const [viewMode, setViewMode] = useState<ViewMode>('editor');
-  const [folderPath, setFolderPath] = useState('');
-  const [folderTree, setFolderTree] = useState<TreeNode[]>([]);
+  const [tree, setTree] = useState<TreeItem[]>([]);
   const [openTabs, setOpenTabs] = useState<EditorTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
     new Set(),
   );
-  const [gitStatus, setGitStatus] = useState<GitStatusResult | null>(null);
-  const [isGitRepo, setIsGitRepo] = useState(false);
   const [themeId, setThemeId] = useState<string>(DEFAULT_THEME_ID);
   const [fontSettings, setFontSettings] = useState<FontSettings>(
     DEFAULT_FONT_SETTINGS,
   );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<NoteSearchResult[]>([]);
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const settingsReadyRef = useRef(false);
-  const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
+  // pull で適用された設定のエコーバック（同一内容の再 push）を防ぐフラグ
+  const syncedSettingsRef = useRef(false);
   const [keymapOverrides, setKeymapOverrides] = useState<
     Record<string, string>
   >({});
   const [isKeymapCapturing, setIsKeymapCapturing] = useState(false);
   const [saveRequest, setSaveRequest] = useState(0);
+  const [actionStatus, setActionStatus] = useState<string | null>(null);
+  const actionStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  const flashStatus = useCallback((message: string) => {
+    setActionStatus(message);
+    if (actionStatusTimerRef.current)
+      clearTimeout(actionStatusTimerRef.current);
+    actionStatusTimerRef.current = setTimeout(
+      () => setActionStatus(null),
+      5000,
+    );
+  }, []);
 
   const effectiveKeymap = useMemo(
     () => resolveKeymap(keymapOverrides),
@@ -82,110 +127,98 @@ function App() {
   );
 
   const activeTab = openTabs.find((t) => t.id === activeTabId) ?? null;
-  const selectedNote =
+  const selectedNote: NoteMeta | null =
     activeTab?.type === 'note' && activeTab.note ? activeTab.note : null;
 
+  const dailyNotes = useMemo(() => collectDailyNotes(tree), [tree]);
+
   const refreshTree = useCallback(async () => {
-    if (!folderPath) return;
-    const tree = await window.api.readDirectoryTree(folderPath);
-    setFolderTree(tree);
-  }, [folderPath]);
+    const next = await window.api.getTree();
+    setTree(next);
+  }, []);
 
-  const refreshGitStatus = useCallback(async () => {
-    if (!folderPath) return;
-    const isRepo = await window.api.gitCheck(folderPath);
-    setIsGitRepo(isRepo);
-    if (isRepo) {
-      const status = await window.api.gitStatus(folderPath);
-      setGitStatus(status);
-    } else {
-      setGitStatus(null);
+  const bootstrap = useCallback(async () => {
+    const loaded = await window.api.readSettings();
+    hydrateDisabledPlugins(loaded.disabledPlugins);
+    configurePluginPersistence((ids) => {
+      void window.api.updateSettings({ disabledPlugins: ids });
+    });
+    const themeValid =
+      loaded.themeId === DEFAULT_THEME_ID || isPluginEnabled(loaded.themeId);
+    settingsReadyRef.current = true;
+    setThemeId(themeValid ? loaded.themeId : DEFAULT_THEME_ID);
+    setFontSettings(loaded.fontSettings);
+    setKeymapOverrides(loaded.keymap ?? {});
+    await refreshTree();
+  }, [refreshTree]);
+
+  /** pull で他端末が変更した設定を UI に適用する（永続化はしない）。 */
+  const applySyncedSettings = useCallback((settings: unknown) => {
+    const partial =
+      typeof settings === 'object' && settings !== null
+        ? (settings as Record<string, unknown>)
+        : {};
+    syncedSettingsRef.current = true;
+    if (Array.isArray(partial.disabledPlugins)) {
+      hydrateDisabledPlugins(partial.disabledPlugins as string[]);
     }
-  }, [folderPath]);
-
-  const loadFolder = useCallback(async (path: string) => {
-    setFolderPath(path);
-    setOpenTabs([]);
-    setActiveTabId(null);
-    setSearchQuery('');
-    setSearchResults([]);
-    const tree = await window.api.readDirectoryTree(path);
-    setFolderTree(tree);
-    const isRepo = await window.api.gitCheck(path);
-    setIsGitRepo(isRepo);
-    if (isRepo) {
-      const status = await window.api.gitStatus(path);
-      setGitStatus(status);
-    } else {
-      setGitStatus(null);
-      setSidebarTab('git');
+    if (typeof partial.themeId === 'string') {
+      const nextId = partial.themeId;
+      const valid = nextId === DEFAULT_THEME_ID || isPluginEnabled(nextId);
+      setThemeId(valid ? nextId : DEFAULT_THEME_ID);
+    }
+    if (partial.fontSettings && typeof partial.fontSettings === 'object') {
+      setFontSettings(partial.fontSettings as FontSettings);
+    }
+    if (partial.keymap && typeof partial.keymap === 'object') {
+      setKeymapOverrides(partial.keymap as Record<string, string>);
     }
   }, []);
 
-  const handleSelectFolder = useCallback(async () => {
-    const result = await window.api.selectFolder();
-    if (result) {
-      void window.api.updateSettings({ notesFolder: result.folderPath });
-      await loadFolder(result.folderPath);
-    }
-  }, [loadFolder]);
-
   useEffect(() => {
     let cancelled = false;
-    const bootstrap = async () => {
-      let loaded = await window.api.readSettings();
-      if (!loaded) {
-        const seed = readLegacySettingsSeed();
-        loaded = await window.api.updateSettings(seed);
-        clearLegacySettings();
-      }
-      if (cancelled) return;
-      hydrateDisabledPlugins(loaded.disabledPlugins);
-      configurePluginPersistence((ids) => {
-        void window.api.updateSettings({ disabledPlugins: ids });
+    void bootstrap()
+      .then(() => {
+        // no-op; bootstrap keeps its own error handling
+      })
+      .catch(() => {
+        if (!cancelled) setTree([]);
       });
-      const themeValid =
-        loaded.themeId === DEFAULT_THEME_ID || isPluginEnabled(loaded.themeId);
-      settingsReadyRef.current = true;
-      setThemeId(themeValid ? loaded.themeId : DEFAULT_THEME_ID);
-      setFontSettings(loaded.fontSettings);
-      setKeymapOverrides(loaded.keymap ?? {});
-      if (loaded.notesFolder) {
-        await loadFolder(loaded.notesFolder).catch(async () => {
-          await window.api.updateSettings({ notesFolder: '' });
-          if (!cancelled) {
-            setFolderPath('');
-            setFolderTree([]);
-          }
-        });
-      }
-    };
-    void bootstrap();
     return () => {
       cancelled = true;
     };
-  }, [loadFolder]);
+  }, [bootstrap]);
 
-  const handleSelectNote = useCallback(
-    async (note: TreeNode) => {
+  const openTabForNote = useCallback(
+    async (noteId: string) => {
       const existing = openTabs.find(
-        (t) => t.type === 'note' && t.note?.path === note.path,
+        (t) => t.type === 'note' && t.note?.id === noteId,
       );
       if (existing) {
         setActiveTabId(existing.id);
         return;
       }
-      const content = await window.api.readNote(note.path);
+      const note = await window.api.readNote(noteId);
+      if (!note) return;
       const newTab: EditorTab = {
-        id: `note-${Date.now()}`,
+        id: `note-${noteId}`,
         type: 'note',
         note,
-        content,
+        content: note.content,
       };
       setOpenTabs((prev) => [...prev, newTab]);
       setActiveTabId(newTab.id);
     },
     [openTabs],
+  );
+
+  const handleSelectNote = useCallback(
+    (item: TreeItem) => {
+      if (item.type === 'note') {
+        void openTabForNote(item.id);
+      }
+    },
+    [openTabForNote],
   );
 
   const handleCloseTab = useCallback(
@@ -215,229 +248,174 @@ function App() {
     async (tabId: string, content: string) => {
       const tab = openTabs.find((t) => t.id === tabId);
       if (!tab || tab.type !== 'note' || !tab.note) return;
-      await window.api.saveNote(tab.note.path, content);
-      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
-      statusTimerRef.current = setTimeout(() => {
-        refreshGitStatus();
-      }, 100);
-    },
-    [openTabs, refreshGitStatus],
-  );
-
-  const handleCreateNote = useCallback(async () => {
-    if (!folderPath) return;
-    const title = `note ${Date.now()}`;
-    const newNote = await window.api.createNote(folderPath, title);
-    await refreshTree();
-    const fullNote: TreeNode = { ...newNote, type: 'file' };
-    const content = await window.api.readNote(newNote.path);
-    const newTab: EditorTab = {
-      id: `note-${Date.now()}`,
-      type: 'note',
-      note: fullNote,
-      content,
-    };
-    setOpenTabs((prev) => [...prev, newTab]);
-    setActiveTabId(newTab.id);
-  }, [folderPath, refreshTree]);
-
-  const handleCreateFolder = useCallback(async () => {
-    if (!folderPath) return;
-    const name = `folder ${Date.now()}`;
-    await window.api.createFolder(folderPath, name);
-    await refreshTree();
-  }, [folderPath, refreshTree]);
-
-  const handleCreateDailyNote = useCallback(async () => {
-    if (!folderPath) return;
-    const dailyNote = await window.api.createDailyNote(folderPath);
-    await refreshTree();
-    const dailyFolderPath = `${folderPath}/daily`;
-    setExpandedFolders((prev) => new Set([...prev, dailyFolderPath]));
-    const fullNote: TreeNode = { ...dailyNote, type: 'file' };
-    const content = await window.api.readNote(dailyNote.path);
-    const newTab: EditorTab = {
-      id: `daily-${Date.now()}`,
-      type: 'note',
-      note: fullNote,
-      content,
-    };
-    setOpenTabs((prev) => [...prev, newTab]);
-    setActiveTabId(newTab.id);
-  }, [folderPath, refreshTree]);
-
-  const handleCalendarSelectNote = useCallback(
-    async (notePath: string) => {
-      const existing = openTabs.find(
-        (t) => t.type === 'note' && t.note?.path === notePath,
-      );
-      if (existing) {
-        setActiveTabId(existing.id);
-        return;
-      }
-      const name = notePath.split('/').pop()?.replace('.md', '') ?? '';
-      const note: TreeNode = { name, path: notePath, type: 'file' };
-      const content = await window.api.readNote(notePath);
-      const newTab: EditorTab = {
-        id: `note-${Date.now()}`,
-        type: 'note',
-        note,
-        content,
-      };
-      setOpenTabs((prev) => [...prev, newTab]);
-      setActiveTabId(newTab.id);
-      setSidebarTab('file');
+      await window.api.saveNote(tab.note.id, content);
     },
     [openTabs],
   );
 
-  const handleCalendarCreateDailyNote = useCallback(
-    async (dateStr: string) => {
-      if (!folderPath) return;
-      const dailyNote = await window.api.createDailyNoteForDate(
-        folderPath,
-        dateStr,
-      );
-      await refreshTree();
-      const dailyFolderPath = `${folderPath}/daily`;
-      setExpandedFolders((prev) => new Set([...prev, dailyFolderPath]));
-      const fullNote: TreeNode = { ...dailyNote, type: 'file' };
-      const content = await window.api.readNote(dailyNote.path);
-      const newTab: EditorTab = {
-        id: `daily-${Date.now()}`,
-        type: 'note',
-        note: fullNote,
-        content,
-      };
-      setOpenTabs((prev) => [...prev, newTab]);
-      setActiveTabId(newTab.id);
+  const handleCreateNote = useCallback(async () => {
+    const note = await window.api.createNote({});
+    await refreshTree();
+    await openTabForNote(note.id);
+  }, [refreshTree, openTabForNote]);
+
+  const handleCreateFolder = useCallback(async () => {
+    await window.api.createFolder({});
+    await refreshTree();
+  }, [refreshTree]);
+
+  const expandDaily = useCallback((nextTree: TreeItem[]) => {
+    const dailyId = findDailyFolderId(nextTree);
+    if (dailyId) {
+      setExpandedFolders((prev) => new Set([...prev, dailyId]));
+    }
+  }, []);
+
+  const handleCreateDailyNote = useCallback(async () => {
+    const { note } = await window.api.getOrCreateDailyNote();
+    const next = await window.api.getTree();
+    setTree(next);
+    expandDaily(next);
+    await openTabForNote(note.id);
+  }, [openTabForNote, expandDaily]);
+
+  const handleCalendarSelectNote = useCallback(
+    async (noteId: string) => {
+      await openTabForNote(noteId);
       setSidebarTab('file');
     },
-    [folderPath, refreshTree],
+    [openTabForNote],
+  );
+
+  const handleCalendarCreateDailyNote = useCallback(
+    async (dateStr: string) => {
+      const { note } = await window.api.getOrCreateDailyNote(dateStr);
+      const next = await window.api.getTree();
+      setTree(next);
+      expandDaily(next);
+      await openTabForNote(note.id);
+      setSidebarTab('file');
+    },
+    [openTabForNote, expandDaily],
   );
 
   const handleDeleteNode = useCallback(
-    async (node: TreeNode) => {
+    async (node: TreeItem) => {
       if (node.type === 'folder') {
-        await window.api.deleteFolder(node.path);
+        const deletedNoteIds = await window.api.deleteFolder(node.id);
+        const deleted = new Set(deletedNoteIds);
+        setOpenTabs((prev) =>
+          prev.filter(
+            (t) => t.type !== 'note' || !t.note || !deleted.has(t.note.id),
+          ),
+        );
       } else {
-        await window.api.deleteNote(node.path);
+        await window.api.deleteNote(node.id);
+        setOpenTabs((prev) =>
+          prev.filter((t) => t.type !== 'note' || t.note?.id !== node.id),
+        );
       }
       await refreshTree();
-      setOpenTabs((prev) =>
-        prev.filter((t) => t.type !== 'note' || t.note?.path !== node.path),
-      );
     },
     [refreshTree],
   );
 
   const handleRenameNode = useCallback(
-    async (node: TreeNode, newName: string) => {
+    async (node: TreeItem, newName: string) => {
       if (node.type === 'folder') {
-        await window.api.renameFolder(node.path, newName);
+        await window.api.renameFolder(node.id, newName);
       } else {
-        const oldPath = node.path;
-        const dirPath = oldPath.substring(0, oldPath.lastIndexOf('/'));
-        const newPath = `${dirPath}/${newName}.md`;
-        if (newPath === oldPath) return;
-        await window.api.renameNote(oldPath, newPath);
+        if (newName === node.title) return;
+        await window.api.renameNote(node.id, newName);
+        setOpenTabs((prev) =>
+          prev.map((t) =>
+            t.type === 'note' && t.note?.id === node.id
+              ? { ...t, note: { ...t.note, title: newName } }
+              : t,
+          ),
+        );
       }
       await refreshTree();
-      setOpenTabs((prev) =>
-        prev.map((t) =>
-          t.type === 'note' && t.note?.path === node.path
-            ? { ...t, note: { ...t.note, name: newName } }
-            : t,
-        ),
-      );
     },
     [refreshTree],
   );
 
-  const handleToggleFolder = useCallback((path: string) => {
+  const handleToggleFolder = useCallback((id: string) => {
     setExpandedFolders((prev) => {
       const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }, []);
 
-  const handleOpenDiff = useCallback(
-    async (filePath: string, staged: boolean) => {
-      const existing = openTabs.find(
-        (t) =>
-          t.type === 'diff' &&
-          t.diffFilePath === filePath &&
-          t.diffStaged === staged,
+  const handleImportMarkdown = useCallback(async () => {
+    const result = await window.api.importMarkdown();
+    if (!result) return;
+    await refreshTree();
+    const message = result.failed
+      ? `Imported ${result.imported}, skipped ${result.skipped} (${result.failed} failed)`
+      : `Imported ${result.imported}, skipped ${result.skipped}`;
+    flashStatus(message);
+  }, [refreshTree, flashStatus]);
+
+  const handleExportMarkdown = useCallback(async () => {
+    const result = await window.api.exportMarkdown();
+    if (!result) return;
+    flashStatus(`Exported ${result.exported}, skipped ${result.skipped}`);
+  }, [flashStatus]);
+
+  /** pull で他端末が変更したノートを開いているタブへ反映する。 */
+  const handleSyncNotesChanged = useCallback(
+    async (noteIds: unknown) => {
+      await refreshTree();
+      const ids = new Set((Array.isArray(noteIds) ? noteIds : []) as string[]);
+      if (ids.size === 0) return;
+      const targets = openTabs.filter(
+        (t) => t.type === 'note' && t.note && ids.has(t.note.id),
       );
-      if (existing) {
-        setActiveTabId(existing.id);
-        return;
-      }
-      const diffContent = await window.api.gitDiff(
-        folderPath,
-        filePath,
-        staged,
+      if (targets.length === 0) return;
+      const refreshed = await Promise.all(
+        targets.map(async (t) => {
+          if (t.type !== 'note' || !t.note) return null;
+          const note = await window.api.readNote(t.note.id);
+          if (!note) return null;
+          return {
+            tabId: t.id,
+            note,
+            content: note.content,
+            syncVersion: (t.syncVersion ?? 0) + 1,
+          };
+        }),
       );
-      const newTab: EditorTab = {
-        id: `diff-${Date.now()}`,
-        type: 'diff',
-        diffFilePath: filePath,
-        diffStaged: staged,
-        diffContent,
-      };
-      setOpenTabs((prev) => [...prev, newTab]);
-      setActiveTabId(newTab.id);
+      setOpenTabs((prev) =>
+        prev.map((t) => {
+          const r = refreshed.find((x) => x && x.tabId === t.id);
+          if (!r || t.type !== 'note') return t;
+          return {
+            ...t,
+            note: r.note,
+            content: r.content,
+            syncVersion: r.syncVersion,
+          };
+        }),
+      );
     },
-    [openTabs, folderPath],
+    [openTabs, refreshTree],
   );
 
-  const handleGitInit = useCallback(async () => {
-    await window.api.gitInit(folderPath);
-    await refreshGitStatus();
-  }, [folderPath, refreshGitStatus]);
-
-  const handleGitStage = useCallback(
-    async (files: string[]) => {
-      await window.api.gitAdd(folderPath, files);
-      await refreshGitStatus();
-    },
-    [folderPath, refreshGitStatus],
-  );
-
-  const handleGitUnstage = useCallback(
-    async (files: string[]) => {
-      await window.api.gitUnstage(folderPath, files);
-      await refreshGitStatus();
-    },
-    [folderPath, refreshGitStatus],
-  );
-
-  const handleGitCommit = useCallback(
-    async (message: string) => {
-      await window.api.gitCommit(folderPath, message);
-      await refreshGitStatus();
-    },
-    [folderPath, refreshGitStatus],
-  );
-
-  const handleGitPush = useCallback(async () => {
-    const result = await window.api.gitPush(folderPath);
-    return result;
-  }, [folderPath]);
-
-  const handleGitPull = useCallback(async () => {
-    await window.api.gitPull(folderPath);
-    await refreshGitStatus();
-  }, [folderPath, refreshGitStatus]);
-
-  const handleGitAddRemote = useCallback(
-    async (url: string) => {
-      await window.api.gitAddRemote(folderPath, url);
-    },
-    [folderPath],
-  );
+  useEffect(() => {
+    const offSettings = window.api.onSyncSettingsChanged((settings) =>
+      applySyncedSettings(settings),
+    );
+    const offNotes = window.api.onSyncNotesChanged((noteIds) => {
+      void handleSyncNotesChanged(noteIds);
+    });
+    return () => {
+      offSettings();
+      offNotes();
+    };
+  }, [applySyncedSettings, handleSyncNotesChanged]);
 
   const handleSelectTheme = useCallback((id: string) => {
     setThemeId(id);
@@ -445,23 +423,32 @@ function App() {
 
   useEffect(() => {
     applyTheme(themeId);
-    if (settingsReadyRef.current) {
+    if (settingsReadyRef.current && !syncedSettingsRef.current) {
       void window.api.updateSettings({ themeId });
     }
   }, [themeId]);
 
   useEffect(() => {
     applyFontSettings(fontSettings);
-    if (settingsReadyRef.current) {
+    if (settingsReadyRef.current && !syncedSettingsRef.current) {
       void window.api.updateSettings({ fontSettings });
     }
   }, [fontSettings]);
 
   useEffect(() => {
-    if (settingsReadyRef.current) {
+    if (settingsReadyRef.current && !syncedSettingsRef.current) {
       void window.api.updateSettings({ keymap: keymapOverrides });
     }
   }, [keymapOverrides]);
+
+  useEffect(() => {
+    if (!syncedSettingsRef.current) return;
+    // 上の永続化 effect が今回のコミットで走った後にフラグを解除する
+    const timer = setTimeout(() => {
+      syncedSettingsRef.current = false;
+    }, 0);
+    return () => clearTimeout(timer);
+  });
 
   useEffect(() => {
     // Never leave the dispatcher disabled when the settings UI closes.
@@ -470,20 +457,21 @@ function App() {
 
   useEffect(() => {
     return () => {
-      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+      if (actionStatusTimerRef.current)
+        clearTimeout(actionStatusTimerRef.current);
     };
   }, []);
 
   useEffect(() => {
     const query = searchQuery.trim();
-    if (!folderPath || !query) {
+    if (!query) {
       setSearchResults([]);
       return;
     }
     let cancelled = false;
     const timer = setTimeout(() => {
       void window.api
-        .searchNotes(folderPath, query)
+        .searchNotes(query)
         .then((results) => {
           if (!cancelled) setSearchResults(results);
         })
@@ -495,7 +483,7 @@ function App() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, folderPath]);
+  }, [searchQuery]);
 
   const keymapActions: Record<string, () => void> = {
     'app.search-notes': () => {
@@ -551,8 +539,7 @@ function App() {
         onClose={() => setIsSidebarOpen(false)}
         sidebarTab={sidebarTab}
         onSidebarTabChange={setSidebarTab}
-        folderPath={folderPath}
-        folderTree={folderTree}
+        tree={tree}
         selectedNote={selectedNote}
         onSelectNote={handleSelectNote}
         onCreateNote={handleCreateNote}
@@ -560,21 +547,13 @@ function App() {
         onCreateDailyNote={handleCreateDailyNote}
         onDeleteNode={handleDeleteNode}
         onRenameNode={handleRenameNode}
-        onChangeFolder={handleSelectFolder}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onImportMarkdown={handleImportMarkdown}
+        onExportMarkdown={handleExportMarkdown}
+        statusMessage={actionStatus}
         expandedFolders={expandedFolders}
         onToggleFolder={handleToggleFolder}
-        gitStatus={gitStatus}
-        isGitRepo={isGitRepo}
-        onGitInit={handleGitInit}
-        onGitStage={handleGitStage}
-        onGitUnstage={handleGitUnstage}
-        onGitCommit={handleGitCommit}
-        onGitPush={handleGitPush}
-        onGitPull={handleGitPull}
-        onGitAddRemote={handleGitAddRemote}
-        onOpenDiff={handleOpenDiff}
-        onRefreshGitStatus={refreshGitStatus}
+        dailyNotes={dailyNotes}
         onCalendarSelectNote={handleCalendarSelectNote}
         onCalendarCreateDailyNote={handleCalendarCreateDailyNote}
         searchQuery={searchQuery}
@@ -602,12 +581,15 @@ function App() {
             onEditorViewReady={(view) => {
               editorViewRef.current = view;
             }}
-            onRename={(notePath, newTitle) => {
+            onRename={(noteId, newTitle) => {
               const tab = openTabs.find(
-                (t) => t.type === 'note' && t.note?.path === notePath,
+                (t) => t.type === 'note' && t.note?.id === noteId,
               );
               if (tab && tab.note) {
-                handleRenameNode(tab.note, newTitle);
+                void handleRenameNode(
+                  { ...tab.note, type: 'note' } as TreeItem,
+                  newTitle,
+                );
               }
             }}
           />
