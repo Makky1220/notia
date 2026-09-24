@@ -46,9 +46,11 @@
 
 ## 未検証（実機 E2E — Turso 接続情報提供待ち）
 
-- [ ] Email+Password ログイン（`scripts/create-user.ts` でユーザー作成 → アプリ内フォームでログイン）→ アプリ再起動後のセッション永続化
+- [ ] Email+Password ログイン（アプリ内フォーム → ヘッダーの Sign in）→ アプリ再起動後のセッション永続化
 - [ ] 2 端末間の push / pull 収束（実 Turso DB）
 - [ ] オフライン→オンライン復帰での outbox キューフラッシュ / backoff 再試行（実ネットワーク遮断）
+
+> バックエンド側（`/api/auth/sign-in/email` × 実 Turso）は 2026-09-24 に確認済み（下記「既知の範囲」参照）。未検証はアプリ UI 〜 セッション永続化まで。
 
 上記に必要な環境変数: `TURSO_URL` / `TURSO_AUTH_TOKEN` / `BETTER_AUTH_SECRET`（Worker 側 `.dev.vars`、アプリ側は `NOTE_APP_AUTH_URL`）。提供され次第、本レポートを更新して残項目を実施する。
 
@@ -56,4 +58,5 @@
 
 - クライアント同期エンジンの「2 インスタンス対戦」テストは未実装（サーバー契約テスト + sync-store 単体で LWW 収束は検証。エンジン本体は Electron 結合のため割愛）
 - 同期対象に設定（theme/keymap/font/plugin）を含む。他端末の変更は pull 適用時にエコーバックせず UI 即時反映
-- パスワードリセット・メール確認は未実装（v1 対象外）。パスワード紛失時は管理者による再発行
+- パスワードリセット・メール確認はアプリ側未実装（v1 対象外）。管理者向けの再発行 CLI `scripts/reset-password.ts`（`pnpm reset-password <email>`）を追加（2026-09-24）: 既存 user の credential password hash を更新し、既存セッションを失効させる。`create-user.ts` と共通のパスワード入力ヘルパーを `scripts/lib/password-input.ts` に抽出
+- **実 Turso でのサインイン E2E 確認（2026-09-24）**: 投機ユーザーを実 Turso DB に作成し、稼働中の `wrangler dev` に対して `POST /api/auth/sign-in/email` を実行 → 正しいパスワードは **200（token 発行）**・誤パスワードは **401 `INVALID_EMAIL_OR_PASSWORD`**。`masaki.kanamori1220@gmail.com`（実在・credential 行あり）への 401 は「入力メール/パスワード不一致」が原因で、DB・Worker・hash 形式はすべて正常と確認

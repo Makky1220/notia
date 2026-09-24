@@ -20,6 +20,11 @@ out
 *.sln
 *.sw?
 
+# Cloudflare Workers / Wrangler local dev state
+.wrangler/
+.wrangler
+backend/.wrangler/
+
 # TypeScript build output
 *.js
 *.d.ts

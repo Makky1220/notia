@@ -8,7 +8,9 @@ import type { Database } from './schema';
 /**
  * Better Auth サーバー設定。
  * - Email+Password のみ（OAuth なし）。新規登録は無効化し、アカウントは管理者が
- *   `npm run create-user`（backend/scripts/create-user.ts）で直接作成する
+ *   `npm run create-user`（backend/scripts/create-user.ts）で直接作成する。
+ *   パスワード紛失時は `pnpm reset-password`（scripts/reset-password.ts）で再発行する
+ *   （アプリ側のリセット UI は v1 対象外）
  * - electron プラグインは Electron main からのリクエスト（origin: com.note-app.app:/）の
  *   セッションクッキー永続化に使用する
  * - 同期メタデータは Turso (Kysely + kysely-libsql) に保存

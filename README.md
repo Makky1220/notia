@@ -14,7 +14,7 @@ Electron 製の Markdown ノートアプリ。ノートはローカル SQLite（
 
 ローカル SQLite がソース・オブ・トゥルースです。`backend/`（Cloudflare Workers + Hono + Turso）を認証・同期サーバーとして使い、ノート / フォルダ / 設定を Turso ミラーへ自動同期します。
 
-- **認証**: Better Auth（メールアドレス + パスワードのみ / OAuth なし）。ログインはヘッダー右端のアカウントメニューから開くアプリ内フォームで行います（任意ログイン: ログインしなくてもローカル利用は可能）。新規登録（サインアップ）は無効で、アカウントは管理者が作成します。セッションは OS の暗号化ストレージ（safeStorage）に永続化されます
+- **認証**: Better Auth（メールアドレス + パスワードのみ / OAuth なし）。ログインはヘッダー右端のアカウントメニューから開くアプリ内フォームで行います（任意ログイン: ログインしなくてもローカル利用は可能）。新規登録（サインアップ）は無効で、アカウントは管理者が作成・パスワード再発行します（`pnpm create-user` / `pnpm reset-password`、下記参照）。セッションは OS の暗号化ストレージ（safeStorage）に永続化されます
 - **同期プロトコル**: サーバーは `changes` テーブルに seq を採番して変更ログを保持。pull（`since` カーソル）、push は更新日時（`updated_at`）による LWW で、サーバーが新しい場合は rejected として返しクライアントがサーバー版を上書き適用します（マージ UI はありません）
 - **トリガー**: ローカル変更は 2.5 秒 debounce で push、起動時・ウィンドウフォーカス時・ログイン時に pull（30 秒 throttle）。オフライン時は exponential backoff（最大 60 秒）で再試行します
 - **設定の同期**: アカウントに紐づく設定行も同期されます（theme / keymap / font / plugin）。別端末の変更が当てられた場合、UI が即時反映されます
@@ -39,12 +39,21 @@ cd backend
 pnpm create-user you@example.com "Your Name"
 ```
 
+パスワードを紛失した場合は管理者が再発行します（既存セッションは失効）。
+
+```bash
+cd backend
+pnpm reset-password you@example.com
+```
+
 ### 実機 E2E（未実施）
 
 Turso の接続情報が用意され次第、以下を実施する必要があります。
 
 - Email+Password ログイン → セッション永続化（アプリ再起動後もログイン状態）
 - 2 端末間の push / pull 収束（更新日時 LWW・ソフトデリート・設定同期）
+
+> **2026-09-24 追記**: バックエンド側のサインイン E2E は実 Turso に対して確認済み（`scripts/create-user.ts` 相当の挿入 → 正しいパスワードで `POST /api/auth/sign-in/email` が 200 / 誤パスワードは 401）。アプリ UI からのログインと再起動後のセッション永続化は引き続き未実施です。
 
 ## Development commands
 

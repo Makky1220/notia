@@ -22,3 +22,6 @@ const password = input
 
 # backend/src/auth.test.ts の誤検出（回帰テストのダミーパスワードリテラル）
 password: 'password123'
+password: 'old-password-123'
+password: 'new-password-456'
+password: 'new-password-789'
