@@ -12,6 +12,17 @@ import { authClient } from './auth/auth-client';
 import { createSyncEngine, type SyncEngine } from './sync/sync-engine';
 import type { AuthUser } from '#shared/sync-types';
 
+// ---- auth (Better Auth + Electron) ----
+// setupMain は protocol.registerSchemesAsPrivileged (user-image://) を登録するため、
+// app ready の前に呼ぶ必要がある（公式ガイド: "must be called before the app is ready"）。
+// OAuth・ディープリンクは廃止のためカスタムスキームの OS 登録 (scheme) は行わず、
+// IPC ブリッジ (bridges) のみ有効化する。getWindow はコールバックのため遅延評価される。
+authClient.setupMain({
+  bridges: true,
+  scheme: false,
+  getWindow: () => BrowserWindow.getAllWindows()[0],
+});
+
 let syncEngine: SyncEngine | null = null;
 
 function notifyLocalChange(): void {
@@ -259,15 +270,6 @@ function createWindow(): void {
 app.whenReady().then(() => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.note-app.app');
-
-  // ---- auth (Better Auth + Electron) ----
-  // OAuth・ディープリンクは廃止（サインインはアプリ内フォーム）。
-  // bridges のみ有効化し、カスタムスキームの OS 登録 (scheme) は行わない。
-  authClient.setupMain({
-    bridges: true,
-    scheme: false,
-    getWindow: () => BrowserWindow.getAllWindows()[0],
-  });
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
