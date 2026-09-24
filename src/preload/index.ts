@@ -33,6 +33,8 @@ const api = {
   // ---- sync / auth (M2.3) ----
   getSyncStatus: () => ipcRenderer.invoke('sync:get-status'),
   pullNow: () => ipcRenderer.invoke('sync:pull'),
+  signIn: (input: { email: string; password: string }) =>
+    ipcRenderer.invoke('auth:sign-in', input),
   notifyAuthChanged: (user: unknown) =>
     ipcRenderer.invoke('auth:user-changed', user),
   onSyncStatus: (callback: (status: unknown) => void) => {

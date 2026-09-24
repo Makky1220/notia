@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AuthUser, SyncStatus } from '#shared/sync-types';
 
 import { Button } from '../../ui/Button';
+import { AuthModal } from '../../auth/AuthModal';
 
 type SyncState = SyncStatus['state'];
 
@@ -30,13 +31,13 @@ function SyncDot({ state }: { state: SyncState }) {
 
 /**
  * アカウントメニュー（ヘッダー右端）。
- * Better Auth の electron ブリッジ (window.getUser / requestAuth / signOut …) と
- * 同期エンジンのステータス (window.api.*) を直接購読する。
+ * アプリ内ログインモーダル (Email+Password) + 同期エンジンのステータス (window.api.*) を購読する。
  */
 export const AccountMenu = () => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [syncingNow, setSyncingNow] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -85,13 +86,21 @@ export const AccountMenu = () => {
     return () => window.removeEventListener('pointerdown', onPointerDown);
   }, [menuOpen]);
 
-  const handleSignIn = (provider: 'google' | 'github'): void => {
-    void window.requestAuth?.({ provider });
+  const handleSignIn = (): void => {
+    setAuthModalOpen(true);
+  };
+
+  const handleSignedIn = (next: AuthUser): void => {
+    setUser(next);
+    void window.api.notifyAuthChanged(next);
   };
 
   const handleSignOut = (): void => {
     setMenuOpen(false);
-    void window.signOut?.();
+    void window.signOut?.().then(() => {
+      setUser(null);
+      void window.api.notifyAuthChanged(null);
+    });
   };
 
   const handleSyncNow = async (): Promise<void> => {
@@ -112,107 +121,123 @@ export const AccountMenu = () => {
   // 未ログイン: 「Sign in」ボタン
   if (!user) {
     return (
-      <div className="flex shrink-0 items-center gap-1 px-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="gap-1.5"
-          onClick={() => handleSignIn('google')}
-        >
-          <LogIn size={14} />
-          <span>Sign in</span>
-        </Button>
-      </div>
+      <>
+        <div className="flex shrink-0 items-center gap-1 px-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5"
+            onClick={handleSignIn}
+          >
+            <LogIn size={14} />
+            <span>Sign in</span>
+          </Button>
+        </div>
+        <AuthModal
+          open={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+          onSignedIn={handleSignedIn}
+        />
+      </>
     );
   }
 
   return (
-    <div
-      ref={menuRef}
-      style={{ WebkitAppRegion: 'no-drag' } as any}
-      className="relative shrink-0 px-2"
-    >
-      <button
-        onClick={() => setMenuOpen((v) => !v)}
-        className="flex h-7 w-7 items-center justify-center rounded-full bg-app-accent-active text-xs font-bold text-app-accent-fg transition-colors hover:opacity-80"
-        title={user.name || user.email}
+    <>
+      <div
+        ref={menuRef}
+        style={{ WebkitAppRegion: 'no-drag' } as any}
+        className="relative shrink-0 px-2"
       >
-        {user.image ? (
-          <img
-            src={user.image}
-            alt=""
-            className="h-full w-full rounded-full object-cover"
-          />
-        ) : (
-          initials
-        )}
-      </button>
+        <button
+          onClick={() => setMenuOpen((v) => !v)}
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-app-accent-active text-xs font-bold text-app-accent-fg transition-colors hover:opacity-80"
+          title={user.name || user.email}
+        >
+          {user.image ? (
+            <img
+              src={user.image}
+              alt=""
+              className="h-full w-full rounded-full object-cover"
+            />
+          ) : (
+            initials
+          )}
+        </button>
 
-      {menuOpen && (
-        <div className="absolute top-8 right-0 z-50 w-64 overflow-hidden rounded-lg border border-app-border bg-app-bg shadow-xl">
-          <div className="border-b border-app-border px-3 py-2.5">
-            <p className="truncate text-sm font-semibold text-app-text-primary">
-              {user.name}
-            </p>
-            <p className="truncate text-xs text-app-text-muted">{user.email}</p>
-          </div>
-
-          <div className="space-y-1 px-3 py-2">
-            <div className="flex items-center gap-2 text-xs text-app-text-secondary">
-              <SyncDot state={status?.state ?? 'signed-out'} />
-              <span>{STATE_LABEL[status?.state ?? 'signed-out']}</span>
-              {status?.state === 'offline' && status.error && (
-                <span className="ml-auto max-w-28 truncate text-app-text-muted">
-                  {status.error}
-                </span>
-              )}
-            </div>
-            {status?.lastSyncedAt ? (
-              <p className="text-[11px] text-app-text-muted">
-                最終同期 {new Date(status.lastSyncedAt).toLocaleString()}
+        {menuOpen && (
+          <div className="absolute top-8 right-0 z-50 w-64 overflow-hidden rounded-lg border border-app-border bg-app-bg shadow-xl">
+            <div className="border-b border-app-border px-3 py-2.5">
+              <p className="truncate text-sm font-semibold text-app-text-primary">
+                {user.name}
               </p>
-            ) : null}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full justify-start gap-1.5"
-              onClick={() => void handleSyncNow()}
-              disabled={syncingNow || status?.state === 'syncing'}
-            >
-              <RefreshCw
-                size={14}
-                className={syncingNow ? 'animate-spin' : ''}
-              />
-              <span>{syncingNow ? '同期中…' : '今すぐ同期'}</span>
-            </Button>
-          </div>
-
-          <div className="border-t border-app-border p-1.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full justify-start gap-1.5"
-              onClick={handleSignOut}
-            >
-              <LogOut size={14} />
-              <span>サインアウト</span>
-            </Button>
-          </div>
-
-          {status?.state === 'offline' && (
-            <div className="flex items-center gap-1.5 border-t border-app-border px-3 py-1.5 text-[11px] text-app-text-muted">
-              <CloudOff size={12} />
-              <span>Turso に接続できません</span>
+              <p className="truncate text-xs text-app-text-muted">
+                {user.email}
+              </p>
             </div>
-          )}
-          {user.email && status?.state === 'idle' && (
-            <div className="flex items-center gap-1.5 border-t border-app-border px-3 py-1.5 text-[11px] text-app-text-muted">
-              <Cloud size={12} />
-              <span>Turso ミラーと同期しています</span>
+
+            <div className="space-y-1 px-3 py-2">
+              <div className="flex items-center gap-2 text-xs text-app-text-secondary">
+                <SyncDot state={status?.state ?? 'signed-out'} />
+                <span>{STATE_LABEL[status?.state ?? 'signed-out']}</span>
+                {status?.state === 'offline' && status.error && (
+                  <span className="ml-auto max-w-28 truncate text-app-text-muted">
+                    {status.error}
+                  </span>
+                )}
+              </div>
+              {status?.lastSyncedAt ? (
+                <p className="text-[11px] text-app-text-muted">
+                  最終同期 {new Date(status.lastSyncedAt).toLocaleString()}
+                </p>
+              ) : null}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start gap-1.5"
+                onClick={() => void handleSyncNow()}
+                disabled={syncingNow || status?.state === 'syncing'}
+              >
+                <RefreshCw
+                  size={14}
+                  className={syncingNow ? 'animate-spin' : ''}
+                />
+                <span>{syncingNow ? '同期中…' : '今すぐ同期'}</span>
+              </Button>
             </div>
-          )}
-        </div>
-      )}
-    </div>
+
+            <div className="border-t border-app-border p-1.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start gap-1.5"
+                onClick={handleSignOut}
+              >
+                <LogOut size={14} />
+                <span>サインアウト</span>
+              </Button>
+            </div>
+
+            {status?.state === 'offline' && (
+              <div className="flex items-center gap-1.5 border-t border-app-border px-3 py-1.5 text-[11px] text-app-text-muted">
+                <CloudOff size={12} />
+                <span>Turso に接続できません</span>
+              </div>
+            )}
+            {user.email && status?.state === 'idle' && (
+              <div className="flex items-center gap-1.5 border-t border-app-border px-3 py-1.5 text-[11px] text-app-text-muted">
+                <Cloud size={12} />
+                <span>Turso ミラーと同期しています</span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onSignedIn={handleSignedIn}
+      />
+    </>
   );
 };

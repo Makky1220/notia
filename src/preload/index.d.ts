@@ -98,6 +98,13 @@ export type { AuthUser, SyncState, SyncStatus };
 
 // ---- auth (Better Auth electron bridges, exposed by @better-auth/electron) ----
 
+/** `api.signIn`（アプリ内 Email+Password ログイン）の結果。 */
+export interface SignInResult {
+  ok: boolean;
+  user?: AuthUser;
+  error?: string;
+}
+
 export interface ElectronAuthBridges {
   getUser: () => Promise<AuthUser | null>;
   requestAuth: (options?: { provider?: string }) => Promise<void>;
@@ -147,6 +154,10 @@ declare global {
       // sync / auth
       getSyncStatus: () => Promise<SyncStatus>;
       pullNow: () => Promise<SyncStatus>;
+      signIn: (input: {
+        email: string;
+        password: string;
+      }) => Promise<SignInResult>;
       notifyAuthChanged: (user: AuthUser | null) => Promise<void>;
       onSyncStatus: (
         callback: (status: SyncStatus) => void,

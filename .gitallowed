@@ -16,3 +16,6 @@ env\['TURSO_AUTH_TOKEN'\]
 # backend/scripts/create-user.ts の誤検出（パスワード入力を受け取る変数名・エラー文言のみ）
 USER_PASSWORD
 password = lines
+
+# src/main/index.ts の誤検出（auth:sign-in IPC がフォーム値を分解する変数）
+const password = input

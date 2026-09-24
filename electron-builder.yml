@@ -12,10 +12,6 @@ files:
 asarUnpack:
   - resources/**
 afterSign: build/notarize.js
-protocols:
-  - name: Note App Auth
-    schemes:
-      - com.note-app.app
 win:
   executableName: vue-ts
 nsis:

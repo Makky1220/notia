@@ -8,8 +8,9 @@ import {
   exportMarkdownDirectory,
   importMarkdownDirectory,
 } from './import-export';
-import { authClient, PROTOCOL_SCHEME } from './auth/auth-client';
+import { authClient } from './auth/auth-client';
 import { createSyncEngine, type SyncEngine } from './sync/sync-engine';
+import type { AuthUser } from '#shared/sync-types';
 
 let syncEngine: SyncEngine | null = null;
 
@@ -128,6 +129,51 @@ function createWindow(): void {
     syncEngine?.onAuthChanged();
   });
 
+  // Email+Password ログイン（アプリ内フォーム → main プロセスで直接サインイン）。
+  // better-auth electron プラグインの fetch フックが set-cookie を暗号化ストレージに
+  // 永続化するため、システムブラウザやディープリンクは不要。
+  ipcMain.handle(
+    'auth:sign-in',
+    async (
+      _event,
+      input: { email?: string; password?: string } | null,
+    ): Promise<{ ok: true; user: unknown } | { ok: false; error: string }> => {
+      const email = input?.email?.trim() ?? '';
+      const password = input?.password ?? '';
+      if (!email || !password) {
+        return {
+          ok: false,
+          error: 'メールアドレスとパスワードを入力してください',
+        };
+      }
+      try {
+        const res = await authClient.signIn.email({ email, password });
+        if (res.error) {
+          return {
+            ok: false,
+            error:
+              res.error.message ??
+              'メールアドレスまたはパスワードが正しくありません',
+          };
+        }
+        // better-auth クライアントの推論型は sign-in 応答の `user` を含まないため、
+        // サーバー応答形状 ({ redirect, token, url, user }) に合わせて明示型で受ける。
+        const user = (res as unknown as { user?: AuthUser }).user;
+        if (!user) {
+          return { ok: false, error: 'サインインに失敗しました' };
+        }
+        syncEngine?.onAuthChanged();
+        return { ok: true, user };
+      } catch (error) {
+        return {
+          ok: false,
+          error:
+            error instanceof Error ? error.message : 'サインインに失敗しました',
+        };
+      }
+    },
+  );
+
   // ---- import / export ----
   ipcMain.handle('import:markdown', async () => {
     const win = BrowserWindow.getAllWindows()[0];
@@ -215,10 +261,11 @@ app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.note-app.app');
 
   // ---- auth (Better Auth + Electron) ----
-  // カスタムスキーム (com.note-app.app://) を OS に登録し、
-  // OAuth 完了後のディープリンク復帰を有効化する。
-  app.setAsDefaultProtocolClient(PROTOCOL_SCHEME);
+  // OAuth・ディープリンクは廃止（サインインはアプリ内フォーム）。
+  // bridges のみ有効化し、カスタムスキームの OS 登録 (scheme) は行わない。
   authClient.setupMain({
+    bridges: true,
+    scheme: false,
     getWindow: () => BrowserWindow.getAllWindows()[0],
   });
 

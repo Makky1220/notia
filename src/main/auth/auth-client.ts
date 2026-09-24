@@ -15,14 +15,16 @@ export const PROTOCOL_SCHEME = 'com.note-app.app';
 
 /**
  * Electron main プロセス用 auth クライアント。
- * - システムブラウザで OAuth → com.note-app.app:// のディープリンクで復帰
- * - セッション/クッキーは `conf` ストレージに永続化
+ * - サインインはアプリ内フォームから main プロセスで `signIn.email()` を直接呼び、
+ *   応答の set-cookie（セッション）をプラグインが暗号化ストレージ（safeStorage + conf）に
+ *   永続化する（システムブラウザ・ディープリンクは不使用）
+ * - `signInURL` は electron プラグインの必須オプションだが、OAuth を廃止したため未使用
  */
 export const authClient = createAuthClient({
   baseURL: AUTH_BASE_URL,
   plugins: [
     electronClient({
-      signInURL: `${AUTH_BASE_URL}/sign-in`,
+      signInURL: AUTH_BASE_URL,
       protocol: { scheme: PROTOCOL_SCHEME },
       storage: storage(),
     }),
