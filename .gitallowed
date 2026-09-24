@@ -19,3 +19,6 @@ password = lines
 
 # src/main/index.ts の誤検出（auth:sign-in IPC がフォーム値を分解する変数）
 const password = input
+
+# backend/src/auth.test.ts の誤検出（回帰テストのダミーパスワードリテラル）
+password: 'password123'

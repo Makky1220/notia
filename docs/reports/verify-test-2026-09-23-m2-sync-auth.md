@@ -40,6 +40,7 @@
 - **起動順序の修正（2026-09-24）**: `setupMain` は `userImageProxy` の `protocol.registerSchemesAsPrivileged`（`user-image://`）を同期登録するため**app ready の前に**呼ぶ必要がある（公式ガイド明記）。当初 `app.whenReady()` 内で呼んでいたため `registerSchemesAsPrivileged should be called before app is ready` の未処理拒否が発生 → モジュール冒頭へ移動して解消。`electron .` 実起動で警告ゼロを確認
 - サーバーは `emailAndPassword: { enabled: true, disableSignUp: true }`。`trustedOrigins: ['com.note-app.app:/']` は electron main からの `origin` ヘッダーに合わせ維持
 - `scripts/create-user.ts` を実動検証: ローカル libsql（`file:` URL）で `ensureSchema` → user/account(`providerId='credential'`, `accountId=userId`) 挿入 → `verifyPassword` ラウンドトリップ OK（正パスワード true / 誤パスワード false）。入力経路 3 種（TTY 対話 / パイプ 2 行 / `USER_PASSWORD` 環境変数）すべて動作、重複メール・短いパスワードは exit 1 + 明示エラー
+- **DB アダプタ形状の修正（2026-09-24）**: `betterAuth({ database: <素の Kysely インスタンス> })` は better-auth が認識できず（`createKyselyAdapter` の形状判定 `"db"/"dialect" in db` が全て false → `kysely: null`）、API 呼び出し時に `BetterAuthError: Failed to initialize database adapter` が発生（認証情報の有無と無関係）。`{ db, type: 'sqlite' }` 形式へ修正し、回帰テストとして `ensureSchema` → `createAuth` → `hashPassword` で作成したユーザーで `signInEmail` が成立するフルラウンドトリップを `backend/src/auth.test.ts` に追加（修正前は確実に `Failed to initialize database adapter` で失敗することを確認済み）
 - パスワードリセット / メール確認は v1 対象外（ユーザー確認済み）
 
 ## 未検証（実機 E2E — Turso 接続情報提供待ち）
