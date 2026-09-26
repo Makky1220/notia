@@ -555,7 +555,8 @@ export interface NoteTag {
 }
 
 /** Composite id derived from the pair, so it is stable across devices. */
-const noteTagId = (noteId: string, tagId: string): string => `${noteId}:${tagId}`;
+const noteTagId = (noteId: string, tagId: string): string =>
+  `${noteId}:${tagId}`;
 
 /** Trim and collapse inner whitespace. Case is kept for display. */
 function normalizeTagName(name: string): string {
@@ -609,7 +610,11 @@ export function createTag(db: DatabaseSync, name: string): Tag {
   return { id, name: normalized, createdAt: timestamp, updatedAt: timestamp };
 }
 
-export function renameTag(db: DatabaseSync, id: string, name: string): Tag | null {
+export function renameTag(
+  db: DatabaseSync,
+  id: string,
+  name: string,
+): Tag | null {
   const normalized = normalizeTagName(name);
   if (!normalized) throw new Error('tag name must not be empty');
 

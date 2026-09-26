@@ -361,7 +361,10 @@ describe('tag sync rows', () => {
     };
     expect(shouldApplyRemoteRow(db, 'tag', staleTag)).toBe(false);
     expect(
-      shouldApplyRemoteRow(db, 'tag', { ...staleTag, updated_at: Date.now() + 1 }),
+      shouldApplyRemoteRow(db, 'tag', {
+        ...staleTag,
+        updated_at: Date.now() + 1,
+      }),
     ).toBe(true);
 
     repo.setNoteTags(db, note.id, [tag.id]);

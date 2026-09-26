@@ -309,7 +309,11 @@ export async function pushChanges(
 
   for (const send of rows) {
     // 未知 entity は silent drop しない。outbox を保ったまま失敗させる。
-    if (send && typeof send === 'object' && !KNOWN_ENTITIES.includes(send.entity)) {
+    if (
+      send &&
+      typeof send === 'object' &&
+      !KNOWN_ENTITIES.includes(send.entity)
+    ) {
       throw new UnknownEntityError(String(send.entity));
     }
     if (!isValidRow(send)) continue; // 行形状の不備は従来どおりスキップ

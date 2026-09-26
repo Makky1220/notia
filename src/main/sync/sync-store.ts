@@ -246,14 +246,7 @@ export function applyRemoteRow(
          created_at = excluded.created_at,
          updated_at = excluded.updated_at,
          deleted_at = excluded.deleted_at`,
-    ).run(
-      r.id,
-      r.note_id,
-      r.tag_id,
-      r.created_at,
-      r.updated_at,
-      r.deleted_at,
-    );
+    ).run(r.id, r.note_id, r.tag_id, r.created_at, r.updated_at, r.deleted_at);
     return;
   }
   if (entity === 'settings') {

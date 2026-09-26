@@ -326,7 +326,10 @@ describe('tags repositories', () => {
     setNoteTags(db, b.id, [recipe.id]);
     setNoteTags(db, c.id, [work.id, recipe.id]);
 
-    expect(listNotesByTag(db, [work.id]).map((n) => n.id)).toEqual([a.id, c.id]);
+    expect(listNotesByTag(db, [work.id]).map((n) => n.id)).toEqual([
+      a.id,
+      c.id,
+    ]);
     expect(listNotesByTag(db, [work.id, recipe.id]).map((n) => n.id)).toEqual([
       a.id,
       b.id,
@@ -352,7 +355,11 @@ describe('tags repositories', () => {
       expect(createTag(db, name).name).toBe(name);
     }
     const all = listTags(db);
-    setNoteTags(db, note.id, all.map((t) => t.id));
+    setNoteTags(
+      db,
+      note.id,
+      all.map((t) => t.id),
+    );
     expect(getNoteTags(db, note.id)).toHaveLength(all.length);
   });
 });

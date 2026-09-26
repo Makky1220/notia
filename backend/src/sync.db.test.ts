@@ -257,7 +257,10 @@ describe('sync contract (real SQL on in-memory libsql)', () => {
     const stale = await pushChanges(db, 'user-a', [tag('t1', 1000)]);
     expect(stale.accepted).toBe(0);
     expect(stale.rejected).toHaveLength(1);
-    expect(stale.rejected[0]!.row).toMatchObject({ id: 't1', updated_at: 2000 });
+    expect(stale.rejected[0]!.row).toMatchObject({
+      id: 't1',
+      updated_at: 2000,
+    });
   });
 
   it('tag / note_tag の tombstone が別端末へ伝搬する', async () => {

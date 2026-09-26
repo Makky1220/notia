@@ -11,12 +11,7 @@ export interface SyncStatus {
   error: string | null;
 }
 
-export type SyncEntity =
-  | 'note'
-  | 'folder'
-  | 'settings'
-  | 'tag'
-  | 'note_tag';
+export type SyncEntity = 'note' | 'folder' | 'settings' | 'tag' | 'note_tag';
 
 export interface SyncNoteRow {
   id: string;
