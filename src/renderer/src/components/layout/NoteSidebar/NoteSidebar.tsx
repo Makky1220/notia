@@ -6,6 +6,7 @@ import {
   Settings,
   SquarePen,
   FolderPlus,
+  Tag as TagIcon,
   X,
   FolderOpen,
   FileText,
@@ -16,18 +17,32 @@ import {
   type DailyNoteEntry,
   type NoteMeta,
   type SearchResult,
+  type Tag,
   type TreeItem,
 } from '#preload/index.d';
 import { TreeItem as TreeItemView } from '../TreeItem';
+import { TagList } from '../TagList';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { DailyCalendar } from '../../calendar/DailyCalendar';
 import { Button } from '../../ui/Button';
 
+/** タグフィルタ結果（`NoteMeta`）を `onSelectNote` の受け口である `TreeItem` に変換する。 */
+function noteMetaToTreeItem(note: NoteMeta): TreeItem {
+  return {
+    type: 'note',
+    id: note.id,
+    name: note.title,
+    title: note.title,
+    folderId: note.folderId,
+    updatedAt: note.updatedAt,
+  };
+}
+
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  sidebarTab: 'file' | 'calendar';
-  onSidebarTabChange: (tab: 'file' | 'calendar') => void;
+  sidebarTab: 'file' | 'calendar' | 'tags';
+  onSidebarTabChange: (tab: 'file' | 'calendar' | 'tags') => void;
   tree: TreeItem[];
   selectedNote: NoteMeta | null;
   onSelectNote: (note: TreeItem) => void;
@@ -49,6 +64,15 @@ interface Props {
   onSearchQueryChange: (query: string) => void;
   searchResults: SearchResult[];
   searchInputRef: RefObject<HTMLInputElement | null>;
+  tags: Tag[];
+  selectedTagIds: string[];
+  onToggleTag: (id: string) => void;
+  onCreateTag: (name: string) => void;
+  onRenameTag: (id: string, name: string) => void;
+  onDeleteTag: (id: string) => void;
+  onClearSelection: () => void;
+  tagFilteredNotes: NoteMeta[];
+  isTagFiltering: boolean;
 }
 
 export const NoteSidebar = ({
@@ -77,6 +101,15 @@ export const NoteSidebar = ({
   onSearchQueryChange,
   searchResults,
   searchInputRef,
+  tags,
+  selectedTagIds,
+  onToggleTag,
+  onCreateTag,
+  onRenameTag,
+  onDeleteTag,
+  onClearSelection,
+  tagFilteredNotes,
+  isTagFiltering,
 }: Props) => {
   const [contextMenu, setContextMenu] = useState<{
     position: { x: number; y: number };
@@ -135,6 +168,18 @@ export const NoteSidebar = ({
               }`}
             >
               <Calendar size={14} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onSidebarTabChange('tags')}
+              className={`rounded-none ${
+                sidebarTab === 'tags'
+                  ? 'text-app-accent border-b-2 border-app-accent'
+                  : ''
+              }`}
+            >
+              <TagIcon size={14} />
             </Button>
           </div>
         </div>
@@ -197,7 +242,42 @@ export const NoteSidebar = ({
             </div>
 
             <div className="min-w-[16rem] flex-1 overflow-y-auto px-2 py-1">
-              {isSearching ? (
+              {isTagFiltering ? (
+                <>
+                  <div className="sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 rounded-md bg-app-sidebar px-2 py-1.5 text-[10px] text-app-text-muted">
+                    <span className="truncate">
+                      {tagFilteredNotes.length} tagged notes
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onClearSelection}
+                      aria-label="Clear tag filter"
+                      className="shrink-0 rounded px-1 text-app-text-muted hover:text-app-text-primary"
+                    >
+                      Clear
+                    </button>
+                  </div>
+
+                  {tagFilteredNotes.map((note) => (
+                    <button
+                      key={note.id}
+                      type="button"
+                      onClick={() => onSelectNote(noteMetaToTreeItem(note))}
+                      className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-app-text-muted transition-colors hover:bg-app-hover hover:text-app-text-secondary"
+                    >
+                      <FileText size={12} className="shrink-0" />
+                      <span className="truncate">{note.title}</span>
+                    </button>
+                  ))}
+
+                  {tagFilteredNotes.length === 0 && (
+                    <div className="flex flex-col items-center gap-2 py-12 text-app-text-muted">
+                      <TagIcon size={28} />
+                      <p className="text-xs">No notes with these tags</p>
+                    </div>
+                  )}
+                </>
+              ) : isSearching ? (
                 <>
                   {searchResults.map((result) => (
                     <button
@@ -268,6 +348,20 @@ export const NoteSidebar = ({
               dailyNotes={dailyNotes}
               onSelectNote={onCalendarSelectNote}
               onCreateDailyNote={onCalendarCreateDailyNote}
+            />
+          </div>
+        )}
+
+        {sidebarTab === 'tags' && (
+          <div className="min-w-[16rem] flex-1 overflow-y-auto">
+            <TagList
+              tags={tags}
+              selectedTagIds={selectedTagIds}
+              onToggleTag={onToggleTag}
+              onCreateTag={onCreateTag}
+              onRenameTag={onRenameTag}
+              onDeleteTag={onDeleteTag}
+              onClearSelection={onClearSelection}
             />
           </div>
         )}

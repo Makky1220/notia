@@ -20,6 +20,8 @@ import {
   type EditorTab,
   type NoteMeta,
   type SearchResult,
+  type SyncTagsChangedPayload,
+  type Tag,
   type TreeItem,
 } from '#preload/index.d';
 import { resolveKeymap } from '#shared/keymap';
@@ -39,7 +41,7 @@ import {
 } from './lib/markdown-commands';
 
 type ViewMode = 'editor' | 'split' | 'preview';
-type SidebarTab = 'file' | 'calendar';
+type SidebarTab = 'file' | 'calendar' | 'tags';
 interface DailyNoteEntry {
   date: string;
   noteId: string;
@@ -96,9 +98,15 @@ function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [tagFilteredNotes, setTagFilteredNotes] = useState<NoteMeta[]>([]);
+  const [noteTags, setNoteTags] = useState<Tag[]>([]);
   const settingsReadyRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
+  // タグフィルタの取得順が入れ替わっても古い結果を捨てるためのリクエスト番号
+  const tagFilterRequestRef = useRef(0);
   // pull で適用された設定のエコーバック（同一内容の再 push）を防ぐフラグ
   const syncedSettingsRef = useRef(false);
   const [keymapOverrides, setKeymapOverrides] = useState<
@@ -137,6 +145,42 @@ function App() {
     setTree(next);
   }, []);
 
+  /** タグ一覧を取り直す。戻り値を呼び出し側（選択の整合性チェックなど）も使う。 */
+  const refreshTags = useCallback(async () => {
+    const next = await window.api.listTags();
+    setTags(next);
+    return next;
+  }, []);
+
+  const refreshNoteTags = useCallback(async (noteId: string | null) => {
+    if (!noteId) {
+      setNoteTags([]);
+      return;
+    }
+    try {
+      setNoteTags(await window.api.getNoteTags(noteId));
+    } catch {
+      setNoteTags([]);
+    }
+  }, []);
+
+  /** 選択中タグの OR 結合でノートを絞る。タグ未選択なら空リスト。 */
+  const refreshTagFilteredNotes = useCallback(async (tagIds: string[]) => {
+    const requestId = ++tagFilterRequestRef.current;
+    if (tagIds.length === 0) {
+      setTagFilteredNotes([]);
+      return;
+    }
+    try {
+      const next = await window.api.listNotesByTag(tagIds);
+      if (requestId !== tagFilterRequestRef.current) return;
+      setTagFilteredNotes(next);
+    } catch {
+      if (requestId !== tagFilterRequestRef.current) return;
+      setTagFilteredNotes([]);
+    }
+  }, []);
+
   const bootstrap = useCallback(async () => {
     const loaded = await window.api.readSettings();
     hydrateDisabledPlugins(loaded.disabledPlugins);
@@ -150,7 +194,11 @@ function App() {
     setFontSettings(loaded.fontSettings);
     setKeymapOverrides(loaded.keymap ?? {});
     await refreshTree();
-  }, [refreshTree]);
+    // タグ取得が失敗しても例外を投げない（投げると下の catch がツリーを消してしまう）
+    await refreshTags().catch(() => {
+      // no-op; the tags tab simply stays empty
+    });
+  }, [refreshTree, refreshTags]);
 
   /** pull で他端末が変更した設定を UI に適用する（永続化はしない）。 */
   const applySyncedSettings = useCallback((settings: unknown) => {
@@ -417,6 +465,132 @@ function App() {
     };
   }, [applySyncedSettings, handleSyncNotesChanged]);
 
+  const handleToggleTag = useCallback((id: string) => {
+    setSelectedTagIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }, []);
+
+  const handleClearTagSelection = useCallback(() => {
+    setSelectedTagIds([]);
+  }, []);
+
+  const handleCreateTag = useCallback(
+    async (name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      try {
+        await window.api.createTag(trimmed);
+      } catch {
+        flashStatus('Failed to create tag');
+        return;
+      }
+      await refreshTags();
+    },
+    [flashStatus, refreshTags],
+  );
+
+  const handleRenameTag = useCallback(
+    async (id: string, name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      try {
+        await window.api.renameTag(id, trimmed);
+      } catch {
+        flashStatus('Failed to rename tag');
+        return;
+      }
+      await refreshTags();
+      // 開いているノートのチップにも新しい名前を出す
+      await refreshNoteTags(selectedNote?.id ?? null);
+    },
+    [flashStatus, refreshNoteTags, refreshTags, selectedNote?.id],
+  );
+
+  const handleDeleteTag = useCallback(
+    async (id: string) => {
+      try {
+        await window.api.deleteTag(id);
+      } catch {
+        flashStatus('Failed to delete tag');
+        return;
+      }
+      setSelectedTagIds((prev) => prev.filter((x) => x !== id));
+      await refreshTags();
+      await refreshNoteTags(selectedNote?.id ?? null);
+    },
+    [flashStatus, refreshNoteTags, refreshTags, selectedNote?.id],
+  );
+
+  /** ノートに付与するタグ id 集合を差分計算して反映する。 */
+  const applyNoteTagIds = useCallback(
+    async (nextIds: string[]) => {
+      const noteId = selectedNote?.id;
+      if (!noteId) return;
+      try {
+        setNoteTags(await window.api.setNoteTags(noteId, nextIds));
+      } catch {
+        flashStatus('Failed to update tags');
+        return;
+      }
+      // 関連付けが変わればタグフィルタの結果も変わる
+      await refreshTagFilteredNotes(selectedTagIds);
+    },
+    [flashStatus, refreshTagFilteredNotes, selectedNote?.id, selectedTagIds],
+  );
+
+  const handleAddNoteTag = useCallback(
+    (tagId: string) => {
+      const current = noteTags.map((t) => t.id);
+      if (current.includes(tagId)) return;
+      void applyNoteTagIds([...current, tagId]);
+    },
+    [applyNoteTagIds, noteTags],
+  );
+
+  const handleRemoveNoteTag = useCallback(
+    (tagId: string) => {
+      const next = noteTags.filter((t) => t.id !== tagId).map((t) => t.id);
+      if (next.length === noteTags.length) return;
+      void applyNoteTagIds(next);
+    },
+    [applyNoteTagIds, noteTags],
+  );
+
+  /** pull で他端末がタグを変更したときの再読込。関連ノートはチップの更新に使う。 */
+  const handleSyncTagsChanged = useCallback(
+    async (payload: SyncTagsChangedPayload) => {
+      const next = await refreshTags();
+      // pull で消えた（tombstone された）タグは選択から外す
+      const alive = new Set(next.map((t) => t.id));
+      setSelectedTagIds((prev) => prev.filter((id) => alive.has(id)));
+      const noteId = selectedNote?.id;
+      if (noteId && payload.noteIds.includes(noteId)) {
+        await refreshNoteTags(noteId);
+      }
+    },
+    [refreshNoteTags, refreshTags, selectedNote?.id],
+  );
+
+  useEffect(() => {
+    const offTags = window.api.onSyncTagsChanged((payload) => {
+      void handleSyncTagsChanged(payload).catch(() => {
+        // no-op; the next sync will retry
+      });
+    });
+    return () => {
+      offTags();
+    };
+  }, [handleSyncTagsChanged]);
+
+  useEffect(() => {
+    void refreshNoteTags(selectedNote?.id ?? null);
+  }, [refreshNoteTags, selectedNote?.id]);
+
+  useEffect(() => {
+    void refreshTagFilteredNotes(selectedTagIds);
+  }, [refreshTagFilteredNotes, selectedTagIds, tags]);
+
   const handleSelectTheme = useCallback((id: string) => {
     setThemeId(id);
   }, []);
@@ -560,6 +734,15 @@ function App() {
         onSearchQueryChange={setSearchQuery}
         searchResults={searchResults}
         searchInputRef={searchInputRef}
+        tags={tags}
+        selectedTagIds={selectedTagIds}
+        onToggleTag={handleToggleTag}
+        onCreateTag={handleCreateTag}
+        onRenameTag={handleRenameTag}
+        onDeleteTag={handleDeleteTag}
+        onClearSelection={handleClearTagSelection}
+        tagFilteredNotes={tagFilteredNotes}
+        isTagFiltering={selectedTagIds.length > 0}
       />
       <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <Header
@@ -592,6 +775,10 @@ function App() {
                 );
               }
             }}
+            noteTags={noteTags}
+            allTags={tags}
+            onAddTag={handleAddNoteTag}
+            onRemoveTag={handleRemoveNoteTag}
           />
         </div>
       </main>

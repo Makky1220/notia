@@ -7,6 +7,8 @@ import {
   mockFolderTree,
   mockSearchResults,
   mockSelectedNote,
+  mockTagFilteredNotes,
+  mockTags,
 } from '../../__fixtures__/mock-data';
 
 const meta = {
@@ -53,6 +55,15 @@ const baseArgs = {
   onSearchQueryChange: fn(),
   searchResults: [],
   searchInputRef: createRef<HTMLInputElement>(),
+  tags: mockTags,
+  selectedTagIds: [],
+  onToggleTag: fn(),
+  onCreateTag: fn(),
+  onRenameTag: fn(),
+  onDeleteTag: fn(),
+  onClearSelection: fn(),
+  tagFilteredNotes: [],
+  isTagFiltering: false,
 };
 
 export const FileTab: Story = {
@@ -154,5 +165,77 @@ export const SearchEscapeClears: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(input).toHaveValue('');
     expect(args.onSearchQueryChange).toHaveBeenLastCalledWith('');
+  },
+};
+
+export const TagsTab: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'tags',
+    onSidebarTabChange: fn(),
+  },
+  play: async ({ canvas }) => {
+    expect(canvas.getByText('urgent')).toBeTruthy();
+    expect(canvas.getByText('日本語')).toBeTruthy();
+  },
+};
+
+export const TagsTabEmpty: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'tags',
+    onSidebarTabChange: fn(),
+    tags: [],
+  },
+  play: async ({ canvas }) => {
+    expect(canvas.getByText('No tags yet')).toBeTruthy();
+  },
+};
+
+export const TagsTabWithSelection: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'tags',
+    onSidebarTabChange: fn(),
+    selectedTagIds: ['tag-urgent'],
+  },
+  play: async ({ canvas, args }) => {
+    expect(canvas.getByText('1 selected')).toBeTruthy();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Clear tag selection' }),
+    );
+    expect(args.onClearSelection).toHaveBeenCalled();
+  },
+};
+
+export const TagFilterResults: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'file',
+    onSidebarTabChange: fn(),
+    selectedTagIds: ['tag-urgent', 'tag-work'],
+    isTagFiltering: true,
+    tagFilteredNotes: mockTagFilteredNotes,
+  },
+  play: async ({ canvas, args }) => {
+    expect(canvas.getByText('2 tagged notes')).toBeTruthy();
+    await userEvent.click(canvas.getByText('README'));
+    expect(args.onSelectNote).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'note-readme', type: 'note' }),
+    );
+  },
+};
+
+export const TagFilterEmpty: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'file',
+    onSidebarTabChange: fn(),
+    selectedTagIds: ['tag-urgent'],
+    isTagFiltering: true,
+    tagFilteredNotes: [],
+  },
+  play: async ({ canvas }) => {
+    expect(canvas.getByText('No notes with these tags')).toBeTruthy();
   },
 };
