@@ -610,6 +610,11 @@ export function createTag(db: DatabaseSync, name: string): Tag {
   return { id, name: normalized, createdAt: timestamp, updatedAt: timestamp };
 }
 
+/**
+ * Rename a tag. Returns null when the tag is gone (or soft-deleted) and also
+ * when another live tag already uses the name, so the UI can refuse the edit
+ * instead of silently creating two tags that differ only by id.
+ */
 export function renameTag(
   db: DatabaseSync,
   id: string,
@@ -617,6 +622,15 @@ export function renameTag(
 ): Tag | null {
   const normalized = normalizeTagName(name);
   if (!normalized) throw new Error('tag name must not be empty');
+
+  const conflict = db
+    .prepare(
+      `SELECT id FROM tags
+       WHERE name = ? COLLATE NOCASE AND deleted_at IS NULL AND id != ?
+       LIMIT 1`,
+    )
+    .get(normalized, id) as unknown as { id: string } | undefined;
+  if (conflict) return null;
 
   const timestamp = now();
   const result = db

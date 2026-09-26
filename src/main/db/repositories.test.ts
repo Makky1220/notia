@@ -14,6 +14,7 @@ import {
   getNoteTags,
   getOrCreateDailyNote,
   getStoredSettings,
+  getTag,
   getTree,
   listDailyNotes,
   listFolders,
@@ -235,6 +236,27 @@ describe('tags repositories', () => {
 
     expect(again.id).toBe(first.id);
     expect(listTags(db)).toHaveLength(1);
+  });
+
+  it('refuses to rename a tag onto another live tag name', () => {
+    const db = openDb();
+    const work = createTag(db, 'work');
+    const office = createTag(db, 'office');
+
+    expect(renameTag(db, office.id, '  WORK ')).toBeNull();
+    expect(getTag(db, work.id)?.name).toBe('work');
+    expect(getTag(db, office.id)?.name).toBe('office');
+    expect(listTags(db)).toHaveLength(2);
+  });
+
+  it('allows renaming a tag to a name only a soft-deleted tag still holds', () => {
+    const db = openDb();
+    const old = createTag(db, 'work');
+    deleteTag(db, old.id);
+    const fresh = createTag(db, 'work');
+
+    expect(fresh.id).not.toBe(old.id);
+    expect(renameTag(db, fresh.id, 'Work')?.name).toBe('Work');
   });
 
   it('rejects an empty tag name', () => {
