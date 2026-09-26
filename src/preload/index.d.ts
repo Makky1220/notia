@@ -23,6 +23,18 @@ export interface Folder extends FolderMeta {
   updatedAt: number;
 }
 
+export interface Tag {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** `sync:tags-changed` のペイロード。関連ノートはチップ表示の更新に使う。 */
+export interface SyncTagsChangedPayload {
+  noteIds: string[];
+}
+
 type TreeItemBase = { id: string; name: string };
 export type TreeItem =
   | (TreeItemBase & {
@@ -142,6 +154,12 @@ declare global {
       }) => Promise<Folder>;
       renameFolder: (id: string, name: string) => Promise<Folder | null>;
       deleteFolder: (id: string) => Promise<string[]>;
+      listTags: () => Promise<Tag[]>;
+      createTag: (name: string) => Promise<Tag>;
+      renameTag: (id: string, name: string) => Promise<Tag | null>;
+      deleteTag: (id: string) => Promise<void>;
+      getNoteTags: (noteId: string) => Promise<Tag[]>;
+      setNoteTags: (noteId: string, tagIds: string[]) => Promise<Tag[]>;
       searchNotes: (query: string) => Promise<SearchResult[]>;
       listDailyNotes: () => Promise<string[]>;
       getOrCreateDailyNote: (dateStr?: string) => Promise<{
@@ -167,6 +185,9 @@ declare global {
       ) => () => void;
       onSyncNotesChanged: (
         callback: (noteIds: string[]) => void,
+      ) => () => void;
+      onSyncTagsChanged: (
+        callback: (payload: SyncTagsChangedPayload) => void,
       ) => () => void;
     };
     // Better Auth electron bridges (exposed directly on window by
