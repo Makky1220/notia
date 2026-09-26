@@ -7,6 +7,7 @@ import type {
   SyncChange,
   SyncEntity,
   SyncEntityRow,
+  SyncNoteTagRow,
   SyncSendRow,
   SyncStatus,
 } from '#shared/sync-types';
@@ -230,6 +231,9 @@ export class SyncEngine {
     if (changed.settingsChanged) {
       broadcast('sync:settings-changed', localSettingsPayload(this.db));
     }
+    if (changed.tagsChanged) {
+      broadcast('sync:tags-changed', { noteIds: changed.tagNoteIds });
+    }
     await this.refreshAccount(cookie);
   }
 
@@ -285,9 +289,13 @@ export class SyncEngine {
   private applyChanges(changes: SyncChange[]): {
     noteIds: string[];
     settingsChanged: boolean;
+    tagsChanged: boolean;
+    tagNoteIds: string[];
   } {
     const noteIds: string[] = [];
     let settingsChanged = false;
+    let tagsChanged = false;
+    const tagNoteIds: string[] = [];
     for (const change of changes) {
       if (change.entity === 'settings' && change.id !== LOCAL_SETTINGS_ID) {
         continue; // このデバイスの設定行 (id='local') のみ適用
@@ -298,8 +306,15 @@ export class SyncEngine {
       applyRemoteRow(this.db, change.entity, change.payload);
       if (change.entity === 'note') noteIds.push(change.id);
       if (change.entity === 'settings') settingsChanged = true;
+      if (change.entity === 'tag' || change.entity === 'note_tag') {
+        tagsChanged = true;
+        // note_tag の変更は、関連ノート側のチップ表示の更新にも必要
+        if (change.entity === 'note_tag') {
+          tagNoteIds.push((change.payload as SyncNoteTagRow).note_id);
+        }
+      }
     }
-    return { noteIds, settingsChanged };
+    return { noteIds, settingsChanged, tagsChanged, tagNoteIds };
   }
 
   private async refreshAccount(cookie: string): Promise<void> {

@@ -11,13 +11,36 @@ export interface SyncStatus {
   error: string | null;
 }
 
-export type SyncEntity = 'note' | 'folder' | 'settings';
+export type SyncEntity =
+  | 'note'
+  | 'folder'
+  | 'settings'
+  | 'tag'
+  | 'note_tag';
 
 export interface SyncNoteRow {
   id: string;
   folder_id: string | null;
   title: string;
   content: string;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+}
+
+export interface SyncTagRow {
+  id: string;
+  name: string;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+}
+
+/** `id` は `${noteId}:${tagId}` の client 生成複合 id。 */
+export interface SyncNoteTagRow {
+  id: string;
+  note_id: string;
+  tag_id: string;
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
@@ -40,7 +63,12 @@ export interface SyncSettingsRow {
   deleted_at: number | null;
 }
 
-export type SyncEntityRow = SyncNoteRow | SyncFolderRow | SyncSettingsRow;
+export type SyncEntityRow =
+  | SyncNoteRow
+  | SyncFolderRow
+  | SyncSettingsRow
+  | SyncTagRow
+  | SyncNoteTagRow;
 
 export interface SyncSendRow {
   entity: SyncEntity;

@@ -5,7 +5,9 @@ import type {
   SyncEntityRow,
   SyncFolderRow,
   SyncNoteRow,
+  SyncNoteTagRow,
   SyncSettingsRow,
+  SyncTagRow,
 } from '#shared/sync-types';
 
 /** ローカル設定の同期行 ID（サーバー側は user_id ごとに 1 行持つ）。 */
@@ -49,6 +51,15 @@ export function clearOutbox(db: DatabaseSync, entries: OutboxEntry[]): void {
   }
 }
 
+/**
+ * 未知 entity の到達点。server からの JSON は型付けされないため、未知値を
+ * 黙って settings 等へ落とさず明示的に落とす（データ損失防止）。
+ * `never` 引数により、SyncEntity に entity を追加し忘れると TS エラーになる。
+ */
+function unknownEntity(entity: never): never {
+  throw new Error(`unknown sync entity: ${String(entity)}`);
+}
+
 /** outbox エントリの現在スナップショット（snake_case）。 */
 export function rowSnapshot(
   db: DatabaseSync,
@@ -73,17 +84,40 @@ export function rowSnapshot(
       .get(id) as SyncFolderRow | undefined;
     return row ?? null;
   }
-  const row = db
-    .prepare('SELECT data, updated_at FROM settings WHERE user_id = ?')
-    .get(LOCAL_SETTINGS_ID) as { data: string; updated_at: number } | undefined;
-  if (!row) return null;
-  return {
-    id: LOCAL_SETTINGS_ID,
-    data: row.data,
-    created_at: row.updated_at,
-    updated_at: row.updated_at,
-    deleted_at: null,
-  };
+  if (entity === 'tag') {
+    const row = db
+      .prepare(
+        `SELECT id, name, created_at, updated_at, deleted_at
+         FROM tags WHERE id = ?`,
+      )
+      .get(id) as SyncTagRow | undefined;
+    return row ?? null;
+  }
+  if (entity === 'note_tag') {
+    const row = db
+      .prepare(
+        `SELECT id, note_id, tag_id, created_at, updated_at, deleted_at
+         FROM note_tags WHERE id = ?`,
+      )
+      .get(id) as SyncNoteTagRow | undefined;
+    return row ?? null;
+  }
+  if (entity === 'settings') {
+    const row = db
+      .prepare('SELECT data, updated_at FROM settings WHERE user_id = ?')
+      .get(LOCAL_SETTINGS_ID) as
+      | { data: string; updated_at: number }
+      | undefined;
+    if (!row) return null;
+    return {
+      id: LOCAL_SETTINGS_ID,
+      data: row.data,
+      created_at: row.updated_at,
+      updated_at: row.updated_at,
+      deleted_at: null,
+    };
+  }
+  return unknownEntity(entity);
 }
 
 function localUpdatedAt(
@@ -103,10 +137,25 @@ function localUpdatedAt(
       .get(id) as { updated_at: number } | undefined;
     return row?.updated_at;
   }
-  const row = db
-    .prepare('SELECT updated_at FROM settings WHERE user_id = ?')
-    .get(LOCAL_SETTINGS_ID) as { updated_at: number } | undefined;
-  return row?.updated_at;
+  if (entity === 'tag') {
+    const row = db
+      .prepare('SELECT updated_at FROM tags WHERE id = ?')
+      .get(id) as { updated_at: number } | undefined;
+    return row?.updated_at;
+  }
+  if (entity === 'note_tag') {
+    const row = db
+      .prepare('SELECT updated_at FROM note_tags WHERE id = ?')
+      .get(id) as { updated_at: number } | undefined;
+    return row?.updated_at;
+  }
+  if (entity === 'settings') {
+    const row = db
+      .prepare('SELECT updated_at FROM settings WHERE user_id = ?')
+      .get(LOCAL_SETTINGS_ID) as { updated_at: number } | undefined;
+    return row?.updated_at;
+  }
+  return unknownEntity(entity);
 }
 
 /**
@@ -172,17 +221,58 @@ export function applyRemoteRow(
     ).run(r.id, r.name, r.parent_id, r.created_at, r.updated_at, r.deleted_at);
     return;
   }
-  const r = row as SyncSettingsRow;
-  if (r.deleted_at != null) {
-    db.prepare('DELETE FROM settings WHERE user_id = ?').run(LOCAL_SETTINGS_ID);
-  } else {
+  if (entity === 'tag') {
+    const r = row as SyncTagRow;
     db.prepare(
-      `INSERT INTO settings (user_id, data, updated_at)
-       VALUES (?, ?, ?)
-       ON CONFLICT(user_id) DO UPDATE SET
-         data = excluded.data, updated_at = excluded.updated_at`,
-    ).run(LOCAL_SETTINGS_ID, r.data, r.updated_at);
+      `INSERT INTO tags (id, name, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         created_at = excluded.created_at,
+         updated_at = excluded.updated_at,
+         deleted_at = excluded.deleted_at`,
+    ).run(r.id, r.name, r.created_at, r.updated_at, r.deleted_at);
+    return;
   }
+  if (entity === 'note_tag') {
+    const r = row as SyncNoteTagRow;
+    db.prepare(
+      `INSERT INTO note_tags
+         (id, note_id, tag_id, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         note_id = excluded.note_id,
+         tag_id = excluded.tag_id,
+         created_at = excluded.created_at,
+         updated_at = excluded.updated_at,
+         deleted_at = excluded.deleted_at`,
+    ).run(
+      r.id,
+      r.note_id,
+      r.tag_id,
+      r.created_at,
+      r.updated_at,
+      r.deleted_at,
+    );
+    return;
+  }
+  if (entity === 'settings') {
+    const r = row as SyncSettingsRow;
+    if (r.deleted_at != null) {
+      db.prepare('DELETE FROM settings WHERE user_id = ?').run(
+        LOCAL_SETTINGS_ID,
+      );
+    } else {
+      db.prepare(
+        `INSERT INTO settings (user_id, data, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET
+           data = excluded.data, updated_at = excluded.updated_at`,
+      ).run(LOCAL_SETTINGS_ID, r.data, r.updated_at);
+    }
+    return;
+  }
+  return unknownEntity(entity);
 }
 
 export function localSettingsPayload(
