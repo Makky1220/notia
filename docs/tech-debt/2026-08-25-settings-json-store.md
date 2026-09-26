@@ -13,3 +13,10 @@ vitest に `unit` プロジェクト（node 環境、`src/**/*.test.ts`、`#shar
 エイリアス）を追加し、`src/shared/keymap*.test.ts` / `markdown-commands.test.ts` を unit 化。
 ただし `src/main/settings.ts` の merge/load/save 自体（`mergeSettings`/`mergeKeymap`）の
 ユニットカバレッジと package.json の `test` script 接続は引き続き未実施。
+
+Update (2026-09-26, feat/note-tags): 上の「`test` script 接続は未実施」は**解消**。
+S1 で `package.json` に `test: vitest run --project unit --project backend` を追加し、CI
+（`run-verify.sh`）も unit + backend を実行するようになった（119 tests green）。
+残る未実施項目は `src/main/settings.ts` の `mergeSettings` / `mergeKeymap` のユニットカバレッジ
+（`src/main/settings.test.ts` は未作成）。この 2 関数は純粋関数なので、
+`scripts/run-verify.sh` が緑のままでも関数のロジック変更は CI で捕捉されない。
