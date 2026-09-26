@@ -57,10 +57,30 @@ No CRITICAL findings. No secrets, no leftover debug code, no commented-out block
 
 All rows are recorded in `docs/tech-debt/2026-09-26-note-tags.md`.
 
+## Addendum: post-cross-review changes (cycle 2)
+
+Cross-model review (opencode → opencode, `nemotron-3-ultra-free`) returned 9 findings; 2 were confirmed real
+and fixed in `9cc8274`, 5 dismissed, 2 recorded as open by decision. Full triage:
+`docs/reports/cross-review-triage-note-tags.md`.
+
+| Severity | Area                              | Finding                                                                                                                                                                                                                                                                                                                                         | Disposition                                                                                                                                                                |
+| -------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HIGH     | exception-handling / availability | `applyChanges` called `applyRemoteRow` unguarded; the `never`-typed throw on an unknown entity escaped to `sync()`'s catch, so `META_SERVER_SEQ` never advanced and the same change was re-pulled forever (with `pushInternal` never reached). Reachable whenever a newer Worker ships first — which the plan's Rollout section makes mandatory | **Fixed.** `SYNC_ENTITIES` + `isSyncEntity()` guard; `SyncEntity` is now derived from the array so the compile-time exhaustiveness check and the runtime list cannot drift |
+| MEDIUM   | maintainability / correctness     | `sync:tags-changed` carried no note ids for `tag` rows, so a remote rename or delete left the open note's chips stale while the sidebar already showed the new name                                                                                                                                                                             | **Fixed.** New `listNoteIdsByTag()` resolves the affected notes when a `tag` row is applied                                                                                |
+| MEDIUM   | maintainability                   | `listNoteIdsByTag` deliberately includes tombstoned links                                                                                                                                                                                                                                                                                       | Accepted: a tombstoned link still means the chip must lose the tag. Commented to prevent a future "optimization" from breaking it                                          |
+| LOW      | readability                       | `isSyncEntity` is a runtime check on a value typed as `SyncEntity`, so a reader may wonder why it is needed                                                                                                                                                                                                                                     | Accepted and documented at the definition; the comment names the deploy-order scenario                                                                                     |
+
+Re-verified after the fixes: `run-verify.sh` and `run-test.sh` both green, 121 tests (up from 119),
+`format:check` / `lint` / `typecheck` clean.
+
 ## Recommendation
 
-- Merge: **yes, after the `renameTag` conflict fix in this review** (now implemented, tested, and green).
+- Merge: **yes.** Both reviews' blocking findings are implemented, tested, and green
+  (`renameTag` conflict rejection in this review; the unknown-entity stall and the stale tag chips in
+  the cross-review addendum).
 - Follow-ups:
-  1. Typed failure reason for `renameTag` so the UI can keep the rename input open (MEDIUM above).
-  2. File the `LIMIT 1000` follow-up issue once outward-facing changes are approved.
-  3. Fix `Header.stories.tsx` and promote the storybook project to a CI gate.
+  1. Decide the same-name-tag collision policy for sync (merge / reject / alias), then consider a
+     `UNIQUE(name COLLATE NOCASE)` index in a v4 migration. Needs a product decision.
+  2. Typed failure reason for `renameTag` so the UI can keep the rename input open (MEDIUM above).
+  3. File the `LIMIT 1000` follow-up issue once outward-facing changes are approved.
+  4. Fix `Header.stories.tsx` and promote the storybook project to a CI gate.

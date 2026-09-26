@@ -2,14 +2,14 @@
 
 - Date: 2026-09-26
 - Plan: `docs/plans/active/2026-09-26-note-tags.md`
-- Branch / HEAD: `feat/note-tags` @ `2cde2d7`
+- Branch / HEAD: `feat/note-tags` @ `9cc8274` (updated after cross-review fixes)
 - Runner: `./scripts/run-test.sh` (delegates to `run-verify.sh` with `HARNESS_VERIFY_MODE=test`)
-- Raw output: `docs/evidence/verify-2026-09-26-011420.log`; per-test listing re-run with
+- Raw output: `docs/evidence/verify-2026-09-26-012101.log`; per-test listing re-run with
   `--reporter=verbose` for this report
 
 ## Verdict
 
-**PASS — 10 files / 119 tests, 0 failed, 0 skipped.** Gate satisfied; safe to proceed to `/pr`.
+**PASS — 10 files / 121 tests, 0 failed, 0 skipped.** Gate satisfied; safe to proceed to `/pr`.
 
 | Metric          | Baseline (`main` @ `9a6c768`) | After   | Delta |
 | --------------- | ----------------------------- | ------- | ----- |
@@ -34,7 +34,7 @@
 | `backend/src/auth.test.ts`                       | 2     | 0 (regression)                            | 0                     |
 
 Per-file deltas were counted deterministically (`git show 9a6c768:<file> | grep -c "it("`) and sum to
-exactly +29, matching the 90 → 119 total.
+exactly +31, matching the 90 → 121 total.
 
 ## Normal path
 
@@ -67,6 +67,13 @@ exactly +29, matching the 90 → 119 total.
   `markdown-commands` 12, `import-export` 5, `backend/sync` 5, `backend/auth` 2 = 90
 - `schema.test.ts > is a no-op on a database already at the current version` — re-running `migrate()` is safe
 
+### Added after cross-review (cycle 2)
+
+- `isSyncEntity recognises known entities and rejects future ones` — all 5 known entities accepted;
+  `'workspace'`, `null` and `42` rejected. Guards the forward-compatibility fix in `applyChanges`.
+- `lists the notes linked to a tag so tag renames can refresh their chips` — `listNoteIdsByTag` returns
+  exactly the linked notes, excludes other tags' notes, and returns `[]` for an unknown tag.
+
 ## Storybook project (not part of `pnpm run test`)
 
 `pnpm vitest run --project storybook` → **83 passed / 3 failed (86)**. The 3 failures are
@@ -88,4 +95,7 @@ including the new `TagList` stories and the `NoteSidebar` tags-tab stories that 
 - **No test for the same-name-tag collision arriving via sync** (only the local create/rename guards are
   tested). Tracked as tech debt pending a naming-collision policy.
 - **No test that a rejected push retains the outbox.** Read and confirmed by inspection
-  (`sync-engine.ts:270` throws before `clearOutbox` at `:278`) but not asserted by a test.
+  (`sync-engine.ts` throws on a non-OK response before `clearOutbox`) but not asserted by a test.
+- **No test that `applyChanges` skips an unknown entity end to end.** The guard itself is unit-tested
+  (`isSyncEntity`) and `applyChanges` is a private method, so the skip path itself is not exercised
+  through the engine. A test would need to inject a malformed `PullResponse`.

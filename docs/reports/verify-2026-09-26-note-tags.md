@@ -2,16 +2,17 @@
 
 - Date: 2026-09-26
 - Plan: `docs/plans/active/2026-09-26-note-tags.md`
-- Branch / HEAD: `feat/note-tags` @ `2cde2d7`
+- Branch / HEAD: `feat/note-tags` @ `9cc8274` (updated after cross-review fixes)
 - Scope: spec compliance against the plan's Acceptance criteria + documentation drift + static analysis.
   Tests are covered by `/test`; diff quality by `/self-review`.
 
 ## Evidence reviewed
 
-- `./scripts/run-verify.sh` → `All verifiers passed.` (raw: `docs/evidence/verify-2026-09-26-011309.log`)
-- `pnpm run lint` / `format:check` / `typecheck` / `test` → all green, 119 tests (Unit 99 / Backend 20)
+- `./scripts/run-verify.sh` → `All verifiers passed.` (raw: `docs/evidence/verify-2026-09-26-012056.log`)
+- `./scripts/run-test.sh` → `All verifiers passed.`, 121 tests (raw: `docs/evidence/verify-2026-09-26-012101.log`)
+- `pnpm run lint` / `format:check` / `typecheck` / `test` → all green, 121 tests (Unit 101 / Backend 20)
 - Prior per-slice verify runs during implementation (`verify-2026-09-26-003649.log` and earlier)
-- `git diff --stat 9a6c768..2cde2d7` — 31 files
+- `git diff --stat 9a6c768..9cc8274` — 35 files
 
 ## Acceptance criteria
 
@@ -30,6 +31,21 @@
 
 **Verdict: 10/10 met.** Two criteria (5 and 8) rely on contract tests rather than manual/E2E observation, as
 planned — see gaps below.
+
+### Post-cross-review re-verification (cycle 2)
+
+Cross-model review surfaced two real defects, both fixed in `9cc8274` and re-verified above:
+
+- **Unknown sync entity stalled the client permanently.** `applyRemoteRow`'s `never`-typed throw escaped
+  `applyChanges`, so `META_SERVER_SEQ` was never advanced and the same change was re-pulled on every retry
+  (with pushes never running). Now guarded by `isSyncEntity()` in `applyChanges`. This hardened **AC 5**
+  (forward compatibility of the pull path), which no automated test previously covered.
+- **Remote tag rename/delete left the open note's chips stale**, because `sync:tags-changed` carried no note
+  ids for `tag` rows. Now resolved via `listNoteIdsByTag()`. This strengthened **AC 4** and the sync-refresh
+  half of **AC 3**.
+
+Neither change alters an AC from met to partial; both make an already-met criterion more robust.
+Triage detail: `docs/reports/cross-review-triage-note-tags.md`.
 
 ## Documentation drift
 
@@ -57,7 +73,8 @@ planned — see gaps below.
 - **`renameTag` refusal is indistinguishable from "tag not found"** in the UI (MEDIUM finding in
   `self-review-2026-09-26-note-tags.md`).
 - **Same-name tags remain possible via sync** (no unique index; LWW is id-keyed). Local create/rename paths
-  are guarded. Recorded in `docs/tech-debt/2026-09-26-note-tags.md`.
+  are guarded. Recorded in `docs/tech-debt/2026-09-26-note-tags.md`. Needs a product decision, so it is
+  escalated rather than silently deferred.
 
 ## Recommendation
 
