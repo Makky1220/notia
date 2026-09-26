@@ -4,20 +4,33 @@ Electron 製の Markdown ノートアプリ。ノートはローカル SQLite（
 
 ## Storage
 
-- ノート・フォルダ・設定は `app.getPath('userData')/notes.db`（SQLite, WAL モード）に保存されます
+- ノート・フォルダ・設定・タグは `app.getPath('userData')/notes.db`（SQLite, WAL モード）に保存されます
+- タグはフォルダとは独立した **フラット** な分類軸です（入れ子・親子関係は持ちません）。ノート⇄タグの関連は `note_tags` 行が持ち、その id は `${noteId}:${tagId}` の client 生成複合 id です。削除は `deleted_at` の tombstone で表して他端末へ伝播させ、ノートを削除しても関連行は消さずに残ります（ノートが復活すれば再関連付けされます）。`tags.name` の比較は大文字小文字を区別せず（`COLLATE NOCASE`）、表示は保存された表記のままです。`tags` / `note_tags` は `FOREIGN KEY` を宣言せず、整合性は repository 層で担保します（`notes` / `folders` と同じ方針）。スキーマの詳細は `docs/architecture/data-model.md` を参照
 - ノート本文は FTS5（trigram トークナイザ）で全文検索できます（3 文字未満のクエリは LIKE フォールバック）
 - 設定（theme / font / plugin / keymap）はユーザー設定行（`settings` テーブルの `local` 行）に保存され、JSON ファイルは使われません
 - 旧 vault（.md 直書き）からの自動移行は行いません。サイドバー下部のインポートボタンから Markdown フォルダを手動インポートできます（エクスポートも同様）
 - 日次ノートは `daily/YYYY-MM-DD` として DB 内フォルダに作成されます（カレンダータブから操作）
 
+## Tags
+
+- サイドバーに 3 つ目の「タグ」タブがあり、全タグの一覧と作成・改名・削除ができます
+- タグの行をクリックすると複数選択でき、選択したタグの **いずれか** に当てはまるノートだけが **OR 結合** で残ります
+- 絞り込み中は `file` タブのリスト領域がタグフィルタ結果に置き換わり、上部に「N tagged notes」と解除ボタン（`aria-label="Clear tag filter"`）のバーが出ます
+- ノートエディタにはそのノートに付与されたタグのチップ行があり、チップの × で解除、隣りの選択欄（`Add tag…`）と追加ボタンで割り当てできます
+- タグ名の比較は大文字小文字を区別しないため、既存タグの名前への改名（例: `work` → `Work`）は拒否され、名前は変わりません
+- 非目標: タグの入れ子・階層表現、タグの色分け（テーマトークンの増設）、タグと全文検索の組み合わせ
+
 ## Sync & Auth (Turso + Better Auth)
 
-ローカル SQLite がソース・オブ・トゥルースです。`backend/`（Cloudflare Workers + Hono + Turso）を認証・同期サーバーとして使い、ノート / フォルダ / 設定を Turso ミラーへ自動同期します。
+ローカル SQLite がソース・オブ・トゥルースです。`backend/`（Cloudflare Workers + Hono + Turso）を認証・同期サーバーとして使い、ノート / フォルダ / 設定 / タグを Turso ミラーへ自動同期します。
 
 - **認証**: Better Auth（メールアドレス + パスワードのみ / OAuth なし）。ログインはヘッダー右端のアカウントメニューから開くアプリ内フォームで行います（任意ログイン: ログインしなくてもローカル利用は可能）。新規登録（サインアップ）は無効で、アカウントは管理者が作成・パスワード再発行します（`pnpm create-user` / `pnpm reset-password`、下記参照）。セッションは OS の暗号化ストレージ（safeStorage）に永続化されます
 - **同期プロトコル**: サーバーは `changes` テーブルに seq を採番して変更ログを保持。pull（`since` カーソル）、push は更新日時（`updated_at`）による LWW で、サーバーが新しい場合は rejected として返しクライアントがサーバー版を上書き適用します（マージ UI はありません）
 - **トリガー**: ローカル変更は 2.5 秒 debounce で push、起動時・ウィンドウフォーカス時・ログイン時に pull（30 秒 throttle）。オフライン時は exponential backoff（最大 60 秒）で再試行します
 - **設定の同期**: アカウントに紐づく設定行も同期されます（theme / keymap / font / plugin）。別端末の変更が当てられた場合、UI が即時反映されます
+- **同期エンティティ**: `note` / `folder` / `settings` / `tag` / `note_tag` の 5 種。タグとノートの関連付けは `tag` と `note_tag` の独立した 2 エンティティとして push / pull されます
+- **タグの反映**: 別端末のタグ変更・関連付け変更も通常の pull 経路で届き、`sync:tags-changed` で通知されてタグ一覧・エディタのチップ・選択中のフィルタ結果が更新されます
+- **デプロイ順序**: サーバーに依存するため **Worker を先にデプロイ** してからクライアントをリリースしてください。クライアントを先にすると、旧 Worker は知らないエンティティ（`tag` / `note_tag`）の行を黙って捨てます。現在はサーバーが未知エンティティを `UnknownEntityError`（HTTP 400）で明示的に拒否するため、クライアント側は outbox を保ったまま失敗し、リトライで取りこぼしません
 
 ### バックエンドの起動（開発時）
 
@@ -62,10 +75,14 @@ Turso の接続情報が用意され次第、以下を実施する必要があ�
 - **Format**: `pnpm run format`
 - **Format:Check**: `pnpm run format:check`
 - **Lint**: `pnpm run lint`
+- **Typecheck**: `pnpm run typecheck`
+- **Test**: `pnpm run test`
+
+`pnpm run test` は vitest の `unit` / `backend` プロジェクトのみを実行します。Playwright ブラウザを要する `storybook` プロジェクトは意図的に除外しています（Storybook は `pnpm run storybook` で手動確認）。
 
 ## Architecture
 
 - `src/main/` — Electron メインプロセス（SQLite repositories、IPC ハンドラ、Markdown import/export、同期エンジン `sync/`）
 - `src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
-- `src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / SettingsModal / AccountMenu / AuthModal）
+- `src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / SettingsModal / AccountMenu / AuthModal）
 - `backend/` — Cloudflare Workers 同期 API + 認証（Better Auth Email+Password + Hono + Turso）

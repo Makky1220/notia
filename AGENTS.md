@@ -14,6 +14,8 @@
 - **Format**: `pnpm run format`
 - **Format:Check**: `pnpm run format:check`
 - **Lint**: `pnpm run lint`
+- **Typecheck**: `pnpm run typecheck`
+- **Test**: `pnpm run test`
 
 <!-- BEGIN RALPH MANAGED (ralph:agents-md) -->
 

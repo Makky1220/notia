@@ -109,6 +109,52 @@ function createWindow(): void {
     return deletedNoteIds;
   });
 
+  // ---- tags ----
+  ipcMain.handle('tags:list', async () => {
+    return repo.listTags(getDatabase());
+  });
+
+  ipcMain.handle('tags:create', async (_, name: string) => {
+    const tag = repo.createTag(getDatabase(), name ?? '');
+    notifyLocalChange();
+    return tag;
+  });
+
+  ipcMain.handle('tags:rename', async (_, id: string, name: string) => {
+    const tag = repo.renameTag(getDatabase(), id, name);
+    notifyLocalChange();
+    return tag;
+  });
+
+  ipcMain.handle('tags:delete', async (_, id: string) => {
+    repo.deleteTag(getDatabase(), id);
+    notifyLocalChange();
+  });
+
+  ipcMain.handle('tags:get-note-tags', async (_, noteId: string) => {
+    return repo.getNoteTags(getDatabase(), noteId);
+  });
+
+  ipcMain.handle(
+    'tags:set-note-tags',
+    async (_, noteId: string, tagIds: string[]) => {
+      const tags = repo.setNoteTags(getDatabase(), noteId, tagIds ?? []);
+      notifyLocalChange();
+      return tags;
+    },
+  );
+
+  // 複数タグ選択時の絞り込み（OR 結合）。戻り値はサイドバー一覧用の最小形。
+  ipcMain.handle('tags:list-notes', async (_, tagIds: string[]) => {
+    const notes = repo.listNotesByTag(getDatabase(), tagIds ?? []);
+    return notes.map((note) => ({
+      id: note.id,
+      title: note.title,
+      folderId: note.folderId,
+      updatedAt: note.updatedAt,
+    }));
+  });
+
   // ---- search ----
   ipcMain.handle('notes:search', async (_, query: string) => {
     return repo.searchNotes(getDatabase(), query ?? '');

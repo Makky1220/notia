@@ -2,6 +2,7 @@ import type {
   EditorTab,
   NoteMeta,
   SearchResult,
+  Tag,
   TreeItem,
 } from '#preload/index.d';
 
@@ -89,6 +90,49 @@ export const mockSearchResults: SearchResult[] = [
     title: 'README',
     folderId: null,
     snippet: 'readme for the project',
+  },
+];
+
+export const mockTags: Tag[] = [
+  {
+    id: 'tag-urgent',
+    name: 'urgent',
+    createdAt: 1,
+    updatedAt: 5,
+  },
+  {
+    id: 'tag-recipe',
+    name: 'recipe',
+    createdAt: 2,
+    updatedAt: 4,
+  },
+  {
+    id: 'tag-work',
+    name: 'Work',
+    createdAt: 3,
+    updatedAt: 3,
+  },
+  {
+    id: 'tag-ippai',
+    name: '日本語',
+    createdAt: 4,
+    updatedAt: 2,
+  },
+];
+
+/** `listNotesByTag` が返す形の、タグフィルタ結果。 */
+export const mockTagFilteredNotes: NoteMeta[] = [
+  {
+    id: 'note-note-app',
+    title: 'note-app',
+    folderId: 'folder-projects',
+    updatedAt: 1,
+  },
+  {
+    id: 'note-readme',
+    title: 'README',
+    folderId: null,
+    updatedAt: 4,
   },
 ];
 

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 /** Current schema version stored in `PRAGMA user_version`. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const MIGRATIONS: string[] = [
   // v1: notes / folders / settings / sync_meta + FTS5 (trigram) on notes.
@@ -74,6 +74,31 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (entity, entity_id)
   );
   CREATE INDEX idx_outbox_created ON outbox(created_at);
+  `,
+  // v3: tags / note_tags — フォルダとは独立した平坦な分類軸。
+  // 既存テーブルと同様に FOREIGN KEY を宣言せず、整合性は repository 層で担保する。
+  // note_tags の id は `${noteId}:${tagId}` の client 生成複合 id。
+  `
+  CREATE TABLE tags (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE INDEX idx_tags_deleted ON tags(deleted_at);
+
+  CREATE TABLE note_tags (
+    id         TEXT PRIMARY KEY,
+    note_id    TEXT NOT NULL,
+    tag_id     TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE INDEX idx_note_tags_note ON note_tags(note_id);
+  CREATE INDEX idx_note_tags_tag ON note_tags(tag_id);
+  CREATE INDEX idx_note_tags_deleted ON note_tags(deleted_at);
   `,
 ];
 

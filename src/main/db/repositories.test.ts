@@ -5,20 +5,28 @@ import { createDatabase } from './database';
 import {
   createFolder,
   createNote,
+  createTag,
   deleteFolder,
   deleteNote,
+  deleteTag,
   getFolder,
   getNote,
+  getNoteTags,
   getOrCreateDailyNote,
   getStoredSettings,
+  getTag,
   getTree,
   listDailyNotes,
   listFolders,
   listNotes,
+  listNotesByTag,
+  listTags,
   renameFolder,
   renameNote,
+  renameTag,
   saveNoteContent,
   searchNotes,
+  setNoteTags,
   storeSettings,
 } from './repositories';
 
@@ -190,5 +198,190 @@ describe('settings', () => {
     });
     expect(settings.keymap['app.save-note']).toBe('mod+s');
     expect(settings.keymap['not-a-real-action']).toBeUndefined();
+  });
+});
+
+describe('tags repositories', () => {
+  it('creates, lists, renames and soft-deletes a tag', () => {
+    const db = openDb();
+
+    const tag = createTag(db, 'work');
+    expect(tag.name).toBe('work');
+    expect(listTags(db).map((t) => t.name)).toEqual(['work']);
+
+    expect(renameTag(db, tag.id, '  office  ')?.name).toBe('office');
+    expect(listTags(db).map((t) => t.name)).toEqual(['office']);
+
+    deleteTag(db, tag.id);
+    expect(listTags(db)).toHaveLength(0);
+  });
+
+  it('sorts tags by name case-insensitively', () => {
+    const db = openDb();
+    createTag(db, 'urgent');
+    createTag(db, 'Apple');
+    createTag(db, 'recipe');
+
+    expect(listTags(db).map((t) => t.name)).toEqual([
+      'Apple',
+      'recipe',
+      'urgent',
+    ]);
+  });
+
+  it('upserts a same-name tag regardless of case instead of duplicating', () => {
+    const db = openDb();
+    const first = createTag(db, 'work');
+    const again = createTag(db, '  WORK  ');
+
+    expect(again.id).toBe(first.id);
+    expect(listTags(db)).toHaveLength(1);
+  });
+
+  it('refuses to rename a tag onto another live tag name', () => {
+    const db = openDb();
+    const work = createTag(db, 'work');
+    const office = createTag(db, 'office');
+
+    expect(renameTag(db, office.id, '  WORK ')).toBeNull();
+    expect(getTag(db, work.id)?.name).toBe('work');
+    expect(getTag(db, office.id)?.name).toBe('office');
+    expect(listTags(db)).toHaveLength(2);
+  });
+
+  it('allows renaming a tag to a name only a soft-deleted tag still holds', () => {
+    const db = openDb();
+    const old = createTag(db, 'work');
+    deleteTag(db, old.id);
+    const fresh = createTag(db, 'work');
+
+    expect(fresh.id).not.toBe(old.id);
+    expect(renameTag(db, fresh.id, 'Work')?.name).toBe('Work');
+  });
+
+  it('rejects an empty tag name', () => {
+    const db = openDb();
+    expect(() => createTag(db, '   ')).toThrow(/must not be empty/);
+    expect(() => renameTag(db, 'missing', '')).toThrow(/must not be empty/);
+  });
+
+  it('recreates a tag whose name was released by deletion', () => {
+    const db = openDb();
+    const first = createTag(db, 'work');
+    deleteTag(db, first.id);
+
+    const second = createTag(db, 'work');
+    expect(second.id).not.toBe(first.id);
+    expect(listTags(db).map((t) => t.id)).toEqual([second.id]);
+  });
+
+  it('assigns multiple tags to a note and reads them back', () => {
+    const db = openDb();
+    const note = createNote(db, { title: 'n' });
+    const work = createTag(db, 'work');
+    const urgent = createTag(db, 'urgent');
+
+    const assigned = setNoteTags(db, note.id, [work.id, urgent.id]);
+    expect(assigned.map((t) => t.name)).toEqual(['urgent', 'work']);
+    expect(getNoteTags(db, note.id).map((t) => t.id)).toEqual([
+      urgent.id,
+      work.id,
+    ]);
+  });
+
+  it('applies the set difference when tags are removed', () => {
+    const db = openDb();
+    const note = createNote(db, { title: 'n' });
+    const work = createTag(db, 'work');
+    const urgent = createTag(db, 'urgent');
+    setNoteTags(db, note.id, [work.id, urgent.id]);
+
+    const remaining = setNoteTags(db, note.id, [work.id]);
+    expect(remaining.map((t) => t.id)).toEqual([work.id]);
+  });
+
+  it('re-assigning a removed tag revives the existing link', () => {
+    const db = openDb();
+    const note = createNote(db, { title: 'n' });
+    const work = createTag(db, 'work');
+
+    setNoteTags(db, note.id, [work.id]);
+    setNoteTags(db, note.id, []);
+    expect(getNoteTags(db, note.id)).toHaveLength(0);
+
+    const back = setNoteTags(db, note.id, [work.id]);
+    expect(back.map((t) => t.id)).toEqual([work.id]);
+  });
+
+  it('ignores unknown and deleted tag ids in assignment', () => {
+    const db = openDb();
+    const note = createNote(db, { title: 'n' });
+    const gone = createTag(db, 'gone');
+    deleteTag(db, gone.id);
+
+    const assigned = setNoteTags(db, note.id, [gone.id, 'no-such-tag']);
+    expect(assigned).toHaveLength(0);
+  });
+
+  it('detaches a deleted tag from notes but keeps the notes', () => {
+    const db = openDb();
+    const note = createNote(db, { title: 'survivor' });
+    const work = createTag(db, 'work');
+    const urgent = createTag(db, 'urgent');
+    setNoteTags(db, note.id, [work.id, urgent.id]);
+
+    deleteTag(db, work.id);
+
+    expect(getNoteTags(db, note.id).map((t) => t.name)).toEqual(['urgent']);
+    expect(getNote(db, note.id)).not.toBeNull();
+    expect(listNotesByTag(db, [work.id])).toHaveLength(0);
+  });
+
+  it('filters notes by tag with OR semantics', () => {
+    const db = openDb();
+    const work = createTag(db, 'work');
+    const recipe = createTag(db, 'recipe');
+    const a = createNote(db, { title: 'alpha' });
+    const b = createNote(db, { title: 'beta' });
+    const c = createNote(db, { title: 'gamma' });
+    setNoteTags(db, a.id, [work.id]);
+    setNoteTags(db, b.id, [recipe.id]);
+    setNoteTags(db, c.id, [work.id, recipe.id]);
+
+    expect(listNotesByTag(db, [work.id]).map((n) => n.id)).toEqual([
+      a.id,
+      c.id,
+    ]);
+    expect(listNotesByTag(db, [work.id, recipe.id]).map((n) => n.id)).toEqual([
+      a.id,
+      b.id,
+      c.id,
+    ]);
+    expect(listNotesByTag(db, [])).toHaveLength(0);
+  });
+
+  it('excludes soft-deleted notes from tag filtering', () => {
+    const db = openDb();
+    const work = createTag(db, 'work');
+    const note = createNote(db, { title: 'gone' });
+    setNoteTags(db, note.id, [work.id]);
+
+    deleteNote(db, note.id);
+    expect(listNotesByTag(db, [work.id])).toHaveLength(0);
+  });
+
+  it('supports non-latin, emoji and long tag names', () => {
+    const db = openDb();
+    const note = createNote(db, { title: 'n' });
+    for (const name of ['日本語', '🎯 urgent', 'x'.repeat(200)]) {
+      expect(createTag(db, name).name).toBe(name);
+    }
+    const all = listTags(db);
+    setNoteTags(
+      db,
+      note.id,
+      all.map((t) => t.id),
+    );
+    expect(getNoteTags(db, note.id)).toHaveLength(all.length);
   });
 });

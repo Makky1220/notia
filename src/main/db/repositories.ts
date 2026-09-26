@@ -45,7 +45,7 @@ export interface SearchResult {
 export const LOCAL_USER_ID = 'local';
 
 /** 同期エンティティ種別（サーバーの changes テーブルと対応）。 */
-export type SyncEntity = 'note' | 'folder' | 'settings';
+export type SyncEntity = 'note' | 'folder' | 'settings' | 'tag' | 'note_tag';
 
 /**
  * 変更を同期 outbox に登録する（dirty フラグ）。
@@ -81,6 +81,21 @@ interface FolderRow {
   updated_at: number;
 }
 
+interface TagRow {
+  id: string;
+  name: string;
+  created_at: number;
+  updated_at: number;
+}
+
+interface NoteTagRow {
+  id: string;
+  note_id: string;
+  tag_id: string;
+  created_at: number;
+  updated_at: number;
+}
+
 const now = (): number => Date.now();
 const newId = (): string => randomUUID();
 
@@ -99,6 +114,15 @@ function toFolder(row: FolderRow): Folder {
   return {
     id: row.id,
     parentId: row.parent_id,
+    name: row.name,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function toTag(row: TagRow): Tag {
+  return {
+    id: row.id,
     name: row.name,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -509,4 +533,219 @@ export function storeSettings(
   ).run(LOCAL_USER_ID, JSON.stringify(next), timestamp);
   enqueueChange(db, 'settings', LOCAL_USER_ID);
   return next;
+}
+
+// ---------------------------------------------------------------------------
+// Tags (flat, case-insensitive names) and note⇄tag assignment
+// ---------------------------------------------------------------------------
+
+export interface Tag {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface NoteTag {
+  id: string;
+  noteId: string;
+  tagId: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Composite id derived from the pair, so it is stable across devices. */
+const noteTagId = (noteId: string, tagId: string): string =>
+  `${noteId}:${tagId}`;
+
+/** Trim and collapse inner whitespace. Case is kept for display. */
+function normalizeTagName(name: string): string {
+  return name.trim().replace(/\s+/gu, ' ');
+}
+
+export function listTags(db: DatabaseSync): Tag[] {
+  const rows = db
+    .prepare(
+      `SELECT id, name, created_at, updated_at
+       FROM tags WHERE deleted_at IS NULL
+       ORDER BY name COLLATE NOCASE`,
+    )
+    .all() as unknown as TagRow[];
+  return rows.map(toTag);
+}
+
+export function getTag(db: DatabaseSync, id: string): Tag | null {
+  const row = db
+    .prepare(
+      `SELECT id, name, created_at, updated_at
+       FROM tags WHERE id = ? AND deleted_at IS NULL`,
+    )
+    .get(id) as unknown as TagRow | undefined;
+  return row ? toTag(row) : null;
+}
+
+/**
+ * Create a tag, or return the existing one when a tag with the same name
+ * (case-insensitive) is already active. Never raises a duplicate error.
+ */
+export function createTag(db: DatabaseSync, name: string): Tag {
+  const normalized = normalizeTagName(name);
+  if (!normalized) throw new Error('tag name must not be empty');
+
+  const existing = db
+    .prepare(
+      `SELECT id, name, created_at, updated_at
+       FROM tags WHERE name = ? COLLATE NOCASE AND deleted_at IS NULL
+       ORDER BY created_at LIMIT 1`,
+    )
+    .get(normalized) as unknown as TagRow | undefined;
+  if (existing) return toTag(existing);
+
+  const id = newId();
+  const timestamp = now();
+  db.prepare(
+    `INSERT INTO tags (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`,
+  ).run(id, normalized, timestamp, timestamp);
+  enqueueChange(db, 'tag', id);
+  return { id, name: normalized, createdAt: timestamp, updatedAt: timestamp };
+}
+
+/**
+ * Rename a tag. Returns null when the tag is gone (or soft-deleted) and also
+ * when another live tag already uses the name, so the UI can refuse the edit
+ * instead of silently creating two tags that differ only by id.
+ */
+export function renameTag(
+  db: DatabaseSync,
+  id: string,
+  name: string,
+): Tag | null {
+  const normalized = normalizeTagName(name);
+  if (!normalized) throw new Error('tag name must not be empty');
+
+  const conflict = db
+    .prepare(
+      `SELECT id FROM tags
+       WHERE name = ? COLLATE NOCASE AND deleted_at IS NULL AND id != ?
+       LIMIT 1`,
+    )
+    .get(normalized, id) as unknown as { id: string } | undefined;
+  if (conflict) return null;
+
+  const timestamp = now();
+  const result = db
+    .prepare(
+      `UPDATE tags SET name = ?, updated_at = ?
+       WHERE id = ? AND deleted_at IS NULL`,
+    )
+    .run(normalized, timestamp, id);
+  if (result.changes === 0) return null;
+  enqueueChange(db, 'tag', id);
+  return getTag(db, id);
+}
+
+/**
+ * Soft-delete a tag and detach it from every note (notes themselves survive).
+ * Both the tag and each detached link are tombstoned so the change propagates.
+ */
+export function deleteTag(db: DatabaseSync, id: string): void {
+  const timestamp = now();
+  const result = db
+    .prepare(
+      `UPDATE tags SET deleted_at = ?, updated_at = ?
+       WHERE id = ? AND deleted_at IS NULL`,
+    )
+    .run(timestamp, timestamp, id);
+  if (result.changes === 0) return;
+  enqueueChange(db, 'tag', id);
+
+  const links = db
+    .prepare(`SELECT id FROM note_tags WHERE tag_id = ? AND deleted_at IS NULL`)
+    .all(id) as unknown as { id: string }[];
+  for (const link of links) {
+    db.prepare(
+      `UPDATE note_tags SET deleted_at = ?, updated_at = ? WHERE id = ?`,
+    ).run(timestamp, timestamp, link.id);
+    enqueueChange(db, 'note_tag', link.id);
+  }
+}
+
+/** Active tags assigned to `noteId`, ordered by name (case-insensitive). */
+export function getNoteTags(db: DatabaseSync, noteId: string): Tag[] {
+  const rows = db
+    .prepare(
+      `SELECT t.id, t.name, t.created_at, t.updated_at
+       FROM tags t
+       JOIN note_tags nt ON nt.tag_id = t.id
+       WHERE nt.note_id = ? AND nt.deleted_at IS NULL AND t.deleted_at IS NULL
+       ORDER BY t.name COLLATE NOCASE`,
+    )
+    .all(noteId) as unknown as TagRow[];
+  return rows.map(toTag);
+}
+
+/**
+ * Replace the tag set of a note. Adds the missing links and tombstones the
+ * removed ones; unknown or already-deleted tag ids are ignored.
+ * Returns the resulting tag set.
+ */
+export function setNoteTags(
+  db: DatabaseSync,
+  noteId: string,
+  tagIds: string[],
+): Tag[] {
+  const timestamp = now();
+  const wanted = new Set<string>();
+  for (const tagId of tagIds) {
+    if (getTag(db, tagId)) wanted.add(tagId);
+  }
+
+  const current = db
+    .prepare(
+      `SELECT id, note_id, tag_id, created_at, updated_at
+       FROM note_tags WHERE note_id = ? AND deleted_at IS NULL`,
+    )
+    .all(noteId) as unknown as NoteTagRow[];
+
+  for (const row of current) {
+    if (wanted.has(row.tag_id)) continue;
+    db.prepare(
+      `UPDATE note_tags SET deleted_at = ?, updated_at = ? WHERE id = ?`,
+    ).run(timestamp, timestamp, row.id);
+    enqueueChange(db, 'note_tag', row.id);
+  }
+
+  const active = new Set(current.map((row) => row.tag_id));
+  for (const tagId of wanted) {
+    if (active.has(tagId)) continue;
+    const id = noteTagId(noteId, tagId);
+    db.prepare(
+      `INSERT INTO note_tags (id, note_id, tag_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         deleted_at = NULL, updated_at = excluded.updated_at`,
+    ).run(id, noteId, tagId, timestamp, timestamp);
+    enqueueChange(db, 'note_tag', id);
+  }
+
+  return getNoteTags(db, noteId);
+}
+
+/** Notes carrying any of `tagIds` (OR semantics). Empty input yields none. */
+export function listNotesByTag(db: DatabaseSync, tagIds: string[]): Note[] {
+  const ids = [...new Set(tagIds)];
+  if (ids.length === 0) return [];
+
+  const placeholders = ids.map(() => '?').join(', ');
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT n.id, n.folder_id, n.title, n.content,
+              n.created_at, n.updated_at
+       FROM notes n
+       JOIN note_tags nt ON nt.note_id = n.id AND nt.deleted_at IS NULL
+       WHERE nt.tag_id IN (${placeholders}) AND n.deleted_at IS NULL
+       ORDER BY n.title COLLATE NOCASE`,
+    )
+    .all(...ids) as unknown as NoteRow[];
+  return rows.map(toNote);
 }

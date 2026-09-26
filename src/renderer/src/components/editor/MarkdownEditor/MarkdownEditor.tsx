@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, Tag as TagIcon, X } from 'lucide-react';
 import { type EditorView } from '@codemirror/view';
-import { type EditorTab, type ViewMode } from '#preload/index.d';
+import { type EditorTab, type Tag, type ViewMode } from '#preload/index.d';
 
+import { Button } from '../../ui/Button';
 import { Editor } from '../Editor';
 import { MarkdownToolbar } from '../MarkdownToolbar';
 import { Preview } from '../Preview';
+
+/** `noteTags` 未指定時に使う空配列（毎レンダーで作り直すと useMemo の依存が揺れる）。 */
+const NO_TAGS: Tag[] = [];
 
 interface Props {
   activeTab: EditorTab | null;
@@ -15,6 +20,10 @@ interface Props {
   onViewModeChange: (mode: ViewMode) => void;
   saveRequest?: number;
   onEditorViewReady?: (view: EditorView) => void;
+  noteTags?: Tag[];
+  allTags?: Tag[];
+  onAddTag?: (tagId: string) => void;
+  onRemoveTag?: (tagId: string) => void;
 }
 
 export const MarkdownEditor = ({
@@ -26,6 +35,10 @@ export const MarkdownEditor = ({
   onViewModeChange,
   saveRequest = 0,
   onEditorViewReady,
+  noteTags,
+  allTags,
+  onAddTag,
+  onRemoveTag,
 }: Props) => {
   const [editorView, setEditorView] = useState<EditorView | undefined>(
     undefined,
@@ -34,6 +47,7 @@ export const MarkdownEditor = ({
     null,
   );
   const [editingTitle, setEditingTitle] = useState('');
+  const [pendingTagId, setPendingTagId] = useState('');
   const saveTimerRef = useRef<{
     timer: ReturnType<typeof setTimeout>;
     tabId: string;
@@ -51,6 +65,24 @@ export const MarkdownEditor = ({
   useEffect(() => {
     setEditingTitle(activeTab?.note?.title ?? '');
   }, [activeTab?.note?.title]);
+
+  const assignedTags = noteTags ?? NO_TAGS;
+  /** 割り当て済みのタグは選択肢から外す（同じタグを二重に付けない）。 */
+  const tagOptions = useMemo(() => {
+    const assigned = new Set(assignedTags.map((t) => t.id));
+    return (allTags ?? []).filter((t) => !assigned.has(t.id));
+  }, [allTags, assignedTags]);
+
+  // 選択肢から外れた値を保持したまま送信しないよう、現在の選択肢に限定する
+  const selectedTagId = tagOptions.some((t) => t.id === pendingTagId)
+    ? pendingTagId
+    : '';
+
+  const handleAddTag = useCallback(() => {
+    if (!selectedTagId) return;
+    onAddTag?.(selectedTagId);
+    setPendingTagId('');
+  }, [onAddTag, selectedTagId]);
 
   useEffect(() => {
     return () => {
@@ -242,6 +274,57 @@ export const MarkdownEditor = ({
           placeholder="Note title"
         />
       </div>
+      {(assignedTags.length > 0 || tagOptions.length > 0) && (
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-app-border bg-app-surface px-4 py-1.5">
+          {assignedTags.map((tag) => (
+            <span
+              key={tag.id}
+              className="flex max-w-[12rem] items-center gap-1 rounded-full border border-app-border-strong bg-app-surface-hover px-2 py-0.5 text-xs text-app-text-secondary"
+            >
+              <TagIcon size={11} className="shrink-0 text-app-accent" />
+              <span className="truncate">{tag.name}</span>
+              {onRemoveTag && (
+                <button
+                  type="button"
+                  onClick={() => onRemoveTag(tag.id)}
+                  aria-label={`Remove tag ${tag.name}`}
+                  className="shrink-0 rounded p-0.5 text-app-text-muted hover:bg-app-hover hover:text-app-text-primary"
+                >
+                  <X size={11} />
+                </button>
+              )}
+            </span>
+          ))}
+
+          {tagOptions.length > 0 && onAddTag && (
+            <div className="flex items-center gap-1">
+              <select
+                value={selectedTagId}
+                onChange={(e) => setPendingTagId(e.target.value)}
+                aria-label="Add tag"
+                className="h-6 max-w-[10rem] rounded border border-app-border bg-app-surface px-1 text-xs text-app-text-primary outline-none focus:border-app-accent"
+              >
+                <option value="">Add tag…</option>
+                {tagOptions.map((tag) => (
+                  <option key={tag.id} value={tag.id}>
+                    {tag.name}
+                  </option>
+                ))}
+              </select>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleAddTag}
+                disabled={!selectedTagId}
+                title="Assign tag"
+                aria-label="Assign tag"
+              >
+                <Plus size={12} />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       <MarkdownToolbar
         editorView={editorView}
         viewMode={viewMode}

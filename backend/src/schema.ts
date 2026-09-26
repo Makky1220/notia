@@ -95,6 +95,27 @@ const SYNC_DDL = [
     created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_changes_user_seq ON changes(user_id, seq)`,
+  `CREATE TABLE IF NOT EXISTS tags (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_tags_user_updated ON tags(user_id, updated_at)`,
+  // note_tags の id は client 生成の複合 id (`${noteId}:${tagId}`)。
+  `CREATE TABLE IF NOT EXISTS note_tags (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    note_id TEXT NOT NULL,
+    tag_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_note_tags_user_updated ON note_tags(user_id, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_note_tags_user_note ON note_tags(user_id, note_id)`,
 ];
 
 export const DDL: string[] = [...AUTH_DDL, ...SYNC_DDL];
@@ -182,6 +203,21 @@ export interface ChangeRow {
   payload: string;
   created_at: number;
 }
+export interface TagRow {
+  id: string;
+  name: string;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+}
+export interface NoteTagRow {
+  id: string;
+  note_id: string;
+  tag_id: string;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+}
 
 export interface Database {
   user: AuthUserRow;
@@ -192,13 +228,27 @@ export interface Database {
   folders: FolderRow;
   settings: SettingsRow;
   changes: ChangeRow;
+  tags: TagRow;
+  note_tags: NoteTagRow;
 }
 
-export type SyncEntityRow = NoteRow | FolderRow | SettingsRow;
+export type SyncEntityRow =
+  | NoteRow
+  | FolderRow
+  | SettingsRow
+  | TagRow
+  | NoteTagRow;
+
+export type SyncEntityKind =
+  | 'note'
+  | 'folder'
+  | 'settings'
+  | 'tag'
+  | 'note_tag';
 
 export interface SyncChange {
   seq: number;
-  entity: 'note' | 'folder' | 'settings';
+  entity: SyncEntityKind;
   id: string;
   payload: SyncEntityRow;
 }

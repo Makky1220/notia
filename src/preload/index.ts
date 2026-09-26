@@ -21,6 +21,17 @@ const api = {
   renameFolder: (id: string, name: string) =>
     ipcRenderer.invoke('folder:rename', id, name),
   deleteFolder: (id: string) => ipcRenderer.invoke('folder:delete', id),
+  listTags: () => ipcRenderer.invoke('tags:list'),
+  createTag: (name: string) => ipcRenderer.invoke('tags:create', name),
+  renameTag: (id: string, name: string) =>
+    ipcRenderer.invoke('tags:rename', id, name),
+  deleteTag: (id: string) => ipcRenderer.invoke('tags:delete', id),
+  getNoteTags: (noteId: string) =>
+    ipcRenderer.invoke('tags:get-note-tags', noteId),
+  setNoteTags: (noteId: string, tagIds: string[]) =>
+    ipcRenderer.invoke('tags:set-note-tags', noteId, tagIds),
+  listNotesByTag: (tagIds: string[]) =>
+    ipcRenderer.invoke('tags:list-notes', tagIds),
   searchNotes: (query: string) => ipcRenderer.invoke('notes:search', query),
   listDailyNotes: () => ipcRenderer.invoke('daily:list'),
   getOrCreateDailyNote: (dateStr?: string) =>
@@ -54,6 +65,12 @@ const api = {
       callback(noteIds);
     ipcRenderer.on('sync:notes-changed', listener);
     return () => ipcRenderer.removeListener('sync:notes-changed', listener);
+  },
+  onSyncTagsChanged: (callback: (payload: unknown) => void) => {
+    const listener = (_event: unknown, payload: unknown): void =>
+      callback(payload);
+    ipcRenderer.on('sync:tags-changed', listener);
+    return () => ipcRenderer.removeListener('sync:tags-changed', listener);
   },
 };
 

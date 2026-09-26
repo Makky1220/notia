@@ -1,12 +1,14 @@
 import { BrowserWindow } from 'electron';
 import type { DatabaseSync } from 'node:sqlite';
 
+import { isSyncEntity } from '#shared/sync-types';
 import type {
   PullResponse,
   PushResponse,
   SyncChange,
   SyncEntity,
   SyncEntityRow,
+  SyncNoteTagRow,
   SyncSendRow,
   SyncStatus,
 } from '#shared/sync-types';
@@ -15,6 +17,7 @@ import {
   applyRemoteRow,
   clearOutbox,
   getSyncMeta,
+  listNoteIdsByTag,
   listOutbox,
   localSettingsPayload,
   LOCAL_SETTINGS_ID,
@@ -230,6 +233,9 @@ export class SyncEngine {
     if (changed.settingsChanged) {
       broadcast('sync:settings-changed', localSettingsPayload(this.db));
     }
+    if (changed.tagsChanged) {
+      broadcast('sync:tags-changed', { noteIds: changed.tagNoteIds });
+    }
     await this.refreshAccount(cookie);
   }
 
@@ -285,12 +291,21 @@ export class SyncEngine {
   private applyChanges(changes: SyncChange[]): {
     noteIds: string[];
     settingsChanged: boolean;
+    tagsChanged: boolean;
+    tagNoteIds: string[];
   } {
     const noteIds: string[] = [];
     let settingsChanged = false;
+    let tagsChanged = false;
+    const tagNoteIds: string[] = [];
     for (const change of changes) {
       if (change.entity === 'settings' && change.id !== LOCAL_SETTINGS_ID) {
         continue; // このデバイスの設定行 (id='local') のみ適用
+      }
+      // 新しい Worker が先にデプロイされ、知らないエンティティが返る場合。
+      // ここで throw すると nextSeq が進まず同じ change を引き続けてしまうため、skip する。
+      if (!isSyncEntity(change.entity)) {
+        continue;
       }
       if (!shouldApplyRemoteRow(this.db, change.entity, change.payload)) {
         continue; // ローカルの方が新しい場合は適用しない（LWW）
@@ -298,8 +313,18 @@ export class SyncEngine {
       applyRemoteRow(this.db, change.entity, change.payload);
       if (change.entity === 'note') noteIds.push(change.id);
       if (change.entity === 'settings') settingsChanged = true;
+      if (change.entity === 'tag' || change.entity === 'note_tag') {
+        tagsChanged = true;
+        if (change.entity === 'note_tag') {
+          // note_tag の変更は、関連ノート側のチップ表示の更新にも必要
+          tagNoteIds.push((change.payload as SyncNoteTagRow).note_id);
+        } else {
+          // tag の改名・削除は、そのタグのリンクを持つノート側のチップも更新が必要
+          tagNoteIds.push(...listNoteIdsByTag(this.db, change.id));
+        }
+      }
     }
-    return { noteIds, settingsChanged };
+    return { noteIds, settingsChanged, tagsChanged, tagNoteIds };
   }
 
   private async refreshAccount(cookie: string): Promise<void> {

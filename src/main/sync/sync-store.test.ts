@@ -1,12 +1,13 @@
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { migrate } from '../db/schema';
+import { migrate, SCHEMA_VERSION } from '../db/schema';
 import * as repo from '../db/repositories';
 import {
   applyRemoteRow,
   clearOutbox,
   getSyncMeta,
+  listNoteIdsByTag,
   listOutbox,
   LOCAL_SETTINGS_ID,
   localSettingsPayload,
@@ -14,7 +15,12 @@ import {
   setSyncMeta,
   shouldApplyRemoteRow,
 } from './sync-store';
-import type { SyncNoteRow, SyncSettingsRow } from '#shared/sync-types';
+import { isSyncEntity, SYNC_ENTITIES } from '#shared/sync-types';
+import type {
+  SyncEntity,
+  SyncNoteRow,
+  SyncSettingsRow,
+} from '#shared/sync-types';
 
 function setupDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
@@ -35,7 +41,7 @@ function makeNote(overrides: Partial<SyncNoteRow> = {}): SyncNoteRow {
   };
 }
 
-describe('outbox (schema v2)', () => {
+describe('outbox (schema v3)', () => {
   let db: DatabaseSync;
   beforeEach(() => {
     db = setupDb();
@@ -44,11 +50,11 @@ describe('outbox (schema v2)', () => {
     db.close();
   });
 
-  it('migrates to v2 and is idempotent', () => {
+  it('migrates to v3 and is idempotent', () => {
     const row = db.prepare('PRAGMA user_version').get() as {
       user_version: number;
     };
-    expect(row.user_version).toBe(2);
+    expect(row.user_version).toBe(SCHEMA_VERSION);
     migrate(db); // 再適用しても安全
     expect(listOutbox(db)).toEqual([]);
   });
@@ -262,5 +268,174 @@ describe('sync_meta', () => {
     setSyncMeta(db, 'server_seq', '42');
     setSyncMeta(db, 'server_seq', '43');
     expect(getSyncMeta(db, 'server_seq')).toBe('43');
+  });
+});
+
+describe('tag sync rows', () => {
+  let db: DatabaseSync;
+  beforeEach(() => {
+    db = setupDb();
+  });
+  afterEach(() => {
+    db.close();
+  });
+
+  it('snapshots tag and note_tag rows in snake_case', () => {
+    const note = repo.createNote(db, { title: 't' });
+    const tag = repo.createTag(db, 'work');
+    repo.setNoteTags(db, note.id, [tag.id]);
+
+    expect(rowSnapshot(db, 'tag', tag.id)).toMatchObject({
+      id: tag.id,
+      name: 'work',
+      deleted_at: null,
+    });
+
+    const linkId = `${note.id}:${tag.id}`;
+    expect(rowSnapshot(db, 'note_tag', linkId)).toMatchObject({
+      id: linkId,
+      note_id: note.id,
+      tag_id: tag.id,
+      deleted_at: null,
+    });
+    expect(rowSnapshot(db, 'note_tag', 'no-such-link')).toBeNull();
+  });
+
+  it('applies remote tag rows including tombstones', () => {
+    applyRemoteRow(db, 'tag', {
+      id: 'tag-remote',
+      name: 'urgent',
+      created_at: 10,
+      updated_at: 20,
+      deleted_at: null,
+    });
+    expect(repo.getTag(db, 'tag-remote')?.name).toBe('urgent');
+    expect(listOutbox(db)).toEqual([]);
+
+    applyRemoteRow(db, 'tag', {
+      id: 'tag-remote',
+      name: 'urgent',
+      created_at: 10,
+      updated_at: 30,
+      deleted_at: 30,
+    });
+    expect(repo.getTag(db, 'tag-remote')).toBeNull();
+    expect(repo.listTags(db)).toHaveLength(0);
+  });
+
+  it('lists the notes linked to a tag so tag renames can refresh their chips', () => {
+    const tagged = repo.createNote(db, { title: 'tagged' });
+    const other = repo.createNote(db, { title: 'other' });
+    const work = repo.createTag(db, 'work');
+    repo.setNoteTags(db, tagged.id, [work.id]);
+
+    expect(listNoteIdsByTag(db, work.id)).toEqual([tagged.id]);
+    expect(listNoteIdsByTag(db, 'no-such-tag')).toEqual([]);
+
+    // 別タグを付けても混ざらないこと
+    const home = repo.createTag(db, 'home');
+    repo.setNoteTags(db, other.id, [home.id]);
+    expect(listNoteIdsByTag(db, work.id)).toEqual([tagged.id]);
+  });
+
+  it('applies remote note_tag rows and detaches on tombstone', () => {
+    const note = repo.createNote(db, { title: 't' });
+    const tag = repo.createTag(db, 'work');
+    const linkId = `${note.id}:${tag.id}`;
+
+    applyRemoteRow(db, 'note_tag', {
+      id: linkId,
+      note_id: note.id,
+      tag_id: tag.id,
+      created_at: 10,
+      updated_at: 20,
+      deleted_at: null,
+    });
+    expect(repo.getNoteTags(db, note.id).map((t) => t.id)).toEqual([tag.id]);
+
+    applyRemoteRow(db, 'note_tag', {
+      id: linkId,
+      note_id: note.id,
+      tag_id: tag.id,
+      created_at: 10,
+      updated_at: 30,
+      deleted_at: 30,
+    });
+    expect(repo.getNoteTags(db, note.id)).toHaveLength(0);
+  });
+
+  it('guards tag and note_tag rows with the same LWW rule', () => {
+    const note = repo.createNote(db, { title: 't' });
+    const tag = repo.createTag(db, 'work');
+    const linkId = `${note.id}:${tag.id}`;
+
+    const staleTag = {
+      id: tag.id,
+      name: 'stale',
+      created_at: 1,
+      updated_at: tag.updatedAt - 1,
+      deleted_at: null,
+    };
+    expect(shouldApplyRemoteRow(db, 'tag', staleTag)).toBe(false);
+    expect(
+      shouldApplyRemoteRow(db, 'tag', {
+        ...staleTag,
+        updated_at: Date.now() + 1,
+      }),
+    ).toBe(true);
+
+    repo.setNoteTags(db, note.id, [tag.id]);
+    const localLink = rowSnapshot(db, 'note_tag', linkId);
+    expect(localLink).not.toBeNull();
+    expect(
+      shouldApplyRemoteRow(db, 'note_tag', {
+        id: linkId,
+        note_id: note.id,
+        tag_id: tag.id,
+        created_at: 1,
+        updated_at: 1,
+        deleted_at: null,
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('unknown entity handling', () => {
+  let db: DatabaseSync;
+  beforeEach(() => {
+    db = setupDb();
+  });
+  afterEach(() => {
+    db.close();
+  });
+
+  // 未知 entity が settings に落ち込むのを防ぐ回帰テスト。
+  // 過去の実装は末尾の暗黙 else が settings 扱いしていた。
+  it('rejects an unknown entity instead of writing it to settings', () => {
+    const bogus = 'workspace' as SyncEntity;
+
+    expect(() => rowSnapshot(db, bogus, 'x')).toThrow(/unknown sync entity/);
+    expect(() => applyRemoteRow(db, bogus, makeNote())).toThrow(
+      /unknown sync entity/,
+    );
+    expect(() => shouldApplyRemoteRow(db, bogus, makeNote())).toThrow(
+      /unknown sync entity/,
+    );
+
+    // ローカル設定行は無傷であること
+    repo.storeSettings(db, { themeId: 'nord' });
+    expect(localSettingsPayload(db)).toMatchObject({ themeId: 'nord' });
+  });
+
+  // 新しい Worker が先にデプロイされると、古いクライアントは知らない
+  // entity を pull する。throw すると nextSeq が進まず同じ change を
+  // 引き続けてしまうため、runtime ガードで skip できる必要がある。
+  it('isSyncEntity recognises known entities and rejects future ones', () => {
+    for (const entity of SYNC_ENTITIES) {
+      expect(isSyncEntity(entity)).toBe(true);
+    }
+    expect(isSyncEntity('workspace')).toBe(false);
+    expect(isSyncEntity(null)).toBe(false);
+    expect(isSyncEntity(42)).toBe(false);
   });
 });

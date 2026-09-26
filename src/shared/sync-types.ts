@@ -11,13 +11,55 @@ export interface SyncStatus {
   error: string | null;
 }
 
-export type SyncEntity = 'note' | 'folder' | 'settings';
+/**
+ * 同期エンティティの一覧。`SyncEntity` はこの配列から派生させるので、
+ * サーバーが新しいエンティティを返すようになった場合の runtime 判定にも使える。
+ */
+export const SYNC_ENTITIES = [
+  'note',
+  'folder',
+  'settings',
+  'tag',
+  'note_tag',
+] as const;
+
+export type SyncEntity = (typeof SYNC_ENTITIES)[number];
+
+/**
+ * ネットワーク由来の値が既知のエンティティかを判定する。
+ * 新しい Worker が先にデプロイされ、古いクライアントが未知のエンティティを
+ * pull しても throw して同期が停止しないようにするためのガード。
+ */
+export function isSyncEntity(value: unknown): value is SyncEntity {
+  return (
+    typeof value === 'string' &&
+    (SYNC_ENTITIES as readonly string[]).includes(value)
+  );
+}
 
 export interface SyncNoteRow {
   id: string;
   folder_id: string | null;
   title: string;
   content: string;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+}
+
+export interface SyncTagRow {
+  id: string;
+  name: string;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+}
+
+/** `id` は `${noteId}:${tagId}` の client 生成複合 id。 */
+export interface SyncNoteTagRow {
+  id: string;
+  note_id: string;
+  tag_id: string;
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
@@ -40,7 +82,12 @@ export interface SyncSettingsRow {
   deleted_at: number | null;
 }
 
-export type SyncEntityRow = SyncNoteRow | SyncFolderRow | SyncSettingsRow;
+export type SyncEntityRow =
+  | SyncNoteRow
+  | SyncFolderRow
+  | SyncSettingsRow
+  | SyncTagRow
+  | SyncNoteTagRow;
 
 export interface SyncSendRow {
   entity: SyncEntity;
