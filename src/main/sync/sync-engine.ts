@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron';
 import type { DatabaseSync } from 'node:sqlite';
 
+import { isSyncEntity } from '#shared/sync-types';
 import type {
   PullResponse,
   PushResponse,
@@ -16,6 +17,7 @@ import {
   applyRemoteRow,
   clearOutbox,
   getSyncMeta,
+  listNoteIdsByTag,
   listOutbox,
   localSettingsPayload,
   LOCAL_SETTINGS_ID,
@@ -300,6 +302,11 @@ export class SyncEngine {
       if (change.entity === 'settings' && change.id !== LOCAL_SETTINGS_ID) {
         continue; // このデバイスの設定行 (id='local') のみ適用
       }
+      // 新しい Worker が先にデプロイされ、知らないエンティティが返る場合。
+      // ここで throw すると nextSeq が進まず同じ change を引き続けてしまうため、skip する。
+      if (!isSyncEntity(change.entity)) {
+        continue;
+      }
       if (!shouldApplyRemoteRow(this.db, change.entity, change.payload)) {
         continue; // ローカルの方が新しい場合は適用しない（LWW）
       }
@@ -308,9 +315,12 @@ export class SyncEngine {
       if (change.entity === 'settings') settingsChanged = true;
       if (change.entity === 'tag' || change.entity === 'note_tag') {
         tagsChanged = true;
-        // note_tag の変更は、関連ノート側のチップ表示の更新にも必要
         if (change.entity === 'note_tag') {
+          // note_tag の変更は、関連ノート側のチップ表示の更新にも必要
           tagNoteIds.push((change.payload as SyncNoteTagRow).note_id);
+        } else {
+          // tag の改名・削除は、そのタグのリンクを持つノート側のチップも更新が必要
+          tagNoteIds.push(...listNoteIdsByTag(this.db, change.id));
         }
       }
     }

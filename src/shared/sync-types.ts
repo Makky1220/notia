@@ -11,7 +11,31 @@ export interface SyncStatus {
   error: string | null;
 }
 
-export type SyncEntity = 'note' | 'folder' | 'settings' | 'tag' | 'note_tag';
+/**
+ * 同期エンティティの一覧。`SyncEntity` はこの配列から派生させるので、
+ * サーバーが新しいエンティティを返すようになった場合の runtime 判定にも使える。
+ */
+export const SYNC_ENTITIES = [
+  'note',
+  'folder',
+  'settings',
+  'tag',
+  'note_tag',
+] as const;
+
+export type SyncEntity = (typeof SYNC_ENTITIES)[number];
+
+/**
+ * ネットワーク由来の値が既知のエンティティかを判定する。
+ * 新しい Worker が先にデプロイされ、古いクライアントが未知のエンティティを
+ * pull しても throw して同期が停止しないようにするためのガード。
+ */
+export function isSyncEntity(value: unknown): value is SyncEntity {
+  return (
+    typeof value === 'string' &&
+    (SYNC_ENTITIES as readonly string[]).includes(value)
+  );
+}
 
 export interface SyncNoteRow {
   id: string;

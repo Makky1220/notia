@@ -7,6 +7,7 @@ import {
   applyRemoteRow,
   clearOutbox,
   getSyncMeta,
+  listNoteIdsByTag,
   listOutbox,
   LOCAL_SETTINGS_ID,
   localSettingsPayload,
@@ -14,6 +15,7 @@ import {
   setSyncMeta,
   shouldApplyRemoteRow,
 } from './sync-store';
+import { isSyncEntity, SYNC_ENTITIES } from '#shared/sync-types';
 import type {
   SyncEntity,
   SyncNoteRow,
@@ -321,6 +323,21 @@ describe('tag sync rows', () => {
     expect(repo.listTags(db)).toHaveLength(0);
   });
 
+  it('lists the notes linked to a tag so tag renames can refresh their chips', () => {
+    const tagged = repo.createNote(db, { title: 'tagged' });
+    const other = repo.createNote(db, { title: 'other' });
+    const work = repo.createTag(db, 'work');
+    repo.setNoteTags(db, tagged.id, [work.id]);
+
+    expect(listNoteIdsByTag(db, work.id)).toEqual([tagged.id]);
+    expect(listNoteIdsByTag(db, 'no-such-tag')).toEqual([]);
+
+    // 別タグを付けても混ざらないこと
+    const home = repo.createTag(db, 'home');
+    repo.setNoteTags(db, other.id, [home.id]);
+    expect(listNoteIdsByTag(db, work.id)).toEqual([tagged.id]);
+  });
+
   it('applies remote note_tag rows and detaches on tombstone', () => {
     const note = repo.createNote(db, { title: 't' });
     const tag = repo.createTag(db, 'work');
@@ -393,7 +410,7 @@ describe('unknown entity handling', () => {
   });
 
   // 未知 entity が settings に落ち込むのを防ぐ回帰テスト。
-  // 过去の実装は末尾の暗黙 else が settings 扱いしていた。
+  // 過去の実装は末尾の暗黙 else が settings 扱いしていた。
   it('rejects an unknown entity instead of writing it to settings', () => {
     const bogus = 'workspace' as SyncEntity;
 
@@ -408,5 +425,17 @@ describe('unknown entity handling', () => {
     // ローカル設定行は無傷であること
     repo.storeSettings(db, { themeId: 'nord' });
     expect(localSettingsPayload(db)).toMatchObject({ themeId: 'nord' });
+  });
+
+  // 新しい Worker が先にデプロイされると、古いクライアントは知らない
+  // entity を pull する。throw すると nextSeq が進まず同じ change を
+  // 引き続けてしまうため、runtime ガードで skip できる必要がある。
+  it('isSyncEntity recognises known entities and rejects future ones', () => {
+    for (const entity of SYNC_ENTITIES) {
+      expect(isSyncEntity(entity)).toBe(true);
+    }
+    expect(isSyncEntity('workspace')).toBe(false);
+    expect(isSyncEntity(null)).toBe(false);
+    expect(isSyncEntity(42)).toBe(false);
   });
 });

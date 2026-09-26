@@ -52,6 +52,18 @@ export function clearOutbox(db: DatabaseSync, entries: OutboxEntry[]): void {
 }
 
 /**
+ * そのタグがリンクしているノート id を返す。タグの改名・削除を pull した
+ * とき、関連ノート側のチップ表示を更新するために使う。リンクが tombstone
+ * 済みでもノート id は返す（チップからもタグが消えるべきであるため）。
+ */
+export function listNoteIdsByTag(db: DatabaseSync, tagId: string): string[] {
+  const rows = db
+    .prepare('SELECT note_id FROM note_tags WHERE tag_id = ?')
+    .all(tagId) as unknown as { note_id: string }[];
+  return rows.map((row) => row.note_id);
+}
+
+/**
  * 未知 entity の到達点。server からの JSON は型付けされないため、未知値を
  * 黙って settings 等へ落とさず明示的に落とす（データ損失防止）。
  * `never` 引数により、SyncEntity に entity を追加し忘れると TS エラーになる。
