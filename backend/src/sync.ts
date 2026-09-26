@@ -6,9 +6,11 @@ import type { Env } from './env';
 import type {
   FolderRow,
   NoteRow,
+  NoteTagRow,
   SettingsRow,
   SyncChange,
   SyncEntityRow,
+  TagRow,
 } from './schema';
 
 export interface SyncBindings {
@@ -19,7 +21,7 @@ export interface SyncBindings {
   };
 }
 
-export type Entity = 'note' | 'folder' | 'settings';
+export type Entity = 'note' | 'folder' | 'settings' | 'tag' | 'note_tag';
 
 export interface SyncSendRow {
   entity: Entity;
@@ -53,18 +55,59 @@ const TABLE_BY_ENTITY: Record<Entity, string> = {
   note: 'notes',
   folder: 'folders',
   settings: 'settings',
+  tag: 'tags',
+  note_tag: 'note_tags',
 };
+
+const KNOWN_ENTITIES: readonly Entity[] = [
+  'note',
+  'folder',
+  'settings',
+  'tag',
+  'note_tag',
+];
+
+/** 未知 entity の到達点。黙って drop するとクライアントが outbox を消してデータ損失になるため明示的に落とす。 */
+function unknownEntity(entity: never): never {
+  throw new Error(`unknown sync entity: ${String(entity)}`);
+}
+
+/** デプロイ順序の不整合（古い Worker / 新しいクライアント）で起きる协议エラー。 */
+export class UnknownEntityError extends Error {
+  readonly entity: string;
+  constructor(entity: string) {
+    super(`unknown sync entity: ${entity}`);
+    this.name = 'UnknownEntityError';
+    this.entity = entity;
+  }
+}
 
 function isValidRow(send: SyncSendRow): boolean {
   if (!send || typeof send !== 'object') return false;
   const row = send.row;
   if (!row || typeof row.id !== 'string') return false;
   if (typeof row.updated_at !== 'number') return false;
-  return (
-    send.entity === 'note' ||
-    send.entity === 'folder' ||
-    send.entity === 'settings'
-  );
+  return KNOWN_ENTITIES.includes(send.entity);
+}
+
+/** 行単体の妥当性。entity ごとに必須フィールドを検証する。 */
+function hasRequiredFields(entity: Entity, row: SyncEntityRow): boolean {
+  switch (entity) {
+    case 'note':
+      return typeof (row as NoteRow).title === 'string';
+    case 'folder':
+      return typeof (row as FolderRow).name === 'string';
+    case 'settings':
+      return typeof (row as SettingsRow).data === 'string';
+    case 'tag':
+      return typeof (row as TagRow).name === 'string';
+    case 'note_tag': {
+      const r = row as NoteTagRow;
+      return typeof r.note_id === 'string' && typeof r.tag_id === 'string';
+    }
+    default:
+      return unknownEntity(entity);
+  }
 }
 
 function toNote(raw: Record<string, unknown>): NoteRow {
@@ -98,10 +141,33 @@ function toSettings(raw: Record<string, unknown>): SettingsRow {
   };
 }
 
+function toTag(raw: Record<string, unknown>): TagRow {
+  return {
+    id: String(raw.id),
+    name: raw.name == null ? '' : String(raw.name),
+    created_at: Number(raw.created_at),
+    updated_at: Number(raw.updated_at),
+    deleted_at: raw.deleted_at == null ? null : Number(raw.deleted_at),
+  };
+}
+function toNoteTag(raw: Record<string, unknown>): NoteTagRow {
+  return {
+    id: String(raw.id),
+    note_id: raw.note_id == null ? '' : String(raw.note_id),
+    tag_id: raw.tag_id == null ? '' : String(raw.tag_id),
+    created_at: Number(raw.created_at),
+    updated_at: Number(raw.updated_at),
+    deleted_at: raw.deleted_at == null ? null : Number(raw.deleted_at),
+  };
+}
+
 function rawToRow(entity: Entity, raw: Record<string, unknown>): SyncEntityRow {
   if (entity === 'note') return toNote(raw);
   if (entity === 'folder') return toFolder(raw);
-  return toSettings(raw);
+  if (entity === 'tag') return toTag(raw);
+  if (entity === 'note_tag') return toNoteTag(raw);
+  if (entity === 'settings') return toSettings(raw);
+  return unknownEntity(entity);
 }
 
 async function selectRow(
@@ -171,7 +237,42 @@ async function upsertRow(
         r.deleted_at,
       ],
     );
-  } else {
+  } else if (entity === 'tag') {
+    const r = row as TagRow;
+    await db.run(
+      `INSERT INTO tags (id, user_id, name, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         created_at = excluded.created_at,
+         updated_at = excluded.updated_at,
+         deleted_at = excluded.deleted_at
+       WHERE tags.user_id = excluded.user_id`,
+      [r.id, userId, r.name, r.created_at, r.updated_at, r.deleted_at],
+    );
+  } else if (entity === 'note_tag') {
+    const r = row as NoteTagRow;
+    await db.run(
+      `INSERT INTO note_tags (id, user_id, note_id, tag_id, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         note_id = excluded.note_id,
+         tag_id = excluded.tag_id,
+         created_at = excluded.created_at,
+         updated_at = excluded.updated_at,
+         deleted_at = excluded.deleted_at
+       WHERE note_tags.user_id = excluded.user_id`,
+      [
+        r.id,
+        userId,
+        r.note_id,
+        r.tag_id,
+        r.created_at,
+        r.updated_at,
+        r.deleted_at,
+      ],
+    );
+  } else if (entity === 'settings') {
     const r = row as SettingsRow;
     await db.run(
       `INSERT INTO settings (id, user_id, data, created_at, updated_at, deleted_at)
@@ -183,6 +284,8 @@ async function upsertRow(
          deleted_at = excluded.deleted_at`,
       [r.id, userId, r.data, r.created_at, r.updated_at, r.deleted_at],
     );
+  } else {
+    return unknownEntity(entity);
   }
 }
 
@@ -205,7 +308,12 @@ export async function pushChanges(
   let accepted = 0;
 
   for (const send of rows) {
-    if (!isValidRow(send)) continue;
+    // 未知 entity は silent drop しない。outbox を保ったまま失敗させる。
+    if (send && typeof send === 'object' && !KNOWN_ENTITIES.includes(send.entity)) {
+      throw new UnknownEntityError(String(send.entity));
+    }
+    if (!isValidRow(send)) continue; // 行形状の不備は従来どおりスキップ
+    if (!hasRequiredFields(send.entity, send.row)) continue;
     // 分離保証: 他ユーザーが id を所有している行は受け付けない（内容も返さない）。
     // settings は PK (user_id, id) で構造的に分離済みのため対象外。
     if (send.entity !== 'settings') {
@@ -285,7 +393,16 @@ export function createSyncRouter(): Hono<SyncBindings> {
     if (!body || !Array.isArray(body.rows)) {
       return c.json({ error: 'invalid body' }, 400);
     }
-    return c.json(await pushChanges(c.var.db, userId, body.rows));
+    try {
+      return c.json(await pushChanges(c.var.db, userId, body.rows));
+    } catch (error) {
+      // 未知 entity は 400 で明示拒否する（クライアントは outbox を保持したまま
+      // リトライでき、silent drop によるデータ損失を防ぐ）
+      if (error instanceof UnknownEntityError) {
+        return c.json({ error: 'unknown entity', entity: error.entity }, 400);
+      }
+      throw error;
+    }
   });
 
   return app;

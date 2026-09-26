@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { InValue, TursoDb } from './db';
 import { ensureSchema } from './schema';
-import type { NoteRow, SettingsRow } from './schema';
+import type { NoteRow, NoteTagRow, SettingsRow, TagRow } from './schema';
 import { pullChanges, pushChanges, type SyncSendRow } from './sync';
 
 /**
@@ -60,6 +60,45 @@ function settingsRow(
     row: {
       id: 'local',
       data,
+      created_at: updated_at - 10,
+      updated_at,
+      deleted_at: null,
+      ...over,
+    },
+  };
+}
+
+function tag(
+  id: string,
+  updated_at: number,
+  over: Partial<TagRow> = {},
+): SyncSendRow {
+  return {
+    entity: 'tag',
+    row: {
+      id,
+      name: `tag-${id}`,
+      created_at: updated_at - 10,
+      updated_at,
+      deleted_at: null,
+      ...over,
+    },
+  };
+}
+
+function noteTag(
+  id: string,
+  noteId: string,
+  tagId: string,
+  updated_at: number,
+  over: Partial<NoteTagRow> = {},
+): SyncSendRow {
+  return {
+    entity: 'note_tag',
+    row: {
+      id,
+      note_id: noteId,
+      tag_id: tagId,
       created_at: updated_at - 10,
       updated_at,
       deleted_at: null,
@@ -167,5 +206,97 @@ describe('sync contract (real SQL on in-memory libsql)', () => {
     expect(third.changes).toHaveLength(1);
     expect(third.changes[0]!.id).toBe('n3');
     expect(third.nextSeq).toBe(3);
+  });
+
+  it('tag / note_tag を受け付けて pull で返せる', async () => {
+    const res = await pushChanges(db, 'user-a', [
+      tag('t1', 1000),
+      noteTag('n1:t1', 'n1', 't1', 1100),
+    ]);
+    expect(res.accepted).toBe(2);
+
+    const pulled = await pullChanges(db, 'user-a', 0);
+    expect(pulled.changes.map((c) => c.entity).sort()).toEqual([
+      'note_tag',
+      'tag',
+    ]);
+    const link = pulled.changes.find((c) => c.entity === 'note_tag');
+    expect(link?.payload).toMatchObject({ note_id: 'n1', tag_id: 't1' });
+  });
+
+  it('tag / note_tag も user_id で分離される', async () => {
+    await pushChanges(db, 'user-a', [tag('t-shared', 1000)]);
+    await pushChanges(db, 'user-b', [tag('t-b', 1000)]);
+
+    const a = await pullChanges(db, 'user-a', 0);
+    expect(a.changes.map((c) => c.id)).toEqual(['t-shared']);
+
+    // 他ユーザーの tag id を push しても内容は返さず、accepted にも数えない
+    const hijack = await pushChanges(db, 'user-b', [tag('t-shared', 2000)]);
+    expect(hijack.accepted).toBe(0);
+    const b = await pullChanges(db, 'user-b', 0);
+    expect(b.changes.map((c) => c.id)).toEqual(['t-b']);
+  });
+
+  it('note_tag の複合 id が他ユーザーの行と衝突しても分離される', async () => {
+    // 複合 id (`noteId:tagId`) は notes と同様に PRIMARY KEY なので、
+    // 他ユーザーが同じ id を所有している場合は受け付けない。
+    await pushChanges(db, 'user-a', [noteTag('n1:t1', 'n1', 't1', 1000)]);
+    const cross = await pushChanges(db, 'user-b', [
+      noteTag('n1:t1', 'n1', 't1', 2000),
+    ]);
+    expect(cross.accepted).toBe(0);
+    expect(cross.rejected).toEqual([]);
+    expect((await pullChanges(db, 'user-b', 0)).changes).toEqual([]);
+    // user-a 側は影響を受けない
+    expect((await pullChanges(db, 'user-a', 0)).changes).toHaveLength(1);
+  });
+
+  it('tag / note_tag でも LWW が（新←古で rejected + 引き戻し）', async () => {
+    await pushChanges(db, 'user-a', [tag('t1', 2000)]);
+    const stale = await pushChanges(db, 'user-a', [tag('t1', 1000)]);
+    expect(stale.accepted).toBe(0);
+    expect(stale.rejected).toHaveLength(1);
+    expect(stale.rejected[0]!.row).toMatchObject({ id: 't1', updated_at: 2000 });
+  });
+
+  it('tag / note_tag の tombstone が別端末へ伝搬する', async () => {
+    await pushChanges(db, 'user-a', [
+      tag('t1', 1000),
+      noteTag('n1:t1', 'n1', 't1', 1000),
+    ]);
+    await pushChanges(db, 'user-a', [
+      tag('t1', 2000, { deleted_at: 2000 }),
+      noteTag('n1:t1', 'n1', 't1', 2000, { deleted_at: 2000 }),
+    ]);
+
+    const pulled = await pullChanges(db, 'user-a', 0);
+    const latest = pulled.changes.filter((c) => c.entity === 'tag');
+    expect(latest[latest.length - 1]!.payload).toMatchObject({
+      deleted_at: 2000,
+    });
+  });
+
+  it('未知 entity は silent drop せず明示的に拒否する', async () => {
+    const bogus = {
+      entity: 'workspace',
+      row: { id: 'w1', updated_at: 1000 },
+    } as unknown as SyncSendRow;
+
+    await expect(pushChanges(db, 'user-a', [bogus])).rejects.toThrow(
+      /unknown sync entity/,
+    );
+    // 変更ログに何も残らない（outbox を保ったまま失敗する）
+    expect((await pullChanges(db, 'user-a', 0)).changes).toEqual([]);
+  });
+
+  it('必須フィールドを欠く行はスキップされる', async () => {
+    const malformed = {
+      entity: 'note_tag',
+      row: { id: 'n1:t1', updated_at: 1000 },
+    } as unknown as SyncSendRow;
+    const res = await pushChanges(db, 'user-a', [malformed]);
+    expect(res.accepted).toBe(0);
+    expect((await pullChanges(db, 'user-a', 0)).changes).toEqual([]);
   });
 });
