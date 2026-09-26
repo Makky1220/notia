@@ -160,6 +160,7 @@ declare global {
       deleteTag: (id: string) => Promise<void>;
       getNoteTags: (noteId: string) => Promise<Tag[]>;
       setNoteTags: (noteId: string, tagIds: string[]) => Promise<Tag[]>;
+      listNotesByTag: (tagIds: string[]) => Promise<NoteMeta[]>;
       searchNotes: (query: string) => Promise<SearchResult[]>;
       listDailyNotes: () => Promise<string[]>;
       getOrCreateDailyNote: (dateStr?: string) => Promise<{

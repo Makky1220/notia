@@ -30,6 +30,8 @@ const api = {
     ipcRenderer.invoke('tags:get-note-tags', noteId),
   setNoteTags: (noteId: string, tagIds: string[]) =>
     ipcRenderer.invoke('tags:set-note-tags', noteId, tagIds),
+  listNotesByTag: (tagIds: string[]) =>
+    ipcRenderer.invoke('tags:list-notes', tagIds),
   searchNotes: (query: string) => ipcRenderer.invoke('notes:search', query),
   listDailyNotes: () => ipcRenderer.invoke('daily:list'),
   getOrCreateDailyNote: (dateStr?: string) =>

@@ -144,6 +144,17 @@ function createWindow(): void {
     },
   );
 
+  // 複数タグ選択時の絞り込み（OR 結合）。戻り値はサイドバー一覧用の最小形。
+  ipcMain.handle('tags:list-notes', async (_, tagIds: string[]) => {
+    const notes = repo.listNotesByTag(getDatabase(), tagIds ?? []);
+    return notes.map((note) => ({
+      id: note.id,
+      title: note.title,
+      folderId: note.folderId,
+      updatedAt: note.updatedAt,
+    }));
+  });
+
   // ---- search ----
   ipcMain.handle('notes:search', async (_, query: string) => {
     return repo.searchNotes(getDatabase(), query ?? '');
