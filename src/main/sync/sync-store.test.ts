@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { migrate } from '../db/schema';
+import { migrate, SCHEMA_VERSION } from '../db/schema';
 import * as repo from '../db/repositories';
 import {
   applyRemoteRow,
@@ -35,7 +35,7 @@ function makeNote(overrides: Partial<SyncNoteRow> = {}): SyncNoteRow {
   };
 }
 
-describe('outbox (schema v2)', () => {
+describe('outbox (schema v3)', () => {
   let db: DatabaseSync;
   beforeEach(() => {
     db = setupDb();
@@ -44,11 +44,11 @@ describe('outbox (schema v2)', () => {
     db.close();
   });
 
-  it('migrates to v2 and is idempotent', () => {
+  it('migrates to v3 and is idempotent', () => {
     const row = db.prepare('PRAGMA user_version').get() as {
       user_version: number;
     };
-    expect(row.user_version).toBe(2);
+    expect(row.user_version).toBe(SCHEMA_VERSION);
     migrate(db); // 再適用しても安全
     expect(listOutbox(db)).toEqual([]);
   });
