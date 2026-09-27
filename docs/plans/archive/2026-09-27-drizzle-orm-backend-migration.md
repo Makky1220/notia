@@ -273,7 +273,7 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 - [x] Cross-review artifact created — `docs/reports/cross-review-triage-drizzle-orm-backend-migration.md`
       (4 findings, all ACTION_REQUIRED, all fixed in `2c27546`; 7 negative tests prove the new
       assertions are non-vacuous)
-- [ ] PR created
+- [x] PR created — https://github.com/Makky1220/Makky1220/note-app-desktop/pull/15 (`refactor: Cloudflare Workers backend を Kysely から drizzle-orm へ移行`)
 
 ### Slice progress
 

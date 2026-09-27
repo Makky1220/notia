@@ -1,7 +1,7 @@
 # Test report: backend Kysely → drizzle-orm 移行
 
 - Date: 2026-09-27
-- Plan: `docs/plans/active/2026-09-27-drizzle-orm-backend-migration.md`
+- Plan: `docs/plans/archive/2026-09-27-drizzle-orm-backend-migration.md`
 - Tester: main session（`tester` サブエージェントは本ハーネスに存在しないためインライン実行）
 - Scope: backend プロジェクト（unit + backend = 164 件）。加えて base（`6a1669f`）とのカバレッジ比較、
   NOTE: 164 is the count at the time of the /test phase. /cross-review then added 14 more; current total is 178. See "Follow-up" at the end of this report.

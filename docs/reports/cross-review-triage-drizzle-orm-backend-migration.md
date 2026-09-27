@@ -1,7 +1,7 @@
 # Cross-review triage report: **drizzle-orm backend migration**
 
 - Date: 2026-09-27
-- Plan: `docs/plans/active/2026-09-27-drizzle-orm-backend-migration.md`
+- Plan: `docs/plans/archive/2026-09-27-drizzle-orm-backend-migration.md`
 - Base branch: `main` (`6a1669f`)
 - Driver: opencode (`opencode/big-pickle`)
 - Reviewer: opencode (`opencode/space-bunny-free`, driver とは別モデル)
@@ -34,7 +34,7 @@ cross-review は 4 回試行した。最初の 2 回はレビュー自体に失�
 
 ## Triage context
 
-- Active plan: `docs/plans/active/2026-09-27-drizzle-orm-backend-migration.md`
+- Active plan: `docs/plans/archive/2026-09-27-drizzle-orm-backend-migration.md`
 - Self-review report: `docs/reports/self-review-2026-09-27-drizzle-orm-backend-migration.md`
 - Verify report: `docs/reports/verify-2026-09-27-drizzle-orm-backend-migration.md`
 - Test report: `docs/reports/test-2026-09-27-drizzle-orm-backend-migration.md`

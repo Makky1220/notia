@@ -1,7 +1,7 @@
 # Verify report: backend Kysely → drizzle-orm 移行
 
 - Date: 2026-09-27
-- Plan: `docs/plans/active/2026-09-27-drizzle-orm-backend-migration.md`
+- Plan: `docs/plans/archive/2026-09-27-drizzle-orm-backend-migration.md`
 - Verifier: main session（`verifier` サブエージェントは本ハーネスに存在しないためインライン実行）
 - Scope: `git diff 6a1669f..9888200` (branch tip at the time of hand-off). The per-AC evidence below was collected across several earlier commits and has been re-confirmed against the tip; `6a1669f..b546142` is the range used at the original verify run.
   テストの網羅評価と diff の品質評価はそれぞれ `/test` / `/self-review` の担当。

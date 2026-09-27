@@ -1,6 +1,6 @@
 # Tech debt: backend schema types (2026-09-27)
 
-Source plan: `docs/plans/active/2026-09-27-drizzle-orm-backend-migration.md` (branch `refactor/drizzle-orm-backend-migration`)
+Source plan: `docs/plans/archive/2026-09-27-drizzle-orm-backend-migration.md` (branch `refactor/drizzle-orm-backend-migration`)
 
 | Debt item                                                                                                       | Impact                                                                                                       | Why deferred                                                                                                         | Trigger to pay down                                |
 | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |

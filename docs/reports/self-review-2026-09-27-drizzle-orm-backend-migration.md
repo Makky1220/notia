@@ -1,7 +1,7 @@
 # Self-review report: backend Kysely → drizzle-orm 移行
 
 - Date: 2026-09-27
-- Plan: `docs/plans/active/2026-09-27-drizzle-orm-backend-migration.md`
+- Plan: `docs/plans/archive/2026-09-27-drizzle-orm-backend-migration.md`
 - Reviewer: main session（`reviewer` サブアージェントは本ハーネスに存在しないため、`explore` / `general` のみを使ってインライン実行）
 - Scope: `git diff 6a1669f..e43163d`（18 files, +1600/-522）。コード品質のみ。仕様適合・テスト網羅・ドキュメント drift は `/verify` / `/test` の担当。
 

@@ -8,7 +8,7 @@
 > 本 spike が確定した「`@libsql/client/web`（HTTP）を使う」という接続方式は
 > そのまま有効で、これまでと変わりません。置き換わったのはその上のクエリ層だけで、
 > drizzle も `client` に要求するのは `execute` / `batch` だけです。
-> 移行の経緯は `docs/plans/active/2026-09-27-drizzle-orm-backend-migration.md` を参照。
+> 移行の経緯は `docs/plans/archive/2026-09-27-drizzle-orm-backend-migration.md` を参照。
 
 ## 検証内容
 
