@@ -4,6 +4,7 @@
 - Plan: `docs/plans/active/2026-09-27-drizzle-orm-backend-migration.md`
 - Tester: main session（`tester` サブエージェントは本ハーネスに存在しないためインライン実行）
 - Scope: backend プロジェクト（unit + backend = 164 件）。加えて base（`6a1669f`）とのカバレッジ比較、
+  NOTE: 164 is the count at the time of the /test phase. /cross-review then added 14 more; current total is 178. See "Follow-up" at the end of this report.
   および受け入れ基準 AC5 / AC7 に対応する**負のテスト**（意図的な壊し → red 確認 → 復元）。
 - Evidence: `docs/evidence/test-2026-09-27-drizzle-orm-backend-migration.log`
 
@@ -120,7 +121,50 @@
 ## Verdict
 
 - Pass: **yes** — `./scripts/run-test.sh` exit 0、164/164 pass、failed 0、skipped 0。
+  NOTE: 164/164 is the /test-phase snapshot. /cross-review then added 14 tests; 178/178 green after the fixes (evidence in the "Follow-up" section below).
   カバレッジは 4 指標すべてで base を上回った。受け入れ基準に対応する 7 通りの負のテストはすべて
   想定どおり red になり、復元後は全件 green
 - Fail: **なし**
 - Blocked: **なし**
+
+---
+
+## Follow-up: regression tests added by /cross-review
+
+All four cross-review findings were fixed, and regression tests were added so the
+fixes cannot silently regress. Details:
+`docs/reports/cross-review-triage-drizzle-orm-backend-migration.md`.
+
+| Test added                                                    | Finding | What it now catches                                                             |
+| ------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------- |
+| drift: `DEFAULT` values must match (one per table, 10 tables) | #2      | Any edit to the DDL default for `changes.created_at`                            |
+| drift: `UNIQUE` constraints compared in both directions       | #1      | A `UNIQUE` silently dropped or added for `session.token` / `user.email`         |
+| `ON CONFLICT DO UPDATE` branch forced for all 5 entities      | #3      | drizzle emitting a conflict target or tenant guard SQLite rejects               |
+| a tombstoned row can be cleared again                         | #4      | `mapUpdateSet` dropping `undefined` from the `SET` clause                       |
+| `folder_id` becomes NULL (note unlinked from its folder)      | #4      | same, for a second nullable column                                              |
+| another user's push leaves the victim's row unchanged         | #3      | Victim row read straight from the DB instead of only asserting `accepted === 0` |
+
+**Measured test counts**
+
+| Suite                           | Before cross-review  | After   | Delta |
+| ------------------------------- | -------------------- | ------- | ----- |
+| backend                         | 63                   | **77**  | +14   |
+| whole repo (`unit` + `backend`) | 121 (base `6a1669f`) | **178** | +57   |
+| `schema.drift.test.ts`          | 42                   | 52      | +10   |
+
+**Proof the new assertions are non-vacuous.** Each was verified by deliberately
+breaking the code and confirming the test goes red, then restoring:
+
+| ID  | Deliberate break                                                       | Result                                                                          |
+| --- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| A   | removed `.unique()` from drizzle `session.token`                       | `session` UNIQUE test **red**                                                   |
+| E   | added `.unique()` to drizzle `notes.title`                             | `notes` UNIQUE test **red**                                                     |
+| B   | DDL `changes.created_at` default `unixepoch() * 1000` -> `unixepoch()` | `changes` DEFAULT test **red** (`DDL=unixepoch() / drizzle=unixepoch() * 1000`) |
+| C   | removed the `DEFAULT` from DDL `changes.created_at`                    | `changes` DEFAULT test **red** (`DDL=(none) / drizzle=unixepoch() * 1000`)      |
+| D   | drizzle `notes.title` default `''` -> `'untitled'`                     | `notes` DEFAULT test **red**                                                    |
+| F   | reverted the `nullable()` coercion                                     | both new tombstone/unlink tests **red**                                         |
+| G   | wrong `tags` conflict target (`id` -> `[user_id, id]`)                 | 6 tests **red**                                                                 |
+
+**Final state after these fixes**: `./scripts/run-test.sh` exit 0, 178/178 pass,
+0 failed, 0 skipped. `format:check` green, root and backend typecheck green,
+`lint` 0 warnings.

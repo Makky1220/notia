@@ -124,22 +124,22 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 
 ## Acceptance criteria
 
-- [ ] `kysely` / `@libsql/kysely-libsql` が `backend/package.json` から消え、`backend/src` からも
+- [x] `kysely` / `@libsql/kysely-libsql` が `backend/package.json` から消え、`backend/src` からも
       `kysely` / `Kysely` / `LibsqlDialect` の参照がゼロになる
-- [ ] `backend/src` に生 SQL 文字列（`SELECT` / `INSERT` / `UPDATE` / `DELETE`）が残らない
+- [x] `backend/src` に生 SQL 文字列（`SELECT` / `INSERT` / `UPDATE` / `DELETE`）が残らない
       （`account-admin.ts` の stored procedure 呼び出しと `schema.ts` の DDL は例外として明示的に許容）
-- [ ] `pnpm run test`（unit + backend）が green。**`auth.test.ts` の `signInEmail` ラウンドトリップが
+- [x] `pnpm run test`（unit + backend）が green。**`auth.test.ts` の `signInEmail` ラウンドトリップが
       引き続き通る**（Drizzle アダプタ形状の回帰テストとして価値を維持）
-- [ ] `pnpm run typecheck` / `pnpm run lint` / `pnpm run format:check` がすべて通る
-- [ ] `schema.drift.test.ts` が `ensureSchema()` 実行後の実 DB を反映し、drizzle スキーマと
+- [x] `pnpm run typecheck` / `pnpm run lint` / `pnpm run format:check` がすべて通る
+- [x] `schema.drift.test.ts` が `ensureSchema()` 実行後の実 DB を反映し、drizzle スキーマと
       手書き DDL の乖離を検出できる（意図的に DDL を壊すとテストが red になる）
-- [ ] Turso の既存スキーマが変化しない（`user` / `session` / `account` / `verification` の
+- [x] Turso の既存スキーマが変化しない（`user` / `session` / `account` / `verification` の
       camelCase カラム名を維持）。**データ移行が不要**であることを説明可能なこと
-- [ ] `changes.payload` の wire 形式が不変（`JSON.stringify` した snake_case 行）であり、
+- [x] `changes.payload` の wire 形式が不変（`JSON.stringify` した snake_case 行）であり、
       `src/main/sync/` 側の変更が不要であることを確認済みであること
-- [ ] `account-admin.ts` の atomicity が維持されている（stored procedure 呼び出しが 1 回の
+- [x] `account-admin.ts` の atomicity が維持されている（stored procedure 呼び出しが 1 回の
       トランザクションで実行される）
-- [ ] `pnpm --filter @note-app/backend typecheck`（tsconfig 2 本）が通る
+- [x] `pnpm --filter @note-app/backend typecheck`（tsconfig 2 本）が通る
 
 ## Implementation outline
 
@@ -269,7 +269,10 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 - [x] Implementation started
 - [x] Review artifact created — `docs/reports/self-review-2026-09-27-drizzle-orm-backend-migration.md`
 - [x] Verification artifact created — `docs/reports/verify-2026-09-27-drizzle-orm-backend-migration.md` (verdict: pass)
-- [x] Test artifact created — `docs/reports/test-2026-09-27-drizzle-orm-backend-migration.md` (verdict: pass, 164/164)
+- [x] Test artifact created — `docs/reports/test-2026-09-27-drizzle-orm-backend-migration.md` (verdict: pass; 178/178 after the /cross-review fixes)
+- [x] Cross-review artifact created — `docs/reports/cross-review-triage-drizzle-orm-backend-migration.md`
+      (4 findings, all ACTION_REQUIRED, all fixed in `2c27546`; 7 negative tests prove the new
+      assertions are non-vacuous)
 - [ ] PR created
 
 ### Slice progress
