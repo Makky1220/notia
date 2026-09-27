@@ -5,6 +5,7 @@
 - 対象: `.github/workflows/verify.yml`
 - 影響範囲: **PR 固有ではない。`main` 時点から CI は構造的に失敗する。**
 - 本 PR の対応: **しない**（harness audit の担当範囲。ORM migration の差分に混ぜない）
+- 状況: **2026-09-27 に `fix/harness-check-template-false-positives` で解消済み。** install step の追加、hook パス検査の修正、required 2 文書の作成を同じブランチで行った。 maturity model は `docs/roadmap/harness-maturity-model.md`、決定記録は `docs/research/approach-comparison.md`
 
 ## 症状
 
