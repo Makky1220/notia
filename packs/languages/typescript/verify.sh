@@ -17,6 +17,13 @@ cleanup() {
 trap cleanup EXIT HUP INT TERM
 
 find_project_roots() {
+  # Turbo workspaces: root scripts orchestrate all packages. Verifying every
+  # nested package.json would double-run lint/typecheck/test.
+  if [ -f ./turbo.json ]; then
+    printf '%s\n' .
+    return 0
+  fi
+
   find . \
     \( -type d \( \
       -name .git -o \

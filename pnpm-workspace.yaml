@@ -1,8 +1,15 @@
 packages:
-  - backend
+  - apps/*
+  - packages/*
 
-allowBuilds:
-  electron: true
-  electron-winstaller: false
-  esbuild: true
-  workerd: true
+# pnpm 10 build-script policy. The keys are onlyBuiltDependencies /
+# ignoredBuiltDependencies; an unknown "allowBuilds" key is ignored silently,
+# which skipped the esbuild and workerd postinstalls.
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+ignoredBuiltDependencies:
+  - electron-winstaller
+# electron is not listed: since v43 the package ships no postinstall, so the
+# binary is fetched lazily on the first require("electron"). The root
+# postinstall script runs that fetch once, before any test worker can race it.

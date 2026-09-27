@@ -59,12 +59,23 @@ for agent_file in $(find .claude/agents -type f -name '*.md'); do
 done
 
 # --- Settings file must reference only existing hook scripts ---
+# Hook commands are "<script> <event>", so split the captured value on the
+# first space and test only the script path. Testing the whole string reported
+# every hooked script as missing.
+# The list is read from a file, not a pipeline: a `... | while` loop runs in a
+# subshell, where fail() could not set the exit status, so a broken hook path
+# printed FAIL and still exited 0.
 if [ -f .claude/settings.json ]; then
-  grep -o '"\./.claude/hooks/[^"]*"' .claude/settings.json 2>/dev/null | tr -d '"' | while IFS= read -r hook_path; do
+  hook_list="$(mktemp "${TMPDIR:-/tmp}/check-template-hooks.XXXXXX")"
+  grep -o '"\./.claude/hooks/[^"]*"' .claude/settings.json 2>/dev/null | tr -d '"' > "$hook_list" || true
+  while IFS= read -r hook_cmd; do
+    [ -n "$hook_cmd" ] || continue
+    hook_path="${hook_cmd%% *}"
     if [ ! -f "$hook_path" ]; then
       fail "Settings file .claude/settings.json references missing hook: $hook_path"
     fi
-  done
+  done < "$hook_list"
+  rm -f "$hook_list"
 fi
 
 # --- git secret hook installation check (local only) ---
