@@ -395,7 +395,7 @@ async function maxSeq(db: Db, userId: string): Promise<number> {
 
 /** push: 受信行を LWW でマージし、accept 時のみ変更ログに追記。reject 時はサーバー側の最新を返す。 */
 export async function pushChanges(
-  db: TursoDb,
+  turso: TursoDb,
   userId: string,
   rows: SyncSendRow[],
 ): Promise<PushResponse> {
@@ -417,16 +417,16 @@ export async function pushChanges(
     const store = storeFor(send.entity);
     // 分離保証: 他ユーザーが id を所有している行は受け付けない（内容も返さない）。
     if (send.entity !== 'settings') {
-      const owner = await store.ownerOf(db.db, send.row.id);
+      const owner = await store.ownerOf(turso.db, send.row.id);
       if (owner !== null && owner !== userId) continue;
     }
 
-    const existing = await store.find(db.db, userId, send.row.id);
+    const existing = await store.find(turso.db, userId, send.row.id);
     if (lwwOursWins(send.row, existing)) {
-      await store.upsert(db.db, userId, send.row);
+      await store.upsert(turso.db, userId, send.row);
       // payload は従来どおり送信行のそのままの JSON（snake_case・user_id なし）。
       // created_at は SQL 側の既定値 `(unixepoch() * 1000)` に任せる。
-      await db.db.insert(changes).values({
+      await turso.db.insert(changes).values({
         user_id: userId,
         entity: send.entity,
         entity_id: send.row.id,
@@ -438,16 +438,16 @@ export async function pushChanges(
     }
   }
 
-  return { accepted, rejected, serverSeq: await maxSeq(db.db, userId) };
+  return { accepted, rejected, serverSeq: await maxSeq(turso.db, userId) };
 }
 
 /** pull: since より後の変更ログを時系列順に返す。 */
 export async function pullChanges(
-  db: TursoDb,
+  turso: TursoDb,
   userId: string,
   since: number,
 ): Promise<PullResponse> {
-  const rows = await db.db
+  const rows = await turso.db
     .select({
       seq: changes.seq,
       entity: changes.entity,

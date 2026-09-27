@@ -17,8 +17,9 @@ import {
  * `backend/src/db/schema.drift.test.ts` が DDL とこの定義の乖離を検出する。
  *
  * 命名規則が 2 系統あるのは意図的で、移行の前後でスキーマを変えないため：
- * - auth 系: better-auth 既定スキーマに合わせて **プロパティ名・カラム名とも camelCase**
- *   （`drizzleAdapter` の `camelCase: true` と対で動作する）
+ * - auth 系: better-auth 既定スキーマに合わせて **プロパティ名・カラム名とも camelCase**。
+ *   better-auth の Drizzle アダプタは `table[フィールド名]` で引くので、**プロパティ名の一致** が実際に効く。
+ *   そのために列名も既存の Turso スキーマに合わせておくことでデータ移行が要らない。
  * - 同期系: クライアントとの wire 形式（`changes.payload` の JSON）が snake_case のまま
  *   なので、**プロパティ名もカラム名も snake_case** にして、`SyncEntityRow` と構造的に一致させる
  */

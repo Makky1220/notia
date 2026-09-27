@@ -23,8 +23,10 @@ const env: Env = {
  *
  * 歴史: Kysely 版では素のインスタンスを渡すと createKyselyAdapter が `kysely: null` を返し、
  * 「Failed to initialize database adapter」で API 呼び出しが失敗した（PR #13 導入直後の障害）。
- * Drizzle 版でも「スキーマを渡さない」「camelCase を付けない」と同じ類のアダプタ不整合が
- * 起こりうるため、signInEmail の往復が成立することをここで固定する。
+ * Drizzle 版でも「`schema` を渡さない」「プロパティ名を snake_case にする」など
+ * 同じ類のアダプタ不整合が起こりうるため、signInEmail の往復が成立することをここで固定する。
+ * （実測: `db/schema.ts` の `emailVerified` プロパティを snake_case にすると
+ * 　`BetterAuthError: Drizzle schema mismatch` で本テストが red になる）
  */
 describe('auth database adapter shape', () => {
   it('signInEmail が user 作成済みの in-memory libsql 上で成功する', async () => {

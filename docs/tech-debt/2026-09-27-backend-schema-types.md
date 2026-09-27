@@ -16,3 +16,20 @@ Source plan: `docs/plans/active/2026-09-27-drizzle-orm-backend-migration.md` (br
   削除時に tsc が残存参照を 1 件も指摘しなかった = 実際に参照がなかった、という証拠になっている。
 - 判定は型チェッカに任せると確実。今回の移行で `Database` を消して tsc が緑のまま
   だったことが、上の表の根拠になっている。
+
+## Related: `kysely` は依存ツリーから完全には消えない
+
+本移行で `kysely` を `backend/package.json` と `backend/src` から消したが、
+`node_modules/.pnpm/kysely@0.29.6` は依然インストールされる。
+
+- 原因: `@better-auth/core@1.7.5` が `kysely: ^0.28.5 || ^0.29.0` を
+  `peerDependencies` に **required**（`peerDependenciesMeta.optional` なし）で宣言しており、
+  pnpm の `auto-install-peers`（既定 true）が自動的に導入する
+- 確認方法: `pnpm why kysely` → 経路は `@better-auth/core` → `@better-auth/drizzle-adapter`。
+  直接依存（`package.json`）には出ない
+- 影響: 関数・バイトコードへの未使用パッケージ追加のみ。app のバンドルには入らない
+- 対処しなかった理由: `auto-install-peers=false` は peer 依存全体を種別変更するため、
+  本 ORM 移行のスコープを超える
+
+**受け入れ基準（AC1）の判定は `node_modules` を見ず、`grep` でソースと直接依存を確認する。**
+`ls node_modules/.pnpm/kysely@*` が存在すること自体は失敗の証拠にならない。

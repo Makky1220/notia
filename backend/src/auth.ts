@@ -16,10 +16,16 @@ import type { Env } from './env';
  *   セッションクッキー永続化に使用する
  * - 認証・同期メタデータは Turso（drizzle-orm + @libsql/client/web）に保存
  *
- * `camelCase: true` は必須。better-auth が `emailVerified` / `createdAt` / `userId` を
- * そのまま列名で参照するためで、これがないと drizzle のプロパティ名
- * （snake_case の同期テーブルを含む）と列名がずれる。
- * 逆にこの設定なら**既存の Turso スキーマを 1 カラムも変えずにそのまま再利用できる**。
+ * better-auth の Drizzle アダプタは `table[betterAuth のフィールド名]` で参照するため、
+ * **drizzle のプロパティ名がそのままである必要がある**。`backend/src/db/schema.ts`
+ * で認証 4 表を camelCase のまま宣言している理由はこれ。
+ * その結果、既存の Turso スキーマ（`emailVerified` / `createdAt` / `userId` の列名）を
+ * 1 カラムも変えずに再利用できる。実測: プロパティ名を snake_case にすると
+ * `BetterAuthError: Drizzle schema mismatch` で失敗する。
+ *
+ * なお `camelCase` オプションは**実行時には参照されない**（`@better-auth/drizzle-adapter` の
+ * ランタイムバンドルに 0 件。`npx @better-auth/cli generate` のスキーマ生成時だけ効く）。
+ * ここでは手書きスキーマを使うので実質 no-op であり、意図が分かるように残しているだけ。
  */
 export function createAuth(env: Env, db: LibSQLDatabase<typeof schema>) {
   return betterAuth({

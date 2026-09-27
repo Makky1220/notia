@@ -127,7 +127,7 @@ export async function ensureSchema(client: Client): Promise<void> {
   }
 }
 
-// ---- 行レス型: 同期テーブル（better-auth のトャブル型は db/schema.ts が減い）----
+// ---- 行の型（同期テーブル。better-auth 側のテーブル定義は db/schema.ts が持つ） ----
 export interface AuthUserRow {
   id: string;
   name: string;
