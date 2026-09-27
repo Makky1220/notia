@@ -267,7 +267,7 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 - [x] Plan reviewed
 - [x] Branch created
 - [x] Implementation started
-- [ ] Review artifact created
+- [x] Review artifact created — `docs/reports/self-review-2026-09-27-drizzle-orm-backend-migration.md`
 - [ ] Verification artifact created
 - [ ] Test artifact created
 - [ ] PR created
