@@ -1,7 +1,7 @@
 import type { Client } from '@libsql/client/web';
 
 /**
- * Better Auth のコアテーブル（v1.x 既定スキーマ / Kysely アダプタ互換）。
+ * Better Auth のコアテーブル（v1.x 既定スキーマ）。
  * テーブル名・カラム名は camelCase で better-auth 既定と一致させる。
  * 日時は Epoch ミリ秒の INTEGER。
  */
@@ -127,7 +127,7 @@ export async function ensureSchema(client: Client): Promise<void> {
   }
 }
 
-// ---- Kysely 型（better-auth 用 + 同期テーブル） ----
+// ---- 行レス型: 同期テーブル（better-auth のトャブル型は db/schema.ts が減い）----
 export interface AuthUserRow {
   id: string;
   name: string;
@@ -217,19 +217,6 @@ export interface NoteTagRow {
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
-}
-
-export interface Database {
-  user: AuthUserRow;
-  session: AuthSessionRow;
-  account: AuthAccountRow;
-  verification: AuthVerificationRow;
-  notes: NoteRow;
-  folders: FolderRow;
-  settings: SettingsRow;
-  changes: ChangeRow;
-  tags: TagRow;
-  note_tags: NoteTagRow;
 }
 
 export type SyncEntityRow =

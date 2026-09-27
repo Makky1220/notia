@@ -1,31 +1,31 @@
 import { createClient, type Client, type InValue } from '@libsql/client/web';
-import { Kysely } from 'kysely';
-import { LibsqlDialect } from '@libsql/kysely-libsql';
+import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql';
 
+import { schema } from './db/schema';
 import type { Env } from './env';
-import type { Database } from './schema';
 
 export type { Client, InValue };
 
-export interface ExecuteResult {
-  rows: Record<string, unknown>[];
-  rowsAffected: number;
-  lastInsertRowid: number | bigint | null | undefined;
-}
-
+/** Turso 接続 1 本分のハンドル。 */
 export interface TursoDb {
-  /** 生 SQL 実行用クライアント（@libsql/client/web = HTTP）。 */
+  /**
+   * 生クライアント（HTTP）。`ensureSchema()` と `account-admin.ts` の
+   * stored procedure 呼び出し（`client.batch(..., 'write')`）のために保持する。
+   * 通常のクエリは `db` を使う。
+   */
   client: Client;
-  /** better-auth 用 Kysely インスタンス（同一クライアントを共有）。 */
-  kysely: Kysely<Database>;
-  /** パラメータ化 SQL の読み書きヘルパ。 */
-  run(sql: string, args?: InValue[]): Promise<ExecuteResult>;
+  /** drizzle ハンドル。スキーマを型に持たせたクエリビルダ。 */
+  db: LibSQLDatabase<typeof schema>;
 }
 
 /**
- * M0 スパイク決定: kysely-libsql の LibsqlDialect は
- * execute({sql,args}) / transaction() / close() しか要求しないため、
- * Workers 公式推奨の @libsql/client/web (HTTP) を外挿して動かす。
+ * Workers 公式推奨の `@libsql/client/web`（HTTP）客户端を drizzle の libsql
+ * ドライバに渡す。drizzle は `client.execute` / `client.batch` しか要求しないため
+ * ネイティブソケットに依存せず、workerd 上でそのまま動く。
+ *
+ * `client` も同時に保持するのは、次の 2 つが drizzle のクエリ API に対応していないため:
+ * - `ensureSchema()` の冪等 DDL（複数ステートメントの逐次実行）
+ * - `account-admin.ts` の stored procedure（トランザクション原子性が必須）
  */
 export function createDb(
   env: Pick<Env, 'TURSO_URL' | 'TURSO_AUTH_TOKEN'>,
@@ -35,21 +35,5 @@ export function createDb(
     authToken: env.TURSO_AUTH_TOKEN,
   });
 
-  const kysely = new Kysely<Database>({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- web client 型は main クライアント型と構造互換
-    dialect: new LibsqlDialect({ client: client as any }),
-  });
-
-  return {
-    client,
-    kysely,
-    async run(sql: string, args: InValue[] = []) {
-      const result = await client.execute({ sql, args });
-      return {
-        rows: result.rows as Record<string, unknown>[],
-        rowsAffected: result.rowsAffected,
-        lastInsertRowid: result.lastInsertRowid,
-      };
-    },
-  };
+  return { client, db: drizzle(client, { schema }) };
 }

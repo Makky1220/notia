@@ -1,7 +1,16 @@
+import { and, asc, desc, eq, gt, getTableColumns, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 
 import type { Auth } from './auth';
 import type { TursoDb } from './db';
+import {
+  changes,
+  folders,
+  notes,
+  note_tags,
+  settings,
+  tags,
+} from './db/schema';
 import type { Env } from './env';
 import type {
   FolderRow,
@@ -50,14 +59,6 @@ export function lwwOursWins<T extends { updated_at: number }>(
 ): boolean {
   return !existing || incoming.updated_at >= existing.updated_at;
 }
-
-const TABLE_BY_ENTITY: Record<Entity, string> = {
-  note: 'notes',
-  folder: 'folders',
-  settings: 'settings',
-  tag: 'tags',
-  note_tag: 'note_tags',
-};
 
 const KNOWN_ENTITIES: readonly Entity[] = [
   'note',
@@ -110,192 +111,286 @@ function hasRequiredFields(entity: Entity, row: SyncEntityRow): boolean {
   }
 }
 
-function toNote(raw: Record<string, unknown>): NoteRow {
-  return {
-    id: String(raw.id),
-    folder_id: raw.folder_id == null ? null : String(raw.folder_id),
-    title: raw.title == null ? '' : String(raw.title),
-    content: raw.content == null ? '' : String(raw.content),
-    created_at: Number(raw.created_at),
-    updated_at: Number(raw.updated_at),
-    deleted_at: raw.deleted_at == null ? null : Number(raw.deleted_at),
-  };
-}
-function toFolder(raw: Record<string, unknown>): FolderRow {
-  return {
-    id: String(raw.id),
-    name: raw.name == null ? '' : String(raw.name),
-    parent_id: raw.parent_id == null ? null : String(raw.parent_id),
-    created_at: Number(raw.created_at),
-    updated_at: Number(raw.updated_at),
-    deleted_at: raw.deleted_at == null ? null : Number(raw.deleted_at),
-  };
-}
-function toSettings(raw: Record<string, unknown>): SettingsRow {
-  return {
-    id: String(raw.id),
-    data: raw.data == null ? '{}' : String(raw.data),
-    created_at: Number(raw.created_at),
-    updated_at: Number(raw.updated_at),
-    deleted_at: raw.deleted_at == null ? null : Number(raw.deleted_at),
-  };
+/**
+ * 同期テーブルの選択列から `user_id` を落とす。
+ *
+ * `changes.payload` の wire 形式は「user_id を含まない snake_case の行」の
+ * `JSON.stringify` なので、`user_id` を選ばないとクライアント側の
+ * `SyncEntityRow` と構造がずれてくる。返り値の型も自動的に
+ * `Omit<T, 'user_id'>` になるため、`NoteRow` 等と型レベルで一致する。
+ */
+function rowColumns<T extends Record<string, unknown>>(
+  columns: T,
+): Omit<T, 'user_id'> {
+  const { user_id: _userId, ...rest } = columns;
+  return rest;
 }
 
-function toTag(raw: Record<string, unknown>): TagRow {
-  return {
-    id: String(raw.id),
-    name: raw.name == null ? '' : String(raw.name),
-    created_at: Number(raw.created_at),
-    updated_at: Number(raw.updated_at),
-    deleted_at: raw.deleted_at == null ? null : Number(raw.deleted_at),
-  };
-}
-function toNoteTag(raw: Record<string, unknown>): NoteTagRow {
-  return {
-    id: String(raw.id),
-    note_id: raw.note_id == null ? '' : String(raw.note_id),
-    tag_id: raw.tag_id == null ? '' : String(raw.tag_id),
-    created_at: Number(raw.created_at),
-    updated_at: Number(raw.updated_at),
-    deleted_at: raw.deleted_at == null ? null : Number(raw.deleted_at),
-  };
+type Db = TursoDb['db'];
+
+/**
+ * entity ごとのデータアクセスを 1 箇所に集約する。
+ *
+ * 以前はテーブル名を文字列で組み立てた生 SQL + 5 分岐の upsert だったが、
+ * drizzle ではテーブルとクエリビルダが型で結ばれるため、分岐の型安全性は
+ * 自然に担保され、値の変換（`Number()` / `String()`）も不要になる。
+ * 各 entity のクロージャが自前の型を保持するため、判別共用体を経由しない。
+ */
+interface EntityStore {
+  /** `user_id` と `id` で 1 行取得。無ければ null。 */
+  find(db: Db, userId: string, id: string): Promise<SyncEntityRow | null>;
+  /** 主キーで upsert。`user_id` は呼び出し側の値而被覆されない。 */
+  upsert(db: Db, userId: string, row: SyncEntityRow): Promise<void>;
+  /** `id` だけで所有者を調べる（分離保証用）。無ければ null。 */
+  ownerOf(db: Db, id: string): Promise<string | null>;
 }
 
-function rawToRow(entity: Entity, raw: Record<string, unknown>): SyncEntityRow {
-  if (entity === 'note') return toNote(raw);
-  if (entity === 'folder') return toFolder(raw);
-  if (entity === 'tag') return toTag(raw);
-  if (entity === 'note_tag') return toNoteTag(raw);
-  if (entity === 'settings') return toSettings(raw);
-  return unknownEntity(entity);
+const noteColumns = rowColumns(getTableColumns(notes));
+const folderColumns = rowColumns(getTableColumns(folders));
+const settingsColumns = rowColumns(getTableColumns(settings));
+const tagColumns = rowColumns(getTableColumns(tags));
+const noteTagColumns = rowColumns(getTableColumns(note_tags));
+
+const STORES: Record<Entity, EntityStore> = {
+  /**
+   * entity ごとのデータアクセス。
+   *
+   * upsert の `where: sql\`...user_id = excluded.user_id\`` は
+   * `ON CONFLICT ... DO UPDATE ... WHERE <table>.user_id = excluded.user_id` に相当し、
+   * 他ユーザーが所有する行を上書きしない二重防御になっている（`excluded.user_id` は
+   * 今回の insert 値、つまり呼び出し側の `userId`）。
+   * 上の `ownerOf` による事前チェックと合わせて保証が重複するが、insert 経路が
+   * 将来増えても同じ保護が効くように残す。
+   */
+  note: {
+    async find(db, userId, id) {
+      const rows = await db
+        .select(noteColumns)
+        .from(notes)
+        .where(and(eq(notes.user_id, userId), eq(notes.id, id)))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+    async upsert(db, userId, row) {
+      const r = row as NoteRow;
+      await db
+        .insert(notes)
+        .values({
+          id: r.id,
+          user_id: userId,
+          folder_id: r.folder_id,
+          title: r.title,
+          content: r.content,
+          created_at: r.created_at,
+          updated_at: r.updated_at,
+          deleted_at: r.deleted_at,
+        })
+        .onConflictDoUpdate({
+          target: notes.id,
+          set: {
+            folder_id: r.folder_id,
+            title: r.title,
+            content: r.content,
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+            deleted_at: r.deleted_at,
+          },
+          where: sql`${notes.user_id} = excluded.user_id`,
+        });
+    },
+    async ownerOf(db, id) {
+      const rows = await db
+        .select({ user_id: notes.user_id })
+        .from(notes)
+        .where(eq(notes.id, id))
+        .limit(1);
+      return rows[0]?.user_id ?? null;
+    },
+  },
+
+  folder: {
+    async find(db, userId, id) {
+      const rows = await db
+        .select(folderColumns)
+        .from(folders)
+        .where(and(eq(folders.user_id, userId), eq(folders.id, id)))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+    async upsert(db, userId, row) {
+      const r = row as FolderRow;
+      await db
+        .insert(folders)
+        .values({
+          id: r.id,
+          user_id: userId,
+          name: r.name,
+          parent_id: r.parent_id,
+          created_at: r.created_at,
+          updated_at: r.updated_at,
+          deleted_at: r.deleted_at,
+        })
+        .onConflictDoUpdate({
+          target: folders.id,
+          set: {
+            name: r.name,
+            parent_id: r.parent_id,
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+            deleted_at: r.deleted_at,
+          },
+          where: sql`${folders.user_id} = excluded.user_id`,
+        });
+    },
+    async ownerOf(db, id) {
+      const rows = await db
+        .select({ user_id: folders.user_id })
+        .from(folders)
+        .where(eq(folders.id, id))
+        .limit(1);
+      return rows[0]?.user_id ?? null;
+    },
+  },
+
+  tag: {
+    async find(db, userId, id) {
+      const rows = await db
+        .select(tagColumns)
+        .from(tags)
+        .where(and(eq(tags.user_id, userId), eq(tags.id, id)))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+    async upsert(db, userId, row) {
+      const r = row as TagRow;
+      await db
+        .insert(tags)
+        .values({
+          id: r.id,
+          user_id: userId,
+          name: r.name,
+          created_at: r.created_at,
+          updated_at: r.updated_at,
+          deleted_at: r.deleted_at,
+        })
+        .onConflictDoUpdate({
+          target: tags.id,
+          set: {
+            name: r.name,
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+            deleted_at: r.deleted_at,
+          },
+          where: sql`${tags.user_id} = excluded.user_id`,
+        });
+    },
+    async ownerOf(db, id) {
+      const rows = await db
+        .select({ user_id: tags.user_id })
+        .from(tags)
+        .where(eq(tags.id, id))
+        .limit(1);
+      return rows[0]?.user_id ?? null;
+    },
+  },
+
+  note_tag: {
+    async find(db, userId, id) {
+      const rows = await db
+        .select(noteTagColumns)
+        .from(note_tags)
+        .where(and(eq(note_tags.user_id, userId), eq(note_tags.id, id)))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+    async upsert(db, userId, row) {
+      const r = row as NoteTagRow;
+      await db
+        .insert(note_tags)
+        .values({
+          id: r.id,
+          user_id: userId,
+          note_id: r.note_id,
+          tag_id: r.tag_id,
+          created_at: r.created_at,
+          updated_at: r.updated_at,
+          deleted_at: r.deleted_at,
+        })
+        .onConflictDoUpdate({
+          target: note_tags.id,
+          set: {
+            note_id: r.note_id,
+            tag_id: r.tag_id,
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+            deleted_at: r.deleted_at,
+          },
+          where: sql`${note_tags.user_id} = excluded.user_id`,
+        });
+    },
+    async ownerOf(db, id) {
+      const rows = await db
+        .select({ user_id: note_tags.user_id })
+        .from(note_tags)
+        .where(eq(note_tags.id, id))
+        .limit(1);
+      return rows[0]?.user_id ?? null;
+    },
+  },
+
+  /**
+   * settings は PK が `(user_id, id)` のため、他ユーザーの行と衝突し得ない。
+   * そのため所有者の事前チェックも upsert の `WHERE` ガードも不要になる。
+   */
+  settings: {
+    async find(db, userId, id) {
+      const rows = await db
+        .select(settingsColumns)
+        .from(settings)
+        .where(and(eq(settings.user_id, userId), eq(settings.id, id)))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+    async upsert(db, userId, row) {
+      const r = row as SettingsRow;
+      await db
+        .insert(settings)
+        .values({
+          id: r.id,
+          user_id: userId,
+          data: r.data,
+          created_at: r.created_at,
+          updated_at: r.updated_at,
+          deleted_at: r.deleted_at,
+        })
+        .onConflictDoUpdate({
+          target: [settings.user_id, settings.id],
+          set: {
+            data: r.data,
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+            deleted_at: r.deleted_at,
+          },
+        });
+    },
+    async ownerOf() {
+      return null;
+    },
+  },
+};
+
+function storeFor(entity: Entity): EntityStore {
+  return STORES[entity] ?? unknownEntity(entity as never);
 }
 
-async function selectRow(
-  db: TursoDb,
-  entity: Entity,
-  id: string,
-  userId: string,
-): Promise<SyncEntityRow | null> {
-  const table = TABLE_BY_ENTITY[entity];
-  const res = await db.run(
-    `SELECT * FROM ${table} WHERE user_id = ? AND id = ? LIMIT 1`,
-    [userId, id],
-  );
-  const raw = res.rows[0];
-  return raw ? rawToRow(entity, raw) : null;
-}
-
-async function upsertRow(
-  db: TursoDb,
-  userId: string,
-  entity: Entity,
-  row: SyncEntityRow,
-): Promise<void> {
-  if (entity === 'note') {
-    const r = row as NoteRow;
-    await db.run(
-      `INSERT INTO notes (id, user_id, folder_id, title, content, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         folder_id = excluded.folder_id,
-         title = excluded.title,
-         content = excluded.content,
-         created_at = excluded.created_at,
-         updated_at = excluded.updated_at,
-         deleted_at = excluded.deleted_at
-       WHERE notes.user_id = excluded.user_id`,
-      [
-        r.id,
-        userId,
-        r.folder_id,
-        r.title,
-        r.content,
-        r.created_at,
-        r.updated_at,
-        r.deleted_at,
-      ],
-    );
-  } else if (entity === 'folder') {
-    const r = row as FolderRow;
-    await db.run(
-      `INSERT INTO folders (id, user_id, name, parent_id, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         name = excluded.name,
-         parent_id = excluded.parent_id,
-         created_at = excluded.created_at,
-         updated_at = excluded.updated_at,
-         deleted_at = excluded.deleted_at
-       WHERE folders.user_id = excluded.user_id`,
-      [
-        r.id,
-        userId,
-        r.name,
-        r.parent_id,
-        r.created_at,
-        r.updated_at,
-        r.deleted_at,
-      ],
-    );
-  } else if (entity === 'tag') {
-    const r = row as TagRow;
-    await db.run(
-      `INSERT INTO tags (id, user_id, name, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         name = excluded.name,
-         created_at = excluded.created_at,
-         updated_at = excluded.updated_at,
-         deleted_at = excluded.deleted_at
-       WHERE tags.user_id = excluded.user_id`,
-      [r.id, userId, r.name, r.created_at, r.updated_at, r.deleted_at],
-    );
-  } else if (entity === 'note_tag') {
-    const r = row as NoteTagRow;
-    await db.run(
-      `INSERT INTO note_tags (id, user_id, note_id, tag_id, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         note_id = excluded.note_id,
-         tag_id = excluded.tag_id,
-         created_at = excluded.created_at,
-         updated_at = excluded.updated_at,
-         deleted_at = excluded.deleted_at
-       WHERE note_tags.user_id = excluded.user_id`,
-      [
-        r.id,
-        userId,
-        r.note_id,
-        r.tag_id,
-        r.created_at,
-        r.updated_at,
-        r.deleted_at,
-      ],
-    );
-  } else if (entity === 'settings') {
-    const r = row as SettingsRow;
-    await db.run(
-      `INSERT INTO settings (id, user_id, data, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(user_id, id) DO UPDATE SET
-         data = excluded.data,
-         created_at = excluded.created_at,
-         updated_at = excluded.updated_at,
-         deleted_at = excluded.deleted_at`,
-      [r.id, userId, r.data, r.created_at, r.updated_at, r.deleted_at],
-    );
-  } else {
-    return unknownEntity(entity);
-  }
-}
-
-async function maxSeq(db: TursoDb, userId: string): Promise<number> {
-  const res = await db.run(
-    'SELECT seq FROM changes WHERE user_id = ? ORDER BY seq DESC LIMIT 1',
-    [userId],
-  );
-  const row = res.rows[0];
-  return row == null ? 0 : Number(row.seq);
+async function maxSeq(db: Db, userId: string): Promise<number> {
+  const rows = await db
+    .select({ seq: changes.seq })
+    .from(changes)
+    .where(eq(changes.user_id, userId))
+    .orderBy(desc(changes.seq))
+    .limit(1);
+  return rows[0]?.seq ?? 0;
 }
 
 /** push: 受信行を LWW でマージし、accept 時のみ変更ログに追記。reject 時はサーバー側の最新を返す。 */
@@ -318,30 +413,32 @@ export async function pushChanges(
     }
     if (!isValidRow(send)) continue; // 行形状の不備は従来どおりスキップ
     if (!hasRequiredFields(send.entity, send.row)) continue;
+
+    const store = storeFor(send.entity);
     // 分離保証: 他ユーザーが id を所有している行は受け付けない（内容も返さない）。
-    // settings は PK (user_id, id) で構造的に分離済みのため対象外。
     if (send.entity !== 'settings') {
-      const ownerRes = await db.run(
-        `SELECT user_id FROM ${TABLE_BY_ENTITY[send.entity]} WHERE id = ? LIMIT 1`,
-        [send.row.id],
-      );
-      const owner = ownerRes.rows[0]?.user_id;
-      if (owner != null && String(owner) !== userId) continue;
+      const owner = await store.ownerOf(db.db, send.row.id);
+      if (owner !== null && owner !== userId) continue;
     }
-    const existing = await selectRow(db, send.entity, send.row.id, userId);
+
+    const existing = await store.find(db.db, userId, send.row.id);
     if (lwwOursWins(send.row, existing)) {
-      await upsertRow(db, userId, send.entity, send.row);
-      await db.run(
-        'INSERT INTO changes (user_id, entity, entity_id, payload) VALUES (?, ?, ?, ?)',
-        [userId, send.entity, send.row.id, JSON.stringify(send.row)],
-      );
+      await store.upsert(db.db, userId, send.row);
+      // payload は従来どおり送信行のそのままの JSON（snake_case・user_id なし）。
+      // created_at は SQL 側の既定値 `(unixepoch() * 1000)` に任せる。
+      await db.db.insert(changes).values({
+        user_id: userId,
+        entity: send.entity,
+        entity_id: send.row.id,
+        payload: JSON.stringify(send.row),
+      });
       accepted += 1;
     } else if (existing) {
       rejected.push({ entity: send.entity, row: existing });
     }
   }
 
-  return { accepted, rejected, serverSeq: await maxSeq(db, userId) };
+  return { accepted, rejected, serverSeq: await maxSeq(db.db, userId) };
 }
 
 /** pull: since より後の変更ログを時系列順に返す。 */
@@ -350,19 +447,26 @@ export async function pullChanges(
   userId: string,
   since: number,
 ): Promise<PullResponse> {
-  const res = await db.run(
-    `SELECT seq, entity, entity_id, payload FROM changes
-     WHERE user_id = ? AND seq > ? ORDER BY seq ASC LIMIT 1000`,
-    [userId, since],
-  );
-  const changes: SyncChange[] = res.rows.map((r) => ({
-    seq: Number(r.seq),
+  const rows = await db.db
+    .select({
+      seq: changes.seq,
+      entity: changes.entity,
+      entity_id: changes.entity_id,
+      payload: changes.payload,
+    })
+    .from(changes)
+    .where(and(eq(changes.user_id, userId), gt(changes.seq, since)))
+    .orderBy(asc(changes.seq))
+    .limit(1000);
+
+  const list: SyncChange[] = rows.map((r) => ({
+    seq: r.seq,
     entity: r.entity as Entity,
-    id: String(r.entity_id),
-    payload: JSON.parse(String(r.payload)) as SyncEntityRow,
+    id: r.entity_id,
+    payload: JSON.parse(r.payload) as SyncEntityRow,
   }));
-  const nextSeq = changes.length > 0 ? changes[changes.length - 1]!.seq : since;
-  return { changes, nextSeq };
+  const nextSeq = list.length > 0 ? list[list.length - 1]!.seq : since;
+  return { changes: list, nextSeq };
 }
 
 async function requireUserId(

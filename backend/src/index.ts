@@ -22,7 +22,7 @@ function getDb(env: Env): TursoDb {
 }
 
 function getAuth(env: Env): Auth {
-  authCache ??= createAuth(env, getDb(env).kysely);
+  authCache ??= createAuth(env, getDb(env).db);
   return authCache;
 }
 
