@@ -14,13 +14,13 @@ Electron アプリを `apps/desktop`、Cloudflare Worker を `apps/backend`、�
 
 ### 選択肢
 
-| 選択肢 | 採否 | 理由 |
-| ------ | ---- | ---- |
+| 選択肢                                               | 採否 | 理由                                                                                                                                                                                                                     |
+| ---------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 現状維持（単一 package + `workspaces: ["backend"]`） | 棄却 | backend だけが別 package で、desktop 側の依存とテストの指定がルートに寄せられていた。backend のテストをルートの Vitest 設定に `backend` project として持ち込む必要があり、パッケージ境界が設定ファイルに埋め込まれていた |
-| npm workspaces + ルート script | 棄却 | pnpm の lockfile・ビルドスクリプト許可・overrides の運用をすでに実装しているため、ツールチェーンを 2 系統持たせる利得がない |
-| pnpm workspace + Nx | 棄却 | タスクは build / typecheck / lint / test / dev の 5 個で、Nx のプロジェクトグラフ機能を使い切る規模ではない。追加する依存と設定に対して得られるものが少ない |
-| pnpm workspace + Turborepo | 採用 | 各パッケージの `package.json` script をそのまま `turbo run <task>` に委譲できるため、script を書き換えずに済む。キャッシュと依存順序（`^build`）も得られる |
-| shared を package 化せず `src/shared` に残す | 棄却 | backend が desktop の内部ディレクトリを import する形になり、境界が崩れる。共有コードは `packages/sync-contract` として切り出す |
+| npm workspaces + ルート script                       | 棄却 | pnpm の lockfile・ビルドスクリプト許可・overrides の運用をすでに実装しているため、ツールチェーンを 2 系統持たせる利得がない                                                                                              |
+| pnpm workspace + Nx                                  | 棄却 | タスクは build / typecheck / lint / test / dev の 5 個で、Nx のプロジェクトグラフ機能を使い切る規模ではない。追加する依存と設定に対して得られるものが少ない                                                              |
+| pnpm workspace + Turborepo                           | 採用 | 各パッケージの `package.json` script をそのまま `turbo run <task>` に委譲できるため、script を書き換えずに済む。キャッシュと依存順序（`^build`）も得られる                                                               |
+| shared を package 化せず `src/shared` に残す         | 棄却 | backend が desktop の内部ディレクトリを import する形になり、境界が崩れる。共有コードは `packages/sync-contract` として切り出す                                                                                          |
 
 ### 証拠
 
