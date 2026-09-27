@@ -4,6 +4,12 @@
 - Plan: `docs/plans/active/2026-09-23-sqlite-turso-sync.md` (M0)
 - Verdict: **実装方式確定（kysely-libsql + @libsql/client/web）／実機検証は Turso 認証情報投入時に実施**
 
+> **2026-09-27 追記: Kysely は drizzle-orm に置き換え済み。**
+> 本 spike が確定した「`@libsql/client/web`（HTTP）を使う」という接続方式は
+> そのまま有効で、これまでと変わりません。置き換わったのはその上のクエリ層だけで、
+> drizzle も `client` に要求するのは `execute` / `batch` だけです。
+> 移行の経緯は `docs/plans/active/2026-09-27-drizzle-orm-backend-migration.md` を参照。
+
 ## 検証内容
 
 ### 1. Worker → Turso 接続方式

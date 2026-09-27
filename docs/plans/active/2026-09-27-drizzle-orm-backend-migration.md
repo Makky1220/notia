@@ -250,15 +250,40 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 - `backend/scripts/create-user.ts` / `reset-password.ts` は Kysely を参照していない（生 libsql
   クライアントを直接使う既存実装）ため**変更不要**。実装時に `account-admin.ts` とヘルパーを
   共有すべきかだけ確認する
+  - **解消: 変更不要で確定。** 両スクリプトは `@libsql/client` を直接使い、Kysely に触れて
+    いなかった。`resetPasswordForUser` の引数も `Client` のままにしたので、スクリプト側の差分ゼロ。
 - `docs/reports/verify-test-2026-09-23-m2-sync-auth.md` の過去レポートを「そのまま残す」か
   「注記を足す」かは `/sync-docs` フェーズで判断する
+  - **解消: 注記を足す判断。** レポート自体は当時の記録として正しいので書き換えず、末尾に
+    「DB アダプタは drizzle に変わった」旨の追記を 1 ブロック入れた。
+- （設計時に追加）`backend/wrangler.toml` に `nodejs_compat` が必要か
+  - **解消: 不要と実測確定。** `wrangler deploy --dry-run` は compatibility warning なしで通る。
+    バンドルに `Buffer.from` が残るが、原因は `drizzle-orm/sqlite-core/columns/blob.js` の
+    blob / bigint カラム実装で、当スキーマは該当カラムを持たないためインスタンス化されない。
+    読み込み側も `typeof Buffer !== "undefined"` でガードされている。`wrangler.toml` は無変更。
 
 ## Progress checklist
 
 - [x] Plan reviewed
 - [x] Branch created
-- [ ] Implementation started
+- [x] Implementation started
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
 - [ ] PR created
+
+### Slice progress
+
+| Slice | 内容                                                      | Commit    | Gate  |
+| ----- | --------------------------------------------------------- | --------- | ----- |
+| 1     | 依存追加 + drizzle スキーマ定義                           | `dc24518` | green |
+| 2     | スキーマ drift テスト + drizzle 側 index 定義             | `001514f` | green |
+| 3–6   | Kysely から drizzle へ一括切り替え（原子的に 1 コミット） | `bdb6128` | green |
+
+- Slice 3〜6 を 1 コミットにまとめた理由は Deviation 5 のとおり（中間状態は typecheck が通らない）。
+- Slice 2 の drift テストは 42 ケース。DDL を意図的に 5 通り壊して
+  すべて red になることを確認済み（列名の camelCase 改変 / 非 PK 列の NOT NULL 解除 /
+  index 削除 / 複合 PK の単一化 / 列削除）。
+- 追加した `changes.payload` の wire 形式テストは、`rowColumns` が `user_id` を含むように
+  壊すと red になることを実際に確認済み。
+- 全 gate 通過: backend typecheck / root typecheck / lint / format:check / test（164 件）/ build。
