@@ -84,8 +84,11 @@ crash.*.log
 /ralph
 /ralph-tui
 
-# Go test coverage artifacts
+# Test coverage artifacts
+# Go: `go test -coverprofile` writes coverage.out
 coverage.out
+# TypeScript: vitest v8 coverage reporter (--coverage.enabled) writes ./coverage
+coverage/
 
 # Auto-generated verification evidence (run-verify.sh output)
 docs/evidence/*.log
