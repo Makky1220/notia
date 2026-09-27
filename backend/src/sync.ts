@@ -139,7 +139,7 @@ type Db = TursoDb['db'];
 interface EntityStore {
   /** `user_id` と `id` で 1 行取得。無ければ null。 */
   find(db: Db, userId: string, id: string): Promise<SyncEntityRow | null>;
-  /** 主キーで upsert。`user_id` は呼び出し側の値而被覆されない。 */
+  /** 主キーで upsert。`user_id` は呼び出し側の値で上書きされない。 */
   upsert(db: Db, userId: string, row: SyncEntityRow): Promise<void>;
   /** `id` だけで所有者を調べる（分離保証用）。無ければ null。 */
   ownerOf(db: Db, id: string): Promise<string | null>;
