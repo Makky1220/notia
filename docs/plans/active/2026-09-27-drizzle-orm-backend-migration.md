@@ -268,8 +268,8 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 - [x] Branch created
 - [x] Implementation started
 - [x] Review artifact created — `docs/reports/self-review-2026-09-27-drizzle-orm-backend-migration.md`
-- [ ] Verification artifact created
-- [ ] Test artifact created
+- [x] Verification artifact created — `docs/reports/verify-2026-09-27-drizzle-orm-backend-migration.md` (verdict: pass)
+- [x] Test artifact created — `docs/reports/test-2026-09-27-drizzle-orm-backend-migration.md` (verdict: pass, 164/164)
 - [ ] PR created
 
 ### Slice progress

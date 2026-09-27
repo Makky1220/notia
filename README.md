@@ -80,6 +80,23 @@ Turso の接続情報が用意され次第、以下を実施する必要があ�
 
 `pnpm run test` は vitest の `unit` / `backend` プロジェクトのみを実行します。Playwright ブラウザを要する `storybook` プロジェクトは意図的に除外しています（Storybook は `pnpm run storybook` で手動確認）。
 
+## Development loop
+
+Repository changes start as a plan under `docs/plans/active/`, then pass through
+review and quality gates before a PR is opened.
+
+1. `plan` - write the plan and create a clean task worktree
+2. `work` - implement the plan in slices
+3. `self-review` - review your own diff and fix what you find
+4. `verify` - check acceptance criteria and static analysis
+5. `test` - run the test suites and record the results
+6. `sync-docs` - push behavior changes into the docs
+7. `cross-review` - second opinion from another model
+8. `pr` - open the pull request
+
+`scripts/check-pipeline-sync.sh` verifies that README, AGENTS.md, the skills and the
+rules all still describe this loop.
+
 ## Architecture
 
 - `src/main/` — Electron メインプロセス（SQLite repositories、IPC ハンドラ、Markdown import/export、同期エンジン `sync/`）
