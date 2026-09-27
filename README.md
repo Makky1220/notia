@@ -22,7 +22,7 @@ Electron 製の Markdown ノートアプリ。ノートはローカル SQLite（
 
 ## Sync & Auth (Turso + Better Auth)
 
-ローカル SQLite がソース・オブ・トゥルースです。`backend/`（Cloudflare Workers + Hono + Turso）を認証・同期サーバーとして使い、ノート / フォルダ / 設定 / タグを Turso ミラーへ自動同期します。
+ローカル SQLite がソース・オブ・トゥルースです。`backend/`（Cloudflare Workers + Hono + Turso）を認証・同期サーバーとして使い、ノート / フォルダ / 設定 / タグを Turso ミラーへ自動同期します。サーバーは **drizzle-orm** で Turso にアクセスします。
 
 - **認証**: Better Auth（メールアドレス + パスワードのみ / OAuth なし）。ログインはヘッダー右端のアカウントメニューから開くアプリ内フォームで行います（任意ログイン: ログインしなくてもローカル利用は可能）。新規登録（サインアップ）は無効で、アカウントは管理者が作成・パスワード再発行します（`pnpm create-user` / `pnpm reset-password`、下記参照）。セッションは OS の暗号化ストレージ（safeStorage）に永続化されます
 - **同期プロトコル**: サーバーは `changes` テーブルに seq を採番して変更ログを保持。pull（`since` カーソル）、push は更新日時（`updated_at`）による LWW で、サーバーが新しい場合は rejected として返しクライアントがサーバー版を上書き適用します（マージ UI はありません）
@@ -41,7 +41,7 @@ pnpm exec wrangler dev                # 既定では http://localhost:8787
 ```
 
 - アプリ側は既定で `http://localhost:8787` を参照します。本番は `NOTE_APP_AUTH_URL` 環境変数でデプロイ先 URL を指定してください
-- 初回アクセス時に better-auth テーブル + 同期テーブルを冪等に作成します（`ensureSchema`）
+- 初回アクセス時に better-auth テーブル + 同期テーブルを冪等に作成します（`ensureSchema`）。テーブル定義は `backend/src/schema.ts` の DDL と `backend/src/db/schema.ts` の drizzle 定義の 2 箇所にあり、`backend/src/db/schema.drift.test.ts` が両者の食い違いを検出します（どちらか一方を変えるときはこのテストも併せて更新してください）
 
 ### アカウントの作成（管理者運用）
 
@@ -79,6 +79,23 @@ Turso の接続情報が用意され次第、以下を実施する必要があ�
 - **Test**: `pnpm run test`
 
 `pnpm run test` は vitest の `unit` / `backend` プロジェクトのみを実行します。Playwright ブラウザを要する `storybook` プロジェクトは意図的に除外しています（Storybook は `pnpm run storybook` で手動確認）。
+
+## Development loop
+
+Repository changes start as a plan under `docs/plans/active/`, then pass through
+review and quality gates before a PR is opened.
+
+1. `plan` - write the plan and create a clean task worktree
+2. `work` - implement the plan in slices
+3. `self-review` - review your own diff and fix what you find
+4. `verify` - check acceptance criteria and static analysis
+5. `test` - run the test suites and record the results
+6. `sync-docs` - push behavior changes into the docs
+7. `cross-review` - second opinion from another model
+8. `pr` - open the pull request
+
+`scripts/check-pipeline-sync.sh` verifies that README, AGENTS.md, the skills and the
+rules all still describe this loop.
 
 ## Architecture
 

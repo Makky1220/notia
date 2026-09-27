@@ -2,9 +2,9 @@
 
 ## Git Commit Rules
 
-- **CRITICAL**: All commit messages must strictly follow the **Conventional Commits** specification (compatible with `cz-git`).
+- **CRITICAL**: All commit messages must strictly follow the **Conventional Commits** specification.
 - **Format**: `<type>(<scope>): <description>` (e.g., `feat(auth): add login validation`, `fix(ui): resolve padding issue`)
-- Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- Allowed types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`, `wip`. `scripts/commit-msg-guard.sh` enforces this list on every commit, so it is the source of truth. `Revert <header>` is also accepted (the guard short-circuits revert subjects).
 - When generating or proposing commit messages, align with this standard. Do not use generic messages like "update code".
 
 ## Development Commands

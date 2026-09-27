@@ -44,6 +44,13 @@
 - **Sign in ボタンの修正（2026-09-24）**: ヘッダーの `<header>` は `WebkitAppRegion: 'drag'`（`titleBarStyle: 'hidden'` のフレームレスウィンドウ）のため、未ログイン時の Sign in ボタンのラッパーにも `no-drag` が必要（ログイン後メニューは指定済みだったが未ログイン分岐のみ漏れていた）。`AccountMenu` の未ログイン分岐に `WebkitAppRegion: 'no-drag'` を追加して解決
 - パスワードリセット / メール確認は v1 対象外（ユーザー確認済み）
 
+> **2026-09-27 追記: DB アダプタは drizzle に変わりました。**
+> 上の「DB アダプタ形状の修正」が記録した `{ db, type: 'sqlite' }`（Kysely 用）は
+> 2026-09-27 の時点で **`drizzleAdapter(db, { provider: 'sqlite', schema, camelCase: true })`**
+> に置き換わっています。`backend/src/auth.test.ts` の `signInEmail` ラウンドトリップは
+> そのまま残しており、drizzle 版でも同じ形が成立することを確認済みです。
+> 壊した時の症状（`Failed to initialize database adapter`）が同じである点も変わりません。
+
 ## 未検証（実機 E2E — Turso 接続情報提供待ち）
 
 - [ ] Email+Password ログイン（アプリ内フォーム → ヘッダーの Sign in）→ アプリ再起動後のセッション永続化

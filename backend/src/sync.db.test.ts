@@ -1,9 +1,17 @@
 import { createClient } from '@libsql/client';
+import { drizzle } from 'drizzle-orm/libsql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { InValue, TursoDb } from './db';
+import type { TursoDb } from './db';
+import { schema } from './db/schema';
 import { ensureSchema } from './schema';
-import type { NoteRow, NoteTagRow, SettingsRow, TagRow } from './schema';
+import type {
+  FolderRow,
+  NoteRow,
+  NoteTagRow,
+  SettingsRow,
+  TagRow,
+} from './schema';
 import { pullChanges, pushChanges, type SyncSendRow } from './sync';
 
 /**
@@ -14,18 +22,7 @@ function makeDb(): TursoDb & { close(): void } {
   const client = createClient({ url: ':memory:' });
   const turso: TursoDb = {
     client: client as unknown as TursoDb['client'],
-    kysely: undefined as never, // sync モジュールは run() のみ使用
-    async run(sql: string, args: InValue[] = []) {
-      const res = await client.execute({
-        sql,
-        args: args as unknown as InValue[],
-      });
-      return {
-        rows: res.rows as unknown as Record<string, unknown>[],
-        rowsAffected: res.rowsAffected,
-        lastInsertRowid: res.lastInsertRowid,
-      };
-    },
+    db: drizzle(client, { schema }),
   };
   return Object.assign(turso, { close: () => client.close() });
 }
@@ -60,6 +57,25 @@ function settingsRow(
     row: {
       id: 'local',
       data,
+      created_at: updated_at - 10,
+      updated_at,
+      deleted_at: null,
+      ...over,
+    },
+  };
+}
+
+function folder(
+  id: string,
+  updated_at: number,
+  over: Partial<FolderRow> = {},
+): SyncSendRow {
+  return {
+    entity: 'folder',
+    row: {
+      id,
+      name: `folder-${id}`,
+      parent_id: null,
       created_at: updated_at - 10,
       updated_at,
       deleted_at: null,
@@ -301,5 +317,193 @@ describe('sync contract (real SQL on in-memory libsql)', () => {
     const res = await pushChanges(db, 'user-a', [malformed]);
     expect(res.accepted).toBe(0);
     expect((await pullChanges(db, 'user-a', 0)).changes).toEqual([]);
+  });
+
+  /**
+   * wire 形式の契約テスト。
+   *
+   * `changes.payload` はクライアント（`src/shared/sync-types.ts`）が解釈する
+   * JSON なので、**キーの集合が 1 つでも変わると既存クライアントが
+   * 壊れる**。ORM を Kysely から drizzle へ移す前後で payload が同一であることを
+   * キー集合で固定する。特に `user_id` を含めないことが重要（同期テーブルの
+   * 所有者はリクエスト文脈でのみ確定するため、payload に含めると他者へ流れる）。
+   */
+  it('changes.payload は user_id を含まない snake_case 行の JSON である', async () => {
+    await pushChanges(db, 'user-a', [
+      note('n1', 1000),
+      folder('f1', 1000),
+      settingsRow('{}', 1000),
+      tag('t1', 1000),
+      noteTag('n1:t1', 'n1', 't1', 1000),
+    ]);
+
+    const stored = (await db.client.execute('SELECT payload FROM changes'))
+      .rows as unknown as { payload: string }[];
+
+    // 実 DB に保存された文字列そのものを検査する（pull 経由の変換で隠れないように）
+    expect(
+      stored.map((r) => Object.keys(JSON.parse(r.payload)).sort()),
+    ).toEqual([
+      [
+        'content',
+        'created_at',
+        'deleted_at',
+        'folder_id',
+        'id',
+        'title',
+        'updated_at',
+      ],
+      ['created_at', 'deleted_at', 'id', 'name', 'parent_id', 'updated_at'],
+      ['created_at', 'data', 'deleted_at', 'id', 'updated_at'],
+      ['created_at', 'deleted_at', 'id', 'name', 'updated_at'],
+      ['created_at', 'deleted_at', 'id', 'note_id', 'tag_id', 'updated_at'],
+    ]);
+    for (const row of stored) {
+      expect(Object.keys(JSON.parse(row.payload))).not.toContain('user_id');
+    }
+
+    // pull 側の payload も保存値と一致すること
+    const pull = await pullChanges(db, 'user-a', 0);
+    expect(pull.changes.map((c) => c.payload)).toEqual(
+      stored.map((r) => JSON.parse(r.payload)),
+    );
+
+    // rejected 応答の行は **DB から読んだ値** なので、ここだけ選択列の実装に依存する。
+    // `user_id` が選択に混ざると他ユーザーの所有者がクライアントへ漏れる。
+    const stale = await pushChanges(db, 'user-a', [note('n1', 500)]);
+    expect(stale.rejected).toHaveLength(1);
+    const rejectedRow = stale.rejected[0]!.row as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(Object.keys(rejectedRow).sort()).toEqual([
+      'content',
+      'created_at',
+      'deleted_at',
+      'folder_id',
+      'id',
+      'title',
+      'updated_at',
+    ]);
+    expect(rejectedRow).not.toHaveProperty('user_id');
+  });
+
+  // --- ON CONFLICT DO UPDATE branch, and the boundary null coercion ---
+
+  it('ON CONFLICT DO UPDATE branch is exercised for all 5 entities', async () => {
+    // The first push INSERTs, the second (newer updated_at) must take the
+    // `DO UPDATE` branch. Before this test only `note` reached that branch, so a
+    // malformed conflict target / guard for the other four entities would have
+    // shipped undetected and 500'd on the first real-world row conflict.
+    const cases = [
+      {
+        entity: 'note',
+        make: (u: number) => note('e1', u, { title: `t-${u}` }),
+      },
+      {
+        entity: 'folder',
+        make: (u: number) => folder('e1', u, { name: `f-${u}` }),
+      },
+      { entity: 'tag', make: (u: number) => tag('e1', u, { name: `g-${u}` }) },
+      { entity: 'note_tag', make: (u: number) => noteTag('e1', 'n1', 't1', u) },
+      {
+        entity: 'settings',
+        make: (u: number) => settingsRow(JSON.stringify({ u }), u),
+      },
+    ] as const;
+
+    for (const c of cases) {
+      const first = await pushChanges(db, 'user-a', [c.make(1000)]);
+      expect(first.accepted, `${c.entity}: first push should insert`).toBe(1);
+      const second = await pushChanges(db, 'user-a', [c.make(2000)]);
+      expect(second.accepted, `${c.entity}: second push should update`).toBe(1);
+      expect(
+        second.rejected,
+        `${c.entity}: update must not be rejected`,
+      ).toEqual([]);
+    }
+
+    const tables: [string, string][] = [
+      ['notes', 'e1'],
+      ['folders', 'e1'],
+      ['tags', 'e1'],
+      ['note_tags', 'e1'],
+      ['settings', 'local'],
+    ];
+    for (const [table, id] of tables) {
+      const rows = await db.client.execute(
+        `SELECT updated_at FROM ${table} WHERE id = ?`,
+        [id],
+      );
+      expect(rows.rows, `${table}: expected exactly one row`).toHaveLength(1);
+      expect(
+        Number(rows.rows[0]!.updated_at),
+        `${table}.updated_at: DO UPDATE did not land`,
+      ).toBe(2000);
+    }
+  });
+
+  it('a missing nullable key is written as NULL, so a tombstone can be cleared', async () => {
+    // Regression guard for the ORM swap: drizzle's `mapUpdateSet` drops
+    // `undefined` entries, which used to make a partially-applied update that
+    // silently left the tombstone in place. The raw-SQL path bound every column
+    // and failed loudly instead, so this restores the intended semantics.
+    const tombstoned = await pushChanges(db, 'user-a', [
+      note('n1', 1000, { deleted_at: 1000 }),
+    ]);
+    expect(tombstoned.accepted).toBe(1);
+
+    // An older / malformed client omits `deleted_at` altogether.
+    const revived = note('n1', 2000);
+    delete (revived.row as Partial<NoteRow>).deleted_at;
+    const res = await pushChanges(db, 'user-a', [revived]);
+    expect(res.accepted).toBe(1);
+
+    const rows = await db.client.execute(
+      `SELECT deleted_at, updated_at FROM notes WHERE id = 'n1'`,
+    );
+    expect(rows.rows[0]!.deleted_at, 'tombstone was not cleared').toBeNull();
+    expect(Number(rows.rows[0]!.updated_at)).toBe(2000);
+  });
+
+  it('a missing folder_id is written as NULL, so a note can be unlinked', async () => {
+    await pushChanges(db, 'user-a', [note('n1', 1000, { folder_id: 'f1' })]);
+    const unlinked = note('n1', 2000);
+    delete (unlinked.row as Partial<NoteRow>).folder_id;
+    expect((await pushChanges(db, 'user-a', [unlinked])).accepted).toBe(1);
+
+    const rows = await db.client.execute(
+      `SELECT folder_id FROM notes WHERE id = 'n1'`,
+    );
+    expect(rows.rows[0]!.folder_id, 'stale folder_id survived').toBeNull();
+  });
+
+  it("another user's push leaves the victim's row byte-identical", async () => {
+    // The existing cross-user tests only asserted `accepted === 0`, which is
+    // satisfied by the `ownerOf` pre-check alone. Read the row back so the
+    // `ON CONFLICT ... WHERE user_id = excluded.user_id` guard is backed by a
+    // direct assertion about the victim's data, not just a rejected request.
+    await pushChanges(db, 'user-a', [
+      note('shared', 1000, { title: 'a-title', content: 'a-content' }),
+    ]);
+
+    const attack = await pushChanges(db, 'user-b', [
+      note('shared', 9000, { title: 'pwned', content: 'pwned' }),
+    ]);
+    expect(attack.accepted).toBe(0);
+    expect(attack.rejected).toEqual([]);
+
+    const rows = await db.client.execute(
+      `SELECT title, content, updated_at, user_id FROM notes WHERE id = 'shared'`,
+    );
+    expect(rows.rows).toHaveLength(1);
+    expect(rows.rows[0]).toMatchObject({
+      title: 'a-title',
+      content: 'a-content',
+      user_id: 'user-a',
+    });
+    expect(Number(rows.rows[0]!.updated_at)).toBe(1000);
+
+    expect((await pullChanges(db, 'user-b', 0)).changes).toEqual([]);
   });
 });

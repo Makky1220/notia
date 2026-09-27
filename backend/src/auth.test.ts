@@ -1,12 +1,12 @@
 import { createClient } from '@libsql/client';
 import { hashPassword } from 'better-auth/crypto';
-import { Kysely } from 'kysely';
-import { LibsqlDialect } from '@libsql/kysely-libsql';
+import { drizzle } from 'drizzle-orm/libsql';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { createAuth } from './auth';
 import { resetPasswordForUser } from './account-admin';
+import { schema } from './db/schema';
 import type { Env } from './env';
 import { ensureSchema } from './schema';
 
@@ -18,26 +18,24 @@ const env: Env = {
 };
 
 /**
- * 回帰テスト: better-auth に Kysely を渡す際は素のインスタンスではなく
- * { db, type } でラップする必要がある。素の Kysely は createKyselyAdapter が
- * kysely: null を返すため「Failed to initialize database adapter」で API 呼び出しが
- * 失敗する（PR #13 導入直後に発生した障害）。
- * Worker と同じ手順（ensureSchema → createAuth）で、実 SQL 上で signInEmail が
- * 成立することを検証する。
+ * 回帰テスト: better-auth に drizzle ハンドルを渡す際のアダプタ形状を、
+ * Worker と同じ手順（ensureSchema → createAuth）で実 SQL に対して検証する。
+ *
+ * 歴史: Kysely 版では素のインスタンスを渡すと createKyselyAdapter が `kysely: null` を返し、
+ * 「Failed to initialize database adapter」で API 呼び出しが失敗した（PR #13 導入直後の障害）。
+ * Drizzle 版でも「`schema` を渡さない」「プロパティ名を snake_case にする」など
+ * 同じ類のアダプタ不整合が起こりうるため、signInEmail の往復が成立することをここで固定する。
+ * （実測: `db/schema.ts` の `emailVerified` プロパティを snake_case にすると
+ * 　`BetterAuthError: Drizzle schema mismatch` で本テストが red になる）
  */
 describe('auth database adapter shape', () => {
   it('signInEmail が user 作成済みの in-memory libsql 上で成功する', async () => {
     const client = createClient({ url: ':memory:' });
-    const db = new Kysely<{
-      user: Record<string, unknown>;
-      account: Record<string, unknown>;
-    }>({
-      dialect: new LibsqlDialect({ client: client as never }),
-    });
+    const db = drizzle(client, { schema });
 
     await ensureSchema(client as never);
 
-    const auth = createAuth(env, db as never);
+    const auth = createAuth(env, db);
 
     const email = 'user@example.com';
     const now = Date.now();
@@ -72,15 +70,10 @@ describe('auth database adapter shape', () => {
 
   it('resetPasswordForUser で再発行したパスワードでサインインできる（旧パスワード・未登録メールは失敗）', async () => {
     const client = createClient({ url: ':memory:' });
-    const db = new Kysely<{
-      user: Record<string, unknown>;
-      account: Record<string, unknown>;
-    }>({
-      dialect: new LibsqlDialect({ client: client as never }),
-    });
+    const db = drizzle(client, { schema });
 
     await ensureSchema(client as never);
-    const auth = createAuth(env, db as never);
+    const auth = createAuth(env, db);
 
     const email = 'reset@example.com';
     const now = Date.now();

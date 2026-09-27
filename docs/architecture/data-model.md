@@ -42,7 +42,8 @@
 - `MIGRATIONS` は順序付きの SQL 配列で、要素 index + 1 がそのまま `PRAGMA user_version` になります（v1: `folders` / `notes` / `settings` / `sync_meta` + FTS5、v2: `outbox`、v3: `tags` / `note_tags`）。
 - `migrate(db)` は現在の `user_version` 以降のマイグレーションだけを順に適用するため、再実行しても既存 DB は壊れません（冪等）。
 - 各マイグレーションは `BEGIN` / `COMMIT` を明示し、失敗時は `ROLLBACK` してから例外を投げます。成功後にだけ `PRAGMA user_version` を更新します。
-- down マイグレーションは用意しません。スキーマの巻き戻しはアプリの revert と人手での列削除で行います。サーバー側は `ensureSchema` の `CREATE TABLE IF NOT EXISTS` のみです。
+- down マイグレーションは用意しません。スキーマの巻き戻しはアプリの revert と人手での列削除で行います。
+- サーバー（Turso / Cloudflare Workers）側は `ensureSchema` の `CREATE TABLE IF NOT EXISTS` だけで、drizzle-kit の生成マイグレーションは使いません。ただしクエリは Kysely ではなく **drizzle-orm** を使います（スキーマ定義は `backend/src/db/schema.ts`）。DDL と drizzle 定義は二重管理になるため、`backend/src/db/schema.drift.test.ts` が両者を `PRAGMA` でつき合わせて乖離を検出します。どちらか一方を変えたら必ずこのテストが red になることを確認してください。
 
 ## 同期エンティティモデル
 
