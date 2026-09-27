@@ -13,7 +13,8 @@
     "format:check": "oxfmt --check",
     "dist": "pnpm --filter @note-app/desktop dist",
     "storybook": "pnpm --filter @note-app/desktop storybook",
-    "build-storybook": "pnpm --filter @note-app/desktop build-storybook"
+    "build-storybook": "pnpm --filter @note-app/desktop build-storybook",
+    "postinstall": "pnpm --filter @note-app/desktop exec install-electron"
   },
   "devDependencies": {
     "oxfmt": "^0.59.0",
