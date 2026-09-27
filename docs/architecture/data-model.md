@@ -1,6 +1,6 @@
 # ローカルデータモデルと同期コントラクト
 
-この doc はローカル `notes.db`（`app.getPath('userData')/notes.db`、SQLite / WAL モード）のスキーマと、その行をサーバー（Turso ミラー）へ持ち出す同期プロトコルの参照です。記載時点でローカルスキーマは `src/main/db/schema.ts` の `SCHEMA_VERSION = 3`（= `PRAGMA user_version = 3`）です。正はそれぞれ `src/main/db/schema.ts` / `src/main/db/repositories.ts`、`src/shared/sync-types.ts`、`src/main/sync/sync-store.ts` / `sync-engine.ts`、`backend/src/schema.ts` / `backend/src/sync.ts`。
+この doc はローカル `notes.db`（`app.getPath('userData')/notes.db`、SQLite / WAL モード）のスキーマと、その行をサーバー（Turso ミラー）へ持ち出す同期プロトコルの参照です。記載時点でローカルスキーマは `apps/desktop/src/main/db/schema.ts` の `SCHEMA_VERSION = 3`（= `PRAGMA user_version = 3`）です。正はそれぞれ `apps/desktop/src/main/db/schema.ts` / `repositories.ts`、`@note-app/sync-contract`、`apps/desktop/src/main/sync/sync-store.ts` / `sync-engine.ts`、`apps/backend/src/schema.ts` / `apps/backend/src/sync.ts`。
 
 時刻はすべて Epoch ミリ秒の INTEGER です。削除は物理削除ではなく `deleted_at` にタイムスタンプを立てるソフトデリート（tombstone）で表します。どのテーブルも `FOREIGN KEY` を宣言せず、参照の整合性は repository 層で担保します。
 
@@ -43,11 +43,11 @@
 - `migrate(db)` は現在の `user_version` 以降のマイグレーションだけを順に適用するため、再実行しても既存 DB は壊れません（冪等）。
 - 各マイグレーションは `BEGIN` / `COMMIT` を明示し、失敗時は `ROLLBACK` してから例外を投げます。成功後にだけ `PRAGMA user_version` を更新します。
 - down マイグレーションは用意しません。スキーマの巻き戻しはアプリの revert と人手での列削除で行います。
-- サーバー（Turso / Cloudflare Workers）側は `ensureSchema` の `CREATE TABLE IF NOT EXISTS` だけで、drizzle-kit の生成マイグレーションは使いません。ただしクエリは Kysely ではなく **drizzle-orm** を使います（スキーマ定義は `backend/src/db/schema.ts`）。DDL と drizzle 定義は二重管理になるため、`backend/src/db/schema.drift.test.ts` が両者を `PRAGMA` でつき合わせて乖離を検出します。どちらか一方を変えたら必ずこのテストが red になることを確認してください。
+- サーバー（Turso / Cloudflare Workers）側は `ensureSchema` の `CREATE TABLE IF NOT EXISTS` だけで、drizzle-kit の生成マイグレーションは使いません。ただしクエリは Kysely ではなく **drizzle-orm** を使います（スキーマ定義は `apps/backend/src/db/schema.ts`）。DDL と drizzle 定義は二重管理になるため、`apps/backend/src/db/schema.drift.test.ts` が両者を `PRAGMA` でつき合わせて乖離を検出します。どちらか一方を変えたら必ずこのテストが red になることを確認してください。
 
 ## 同期エンティティモデル
 
-同期対象の行は snake_case（`src/shared/sync-types.ts`）で、トランスポート形状はサーバー側（`backend/src/schema.ts`）と一致します。
+同期対象の行は snake_case（`@note-app/sync-contract`）で、トランスポート形状はサーバー側（`apps/backend/src/schema.ts`）と一致します。
 
 | エンティティ | ローカルテーブル | 同期 id                                                   |
 | ------------ | ---------------- | --------------------------------------------------------- |
@@ -69,7 +69,7 @@
 
 - 同期テーブルは `notes` / `folders` / `settings` / `tags` / `note_tags` と変更ログ `changes`（`seq` は `AUTOINCREMENT` で単調増加）。アプリデータを扱う全テーブルが `user_id` を持ち、読み書きのクエリはすべて `user_id = ?` でスコープします（`selectRow` / `upsertRow` / `maxSeq` / `pullChanges`）。`settings` だけは PK が `(user_id, id)` で構造的に分離されています。
 - push 時に、他ユーザーが同じ `id` を所有する行は内容を返さずに skip します（cross-user guard。`settings` だけは PK が `(user_id, id)` なので構造的に分離済みで対象外です）。
-- 未知エンティティは `UnknownEntityError`（`backend/src/sync.ts`）を throw し、`POST /api/sync/push` は `{ error: 'unknown entity', entity }` の **HTTP 400** を返します。クライアントは outbox を保持したまま失敗するため、黙って捨てられる（データ損失）ことがありません。主目的は、Worker 未デプロイのままクライアントを先行リリースした際の「無言の drop」の防止です。
+- 未知エンティティは `UnknownEntityError`（`apps/backend/src/sync.ts`）を throw し、`POST /api/sync/push` は `{ error: 'unknown entity', entity }` の **HTTP 400** を返します。クライアントは outbox を保持したまま失敗するため、黙って捨てられる（データ損失）ことがありません。主目的は、Worker 未デプロイのままクライアントを先行リリースした際の「無言の drop」の防止です。
 
 ## 既知の制約 / スコープ外
 

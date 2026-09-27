@@ -20,10 +20,13 @@ out
 *.sln
 *.sw?
 
+# Turborepo
+.turbo/
+
 # Cloudflare Workers / Wrangler local dev state
 .wrangler/
 .wrangler
-backend/.wrangler/
+apps/backend/.wrangler/
 
 # TypeScript build output
 *.js

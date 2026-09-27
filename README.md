@@ -22,7 +22,7 @@ Electron 製の Markdown ノートアプリ。ノートはローカル SQLite（
 
 ## Sync & Auth (Turso + Better Auth)
 
-ローカル SQLite がソース・オブ・トゥルースです。`backend/`（Cloudflare Workers + Hono + Turso）を認証・同期サーバーとして使い、ノート / フォルダ / 設定 / タグを Turso ミラーへ自動同期します。サーバーは **drizzle-orm** で Turso にアクセスします。
+ローカル SQLite がソース・オブ・トゥルースです。`apps/backend/`（Cloudflare Workers + Hono + Turso）を認証・同期サーバーとして使い、ノート / フォルダ / 設定 / タグを Turso ミラーへ自動同期します。サーバーは **drizzle-orm** で Turso にアクセスします。
 
 - **認証**: Better Auth（メールアドレス + パスワードのみ / OAuth なし）。ログインはヘッダー右端のアカウントメニューから開くアプリ内フォームで行います（任意ログイン: ログインしなくてもローカル利用は可能）。新規登録（サインアップ）は無効で、アカウントは管理者が作成・パスワード再発行します（`pnpm create-user` / `pnpm reset-password`、下記参照）。セッションは OS の暗号化ストレージ（safeStorage）に永続化されます
 - **同期プロトコル**: サーバーは `changes` テーブルに seq を採番して変更ログを保持。pull（`since` カーソル）、push は更新日時（`updated_at`）による LWW で、サーバーが新しい場合は rejected として返しクライアントがサーバー版を上書き適用します（マージ UI はありません）
@@ -35,27 +35,27 @@ Electron 製の Markdown ノートアプリ。ノートはローカル SQLite（
 ### バックエンドの起動（開発時）
 
 ```bash
-cd backend
+cd apps/backend
 cp .dev.vars.example .dev.vars        # TURSO_URL / TURSO_AUTH_TOKEN / BETTER_AUTH_SECRET を設定
 pnpm exec wrangler dev                # 既定では http://localhost:8787
 ```
 
 - アプリ側は既定で `http://localhost:8787` を参照します。本番は `NOTE_APP_AUTH_URL` 環境変数でデプロイ先 URL を指定してください
-- 初回アクセス時に better-auth テーブル + 同期テーブルを冪等に作成します（`ensureSchema`）。テーブル定義は `backend/src/schema.ts` の DDL と `backend/src/db/schema.ts` の drizzle 定義の 2 箇所にあり、`backend/src/db/schema.drift.test.ts` が両者の食い違いを検出します（どちらか一方を変えるときはこのテストも併せて更新してください）
+- 初回アクセス時に better-auth テーブル + 同期テーブルを冪等に作成します（`ensureSchema`）。テーブル定義は `apps/backend/src/schema.ts` の DDL と `apps/backend/src/db/schema.ts` の drizzle 定義の 2 箇所にあり、`apps/backend/src/db/schema.drift.test.ts` が両者の食い違いを検出します（どちらか一方を変えるときはこのテストも併せて更新してください）
 
 ### アカウントの作成（管理者運用）
 
 サインアップは無効のため、ログイン用アカウントを Turso に直接作成します（パスワードは対話入力）。
 
 ```bash
-cd backend
+cd apps/backend
 pnpm create-user you@example.com "Your Name"
 ```
 
 パスワードを紛失した場合は管理者が再発行します（既存セッションは失効）。
 
 ```bash
-cd backend
+cd apps/backend
 pnpm reset-password you@example.com
 ```
 
@@ -71,6 +71,8 @@ Turso の接続情報が用意され次第、以下を実施する必要があ�
 ## Development commands
 
 - **Install**: `pnpm install`
+- **Dev (all)**: `pnpm run dev` (Turbo; desktop + backend)
+- **Dev (filter)**: `pnpm --filter @note-app/desktop dev` / `pnpm --filter @note-app/backend dev`
 - **Build**: `pnpm run build`
 - **Format**: `pnpm run format`
 - **Format:Check**: `pnpm run format:check`
@@ -99,7 +101,11 @@ rules all still describe this loop.
 
 ## Architecture
 
-- `src/main/` — Electron メインプロセス（SQLite repositories、IPC ハンドラ、Markdown import/export、同期エンジン `sync/`）
-- `src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
-- `src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / SettingsModal / AccountMenu / AuthModal）
-- `backend/` — Cloudflare Workers 同期 API + 認証（Better Auth Email+Password + Hono + Turso）
+pnpm + Turbo monorepo (`apps/*`, `packages/*`).
+
+- `apps/desktop/src/main/` — Electron メインプロセス（SQLite repositories、IPC ハンドラ、Markdown import/export、同期エンジン `sync/`）
+- `apps/desktop/src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
+- `apps/desktop/src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / SettingsModal / AccountMenu / AuthModal）
+- `apps/backend/` — Cloudflare Workers 同期 API + 認証（Better Auth Email+Password + Hono + Turso）
+- `packages/sync-contract/` — desktop ↔ backend 共有の同期ワイヤ型（`@note-app/sync-contract`）
+- `packages/keymap/` — キーマップ純関数（`@note-app/keymap`）
