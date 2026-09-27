@@ -160,6 +160,11 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 >    `vitest` / `@vitest/browser-playwright` / `@vitest/coverage-v8` を `"latest"` 指定している。
 >    drizzle 追加のための install で 5.0.1 → 5.0.2 に更新されたが、`package.json` は変更しておらず
 >    lockfile のみの差分。PR 説明で明示する。
+> 5. **Slice 3/4/5/6 を 1 コミットにまとめる。** 切り替えの途中では
+>    `TursoDb` の形が前後のスライスで非互換に変わるため、中間状態はファイル単位で typecheck が
+>    通らない（実測した。`db.ts` だけを入れれば 13 件のエラーが出る）。
+>    bisect とレビューで壊れた中間コミットが残らないよう、`db.ts` / `sync.ts` / `auth.ts` /
+>    `index.ts` / `sync.db.test.ts` / `auth.test.ts` / `package.json` を単一のコミットにまとめる。
 
 1. **依存と drizzle スキーマ** — `drizzle-orm@^0.45.3` / `@better-auth/drizzle-adapter@^1.7.5` を
    `backend` に追加。`backend/src/db/schema.ts` を新規作成（auth 4 表は camelCase、同期 6 表は
