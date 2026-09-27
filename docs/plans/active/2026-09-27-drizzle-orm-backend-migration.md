@@ -19,10 +19,10 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 
 ## 現在の 2 層 DB 構成
 
-| 層 | 場所 | ドライバ | クエリ方式 | スキーマ管理 |
-|---|---|---|---|---|
+| 層                          | 場所           | ドライバ                                 | クエリ方式                                                     | スキーマ管理                                                 |
+| --------------------------- | -------------- | ---------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
 | ローカル（source of truth） | `src/main/db/` | `node:sqlite` `DatabaseSync`（同期 API） | `repositories.ts` に生 SQL 32 箇所、`sync-store.ts` に 22 箇所 | 自作 `PRAGMA user_version`（v3）、FTS5 仮想テーブル + トリガ |
-| サーバー（同期/認証） | `backend/` | `@libsql/client/web`（HTTP）→ Turso | Kysely（**better-auth に渡すためだけ**）+ `sync.ts` の生 SQL | 手書き DDL 配列 + 起動時 `ensureSchema()` |
+| サーバー（同期/認証）       | `backend/`     | `@libsql/client/web`（HTTP）→ Turso      | Kysely（**better-auth に渡すためだけ**）+ `sync.ts` の生 SQL   | 手書き DDL 配列 + 起動時 `ensureSchema()`                    |
 
 **本 plan の対象はサーバー層のみ。** ローカル層 (`src/main/db/**`) は一切触らない。
 
@@ -95,15 +95,15 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 
 ### 調査で確定した技術前提（すべて実測・公式確認済み）
 
-| 前提 | 確認結果 | 効果 |
-|---|---|---|
-| `drizzle-orm/libsql` は `@libsql/client/web` を受け付ける | Cloudflare 公式が Workers では `/web` import を mandate。両者の `Client` 型は同一モジュール `@libsql/core/api` 由来 | Kysely 経路で必要だった `client as any` キャストが不要になり得る |
-| better-auth 1.7.5 に Drizzle アダプタ同梱 | `better-auth/adapters/drizzle` → `@better-auth/drizzle-adapter@1.7.5`。pnpm ストアには既に推移依存として存在 | 直接依存に昇格するだけで導入可。バージョン bump 不要 |
-| peer 範囲 | `@better-auth/drizzle-adapter@1.7.5` は `drizzle-orm: ^0.45.2 \|\| >=1.0.0-rc.1` | 0.45.3 はサポート範囲内 |
-| 既存 camelCase テーブルを再利用できる | アダプタ設定 `camelCase: true` ＋ drizzle のプロパティ名を better-auth のフィールド名に合わせれば、カラム名は既存の `emailVerified` / `createdAt` / `userId` のまま | **データ移行ゼロ・スキーマ変更ゼロ** |
-| トランザクションは不要 | アダプタの `transaction` 既定は `false`（逐次）。現状の `pushChanges` も既に 1 行ずつ逐次 | 意味論が完全に保存される。HTTP 対話型トランザクション（`HttpTransaction`）に依存しない |
-| 条件付き upsert の移植可能性 | drizzle の `onConflictDoUpdate({ target, set, where })` が `DO UPDATE ... WHERE` に対応 | `sync.ts` の `ON CONFLICT(id) DO UPDATE ... WHERE notes.user_id = excluded.user_id` をそのまま表現できる |
-| `db.batch()` が HTTP で動く | drizzle の libsql session は batch で `client.migrate()` を呼ぶ。`@libsql/client@0.18.0` の `http.js:131` に `async migrate(stmts)` を実装 | 将来 batch 化した場合も問題なし |
+| 前提                                                      | 確認結果                                                                                                                                                            | 効果                                                                                                     |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `drizzle-orm/libsql` は `@libsql/client/web` を受け付ける | Cloudflare 公式が Workers では `/web` import を mandate。両者の `Client` 型は同一モジュール `@libsql/core/api` 由来                                                 | Kysely 経路で必要だった `client as any` キャストが不要になり得る                                         |
+| better-auth 1.7.5 に Drizzle アダプタ同梱                 | `better-auth/adapters/drizzle` → `@better-auth/drizzle-adapter@1.7.5`。pnpm ストアには既に推移依存として存在                                                        | 直接依存に昇格するだけで導入可。バージョン bump 不要                                                     |
+| peer 範囲                                                 | `@better-auth/drizzle-adapter@1.7.5` は `drizzle-orm: ^0.45.2 \|\| >=1.0.0-rc.1`                                                                                    | 0.45.3 はサポート範囲内                                                                                  |
+| 既存 camelCase テーブルを再利用できる                     | アダプタ設定 `camelCase: true` ＋ drizzle のプロパティ名を better-auth のフィールド名に合わせれば、カラム名は既存の `emailVerified` / `createdAt` / `userId` のまま | **データ移行ゼロ・スキーマ変更ゼロ**                                                                     |
+| トランザクションは不要                                    | アダプタの `transaction` 既定は `false`（逐次）。現状の `pushChanges` も既に 1 行ずつ逐次                                                                           | 意味論が完全に保存される。HTTP 対話型トランザクション（`HttpTransaction`）に依存しない                   |
+| 条件付き upsert の移植可能性                              | drizzle の `onConflictDoUpdate({ target, set, where })` が `DO UPDATE ... WHERE` に対応                                                                             | `sync.ts` の `ON CONFLICT(id) DO UPDATE ... WHERE notes.user_id = excluded.user_id` をそのまま表現できる |
+| `db.batch()` が HTTP で動く                               | drizzle の libsql session は batch で `client.migrate()` を呼ぶ。`@libsql/client@0.18.0` の `http.js:131` に `async migrate(stmts)` を実装                          | 将来 batch 化した場合も問題なし                                                                          |
 
 ### その他の実装方針
 
@@ -116,7 +116,7 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 - `schema.ts` の出力 row 型（`NoteRow` 等）は `sync.ts` とテストが依存しているため**保持**する。
   消滅するのは Kysely 専用の `Database` インターフェースのみ
 - `auth.ts` のコメントにある「素の Kysely を渡すと `Failed to initialize database adapter`」という
-   障害記録は、事情が変わるため**置換**し、同等の再発防止テストに読み替える
+  障害記録は、事情が変わるため**置換**し、同等の再発防止テストに読み替える
 - **`account-admin.ts` は stored procedure（`client.batch(…, 'write')`）を維持する。**
   パスワード hash の更新とセッション全削除が 1 トランザクションで保証されている。
   3 回の逐次 drizzle 呼び出しへ機械的に置換すると**この atomicity を黙って失う**ため、行わない
@@ -203,15 +203,15 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 
 ## Risks and mitigations
 
-| リスク | 影響 | 緩和 |
-|---|---|---|
-| better-auth Drizzle アダプタのフィールド名マッピング不整合 | 認証（sign-in）が壊れる。本番事故級 | `camelCase: true` ＋ 既存カラム名を維持 ＋ `signInEmail` ラウンドトリップテストを温存。Kysely 版的「公式记载の `{ db, type }` でラップ해야 `Failed to initialize database adapter` を避ける」という既存の失敗.identifier を Drizzle 版で置き換える |
-| `account-admin.ts` の atomicity を失う | パスワード更新は成功するがセッション失効が残る | stored procedure（`client.batch(…, 'write')`）を**意図的に維持**（自動置換の禁止を本 plan に明記） |
-| 手書き DDL と drizzle スキーマの二重管理による drift | 本番で存在しないカラムをクエリして 500 | `schema.drift.test.ts` で機械的に検出 |
-| 既存 Turso データへの影響 | データ損失 | スキーマ不変・データ移行ゼロ。`CREATE TABLE IF NOT EXISTS` のままなので再起動で自己修復 |
-| wire 形式が変わってクライアントが壊れる | 同期不整合 | `changes.payload` は `JSON.stringify(row)` のまま。`src/shared/sync-types.ts` も据置き。変更前後で JSON が一致することをテストで確認 |
-| workerd で `nodejs_compat` が必要になる | Worker が起動不能 | 現行 Kysely 構成では不要。`pnpm --filter @note-app/backend dev` で初期に確認し、必要なら `wrangler.toml` に追加（最小変更） |
-| `db.batch()` / `db.transaction()` の HTTP 挙動 | 想定外の例外 | batch は `client.migrate()` 経由で動作確認済み。本 plan はこれらを**使わない**。使う必要が生じた場合のみ再評価する |
+| リスク                                                     | 影響                                           | 緩和                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| better-auth Drizzle アダプタのフィールド名マッピング不整合 | 認証（sign-in）が壊れる。本番事故級            | `camelCase: true` ＋ 既存カラム名を維持 ＋ `signInEmail` ラウンドトリップテストを温存。Kysely 版的「公式记载の `{ db, type }` でラップ해야 `Failed to initialize database adapter` を避ける」という既存の失敗.identifier を Drizzle 版で置き換える |
+| `account-admin.ts` の atomicity を失う                     | パスワード更新は成功するがセッション失効が残る | stored procedure（`client.batch(…, 'write')`）を**意図的に維持**（自動置換の禁止を本 plan に明記）                                                                                                                                                 |
+| 手書き DDL と drizzle スキーマの二重管理による drift       | 本番で存在しないカラムをクエリして 500         | `schema.drift.test.ts` で機械的に検出                                                                                                                                                                                                              |
+| 既存 Turso データへの影響                                  | データ損失                                     | スキーマ不変・データ移行ゼロ。`CREATE TABLE IF NOT EXISTS` のままなので再起動で自己修復                                                                                                                                                            |
+| wire 形式が変わってクライアントが壊れる                    | 同期不整合                                     | `changes.payload` は `JSON.stringify(row)` のまま。`src/shared/sync-types.ts` も据置き。変更前後で JSON が一致することをテストで確認                                                                                                               |
+| workerd で `nodejs_compat` が必要になる                    | Worker が起動不能                              | 現行 Kysely 構成では不要。`pnpm --filter @note-app/backend dev` で初期に確認し、必要なら `wrangler.toml` に追加（最小変更）                                                                                                                        |
+| `db.batch()` / `db.transaction()` の HTTP 挙動             | 想定外の例外                                   | batch は `client.migrate()` 経由で動作確認済み。本 plan はこれらを**使わない**。使う必要が生じた場合のみ再評価する                                                                                                                                 |
 
 ## Rollout or rollback notes
 
