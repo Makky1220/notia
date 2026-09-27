@@ -143,23 +143,42 @@ DB スキーマ・クライアントとの wire 形式）は一切変えない�
 
 ## Implementation outline
 
-1. **依存と drizzle スキーマ** — `backend/package.json` に `drizzle-orm@^0.45.3` /
-   `@better-auth/drizzle-adapter@^1.7.5` を追加し、`kysely` / `@libsql/kysely-libsql` を削除。
-   `backend/src/db/schema.ts` を新規作成（auth 4 表は camelCase、同期 6 表は snake_case、
-   `settings` は複合 PK、`changes.seq` は autoincrement。`schema` オブジェクトを export）
-2. **db.ts の置き換え** — `TursoDb` を `{ client, db }` に縮小。`drizzle(client, { schema })` を生成。
-   `run()` と `kysely` を削除
-3. **sync.ts の移行** — `selectRow` / `upsertRow` / `maxSeq` / 所有者チェック / changes 追記 /
+> **実施中の偏差（Deviations）**
+>
+> 1. **Slice 1 は kysely を削除しない。** 当初 outline は「依存追加と kysely 削除」を同じ slice に
+>    置いていたが、`db.ts` / `auth.ts` がまだ Kysely を import しているため、そのままだと
+>    Slice 1 の時点で typecheck が壊れる。削除は Slice 5（auth 差し替えと同時）へ移動した。
+> 2. **ドリフト検出テストを Slice 2 へ繰り上げ。** 当初 Slice 6 に置いていた。`sync.ts` を schema の
+>    上に積み上げる**前に** DDL との一致を機械的に確定させておくほうが、失敗が早く発生箇所も
+>    局所化される。`schema.drift.test.ts` は当初 Slice 6 の中核成果物であり、先に着手することで
+>    最大のリスク（スキーマ不一致による本番障害）を切り離せる。
+> 3. **commit type は hook の許可リストに従う。** `AGENTS.md` は `build` を許可しているが、
+>    commit-msg guard の許可リスト（`feat fix refactor docs test chore perf ci wip`）に
+>    `build` は無い。決定的なスクリプトが非公式な記述より優先されるため `refactor` / `chore` を
+>    使用する（harness 側の不整合は最終レポートで報告）
+> 4. **`pnpm install` 由来の lockfile の二次的な更新を許容する。** root の `package.json` は
+>    `vitest` / `@vitest/browser-playwright` / `@vitest/coverage-v8` を `"latest"` 指定している。
+>    drizzle 追加のための install で 5.0.1 → 5.0.2 に更新されたが、`package.json` は変更しておらず
+>    lockfile のみの差分。PR 説明で明示する。
+
+1. **依存と drizzle スキーマ** — `drizzle-orm@^0.45.3` / `@better-auth/drizzle-adapter@^1.7.5` を
+   `backend` に追加。`backend/src/db/schema.ts` を新規作成（auth 4 表は camelCase、同期 6 表は
+   snake_case、`settings` は複合 PK、`changes.seq` は autoincrement。`schema` を export）
+2. **ドリフト検出テスト** — `backend/src/db/schema.drift.test.ts` を新規追加。`ensureSchema()` 後の
+   実 DB を `PRAGMA` で読み、drizzle 定義と 1 対 1 で突き合わせる
+3. **db.ts の置き換え** — `TursoDb` を `{ client, db }` に縮小。`drizzle(client, { schema })` を生成
+4. **sync.ts の移行** — `selectRow` / `upsertRow` / `maxSeq` / 所有者チェック / changes 追記 /
    `pullChanges` を drizzle へ。`rawToRow` 群と `TABLE_BY_ENTITY` の生文字列テーブル名を置き換え
-4. **auth.ts / index.ts** — `database: { db, type: 'sqlite' }` を
+5. **auth.ts / index.ts / account-admin.ts** — `database: { db, type: 'sqlite' }` を
    `drizzleAdapter(db, { provider: 'sqlite', schema, camelCase: true })` へ。`index.ts` の
-   `createAuth(env, getDb(env).kysely)` を drizzle ハンドル版へ。旧コメントを差替
-5. **account-admin.ts** — drizzle 化。ただし stored procedure（`client.batch(…, 'write')`）は維持
-6. **テスト** — `auth.test.ts` / `sync.db.test.ts` の Kysely 前提を drizzle へ書き換え。
-   `sync.test.ts` の影響を確認。`schema.drift.test.ts` を新規追加
+   `createAuth(env, getDb(env).kysely)` を drizzle ハンドル版へ。旧コメントを差替。
+   `account-admin.ts` は drizzle 化しつつ stored procedure（`client.batch(…, 'write')`）を維持。
+   **ここで `kysely` / `@libsql/kysely-libsql` を依存から削除する**
+6. **既存テストの書き換え** — `auth.test.ts` / `sync.db.test.ts` の Kysely 前提を drizzle へ。
+   `sync.test.ts` の影響を確認
 7. **検証** — 下記 Verify plan / Test plan の全項目
 8. **ドキュメント** — `data-model.md` に「バックエンドは drizzle-orm」を追記。
-   M0 スパイク報告に「Kysely 決定は Drizzle により superseded」いた追記
+   M0 スパイク報告に「Kysely 決定は Drizzle により supersede」された旨を追記
 
 ## Verify plan
 
