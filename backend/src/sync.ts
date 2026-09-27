@@ -119,6 +119,26 @@ function hasRequiredFields(entity: Entity, row: SyncEntityRow): boolean {
  * `SyncEntityRow` と構造がずれてくる。返り値の型も自動的に
  * `Omit<T, 'user_id'>` になるため、`NoteRow` 等と型レベルで一致する。
  */
+/**
+ * Normalise a missing key on a nullable column to an explicit `null`.
+ *
+ * The previous raw-SQL implementation bound every column one by one, so a request
+ * row without the key made `@libsql/client` throw
+ * `undefined cannot be passed as argument to the database`. That was a loud
+ * failure: the push returned 500 and the client retried with a correct payload.
+ *
+ * drizzle's `onConflictDoUpdate` behaves differently. `mapUpdateSet` in
+ * `drizzle-orm/utils.js` filters entries with `value !== undefined`, so a column
+ * whose key is absent is dropped from the `DO UPDATE SET` list entirely and the
+ * existing value survives. The update then applies *partially and silently*:
+ * a tombstone can never be cleared, a `folder_id` / `parent_id` can never be
+ * unlinked. That is strictly worse than the old behaviour, so the boundary
+ * coerces to `null` and both paths mean the same thing: "key absent == NULL".
+ */
+function nullable<T>(value: T | undefined): T | null {
+  return value === undefined ? null : value;
+}
+
 function rowColumns<T extends Record<string, unknown>>(
   columns: T,
 ): Omit<T, 'user_id'> {
@@ -178,22 +198,22 @@ const STORES: Record<Entity, EntityStore> = {
         .values({
           id: r.id,
           user_id: userId,
-          folder_id: r.folder_id,
+          folder_id: nullable(r.folder_id),
           title: r.title,
           content: r.content,
           created_at: r.created_at,
           updated_at: r.updated_at,
-          deleted_at: r.deleted_at,
+          deleted_at: nullable(r.deleted_at),
         })
         .onConflictDoUpdate({
           target: notes.id,
           set: {
-            folder_id: r.folder_id,
+            folder_id: nullable(r.folder_id),
             title: r.title,
             content: r.content,
             created_at: r.created_at,
             updated_at: r.updated_at,
-            deleted_at: r.deleted_at,
+            deleted_at: nullable(r.deleted_at),
           },
           where: sql`${notes.user_id} = excluded.user_id`,
         });
@@ -225,19 +245,19 @@ const STORES: Record<Entity, EntityStore> = {
           id: r.id,
           user_id: userId,
           name: r.name,
-          parent_id: r.parent_id,
+          parent_id: nullable(r.parent_id),
           created_at: r.created_at,
           updated_at: r.updated_at,
-          deleted_at: r.deleted_at,
+          deleted_at: nullable(r.deleted_at),
         })
         .onConflictDoUpdate({
           target: folders.id,
           set: {
             name: r.name,
-            parent_id: r.parent_id,
+            parent_id: nullable(r.parent_id),
             created_at: r.created_at,
             updated_at: r.updated_at,
-            deleted_at: r.deleted_at,
+            deleted_at: nullable(r.deleted_at),
           },
           where: sql`${folders.user_id} = excluded.user_id`,
         });
@@ -271,7 +291,7 @@ const STORES: Record<Entity, EntityStore> = {
           name: r.name,
           created_at: r.created_at,
           updated_at: r.updated_at,
-          deleted_at: r.deleted_at,
+          deleted_at: nullable(r.deleted_at),
         })
         .onConflictDoUpdate({
           target: tags.id,
@@ -279,7 +299,7 @@ const STORES: Record<Entity, EntityStore> = {
             name: r.name,
             created_at: r.created_at,
             updated_at: r.updated_at,
-            deleted_at: r.deleted_at,
+            deleted_at: nullable(r.deleted_at),
           },
           where: sql`${tags.user_id} = excluded.user_id`,
         });
@@ -314,7 +334,7 @@ const STORES: Record<Entity, EntityStore> = {
           tag_id: r.tag_id,
           created_at: r.created_at,
           updated_at: r.updated_at,
-          deleted_at: r.deleted_at,
+          deleted_at: nullable(r.deleted_at),
         })
         .onConflictDoUpdate({
           target: note_tags.id,
@@ -323,7 +343,7 @@ const STORES: Record<Entity, EntityStore> = {
             tag_id: r.tag_id,
             created_at: r.created_at,
             updated_at: r.updated_at,
-            deleted_at: r.deleted_at,
+            deleted_at: nullable(r.deleted_at),
           },
           where: sql`${note_tags.user_id} = excluded.user_id`,
         });
@@ -361,7 +381,7 @@ const STORES: Record<Entity, EntityStore> = {
           data: r.data,
           created_at: r.created_at,
           updated_at: r.updated_at,
-          deleted_at: r.deleted_at,
+          deleted_at: nullable(r.deleted_at),
         })
         .onConflictDoUpdate({
           target: [settings.user_id, settings.id],
@@ -369,7 +389,7 @@ const STORES: Record<Entity, EntityStore> = {
             data: r.data,
             created_at: r.created_at,
             updated_at: r.updated_at,
-            deleted_at: r.deleted_at,
+            deleted_at: nullable(r.deleted_at),
           },
         });
     },

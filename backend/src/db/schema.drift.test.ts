@@ -48,6 +48,8 @@ async function tableInfo(table: string): Promise<PragmaColumn[]> {
 interface PragmaIndex {
   name: string;
   unique: number;
+  /** `c` = CREATE INDEX, `u` = UNIQUE 制約, `pk` = 主キー。 */
+  origin: string;
 }
 
 /** `PRAGMA index_list(<table>)` を読み、明示的に宣言したインデックス名を返す。 */
@@ -71,6 +73,91 @@ function drizzlePrimaryKeys(table: unknown): string[] {
     ...config.primaryKeys.flatMap((pk) => pk.columns.map((c) => c.name)),
     ...config.columns.filter((c) => c.primary).map((c) => c.name),
   ];
+}
+
+/**
+ * `PRAGMA index_list` から UNIQUE 制約を読み、制約ごとのカラム集合（`,` 連結）を返す。
+ *
+ * `indexNames()` と違い `sqlite_autoindex_*` を除外しない。SQLite はカラム単位の
+ * `UNIQUE` を auto-index としてしか露出しないため、除外すると UNIQUE 検査が空振りする
+ * （`expectedUnique` が空集合になり、アサーションが 1 つも走らない）。
+ * 主キー由来の auto-index（`origin = 'pk'`）だけは UNIQUE 制約ではないので除く。
+ */
+async function uniqueColumnSets(table: string): Promise<string[]> {
+  const result = await client.execute(`PRAGMA index_list(${table})`);
+  const rows = result.rows as unknown as PragmaIndex[];
+  const sets: string[] = [];
+  for (const row of rows) {
+    if (Number(row.unique) !== 1 || row.origin === 'pk') continue;
+    const info = await client.execute(`PRAGMA index_info(${row.name})`);
+    const cols = (info.rows as unknown as { name: string }[]).map(
+      (r) => r.name,
+    );
+    if (cols.length > 0) sets.push(cols.join(','));
+  }
+  return sets.sort();
+}
+
+/**
+ * drizzle 定義側の UNIQUE 制約をカラム集合の配列で返す。
+ *
+ * drizzle 0.45.3 では 2 つの出所がある:
+ * - テーブル単位の `unique()` は `config.uniqueConstraints` に出る
+ * - カラム単位の `.unique()`（本スキーマの認証 4 表が使う形）は **`uniqueConstraints` に出ない**。
+ *   `config.columns[].isUnique` を見る必要がある。実験で確認済み。
+ */
+function drizzleUniqueColumnSets(table: unknown): string[] {
+  const config = getTableConfig(table as Parameters<typeof getTableConfig>[0]);
+  return [
+    ...config.uniqueConstraints.map((uc) =>
+      uc.columns.map((c) => c.name).join(','),
+    ),
+    ...config.columns.filter((c) => c.isUnique).map((c) => c.name),
+  ]
+    .filter((name) => name.length > 0)
+    .sort();
+}
+
+/** 式を囲む外側のパーレンを取り除く（`(unixepoch() * 1000)` -> `unixepoch() * 1000`）。 */
+function stripOuterParens(value: string): string {
+  let out = value.trim();
+  while (out.startsWith('(') && out.endsWith(')'))
+    out = out.slice(1, -1).trim();
+  return out;
+}
+
+/**
+ * `PRAGMA table_info` の `dflt_value` を drizzle 側の表記へ揃える。
+ * SQLite は文字列既定値をシングルクォートで囲む（`''` / `'{}'`）ので外す。
+ */
+function normalizeDfltValue(value: string | null): string | null {
+  if (value === null || value === undefined) return null;
+  const trimmed = value.trim();
+  if (trimmed.length >= 2 && trimmed.startsWith("'") && trimmed.endsWith("'")) {
+    return trimmed.slice(1, -1).replace(/''/g, "'");
+  }
+  return stripOuterParens(trimmed);
+}
+
+/**
+ * drizzle 側の既定値を SQL 文字列へ落とす。未指定は null。
+ * `sql\`...\`` はクエリチャンクに分解されているので中身を取り出して parens を外す。
+ */
+function drizzleDefaultToSql(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean')
+    return String(value);
+  const chunks = (value as { queryChunks?: { value?: unknown }[] }).queryChunks;
+  if (!Array.isArray(chunks)) return null;
+  let out = '';
+  for (const chunk of chunks) {
+    if (typeof chunk.value === 'string') out += chunk.value;
+    else if (Array.isArray(chunk.value)) {
+      for (const v of chunk.value) if (typeof v === 'string') out += v;
+    }
+  }
+  return out.length > 0 ? stripOuterParens(out) : null;
 }
 
 describe('drizzle スキーマと手書き DDL の drift', () => {
@@ -148,33 +235,45 @@ describe('drizzle スキーマと手書き DDL の drift', () => {
       });
 
       it('UNIQUE 制約が一致する', async () => {
+        // 両方向の集合一致で比較する。「drizzle 側 ⊆ DDL 側」だけだと
+        // DDL だけに残った 余分な UNIQUE（あるいは drizzle 側の検査が空振りした状態）を
+        // 検出できない。実際、カラム単位の `.unique()` は `uniqueConstraints` に出ないため
+        // 旧実装は 10 テーブルすべてでアサーションが 0 回という空振りになっていた。
+        expect(
+          await uniqueColumnSets(name),
+          `${name} の UNIQUE 制約が drizzle 定義と一致しない`,
+        ).toStrictEqual(drizzleUniqueColumnSets(table));
+      });
+
+      it('既定値（DEFAULT）が一致する', async () => {
+        // `changes.created_at` は push 経路が値を渡さず DDL の既定値に依存している。
+        // ここを検査しないと DEFAULT を 1 文字変えただけで全 sync 書き込みが 500 になり、
+        // どのテストも red にならない。
         const config = getTableConfig(table);
-        const actualIndexes = await indexNames(name);
-        const actualUnique = new Set<string>();
+        const actual = await tableInfo(name);
+        const byName = new Map(config.columns.map((c) => [c.name, c]));
 
-        for (const indexName of actualIndexes) {
-          const info = await client.execute(`PRAGMA index_info(${indexName})`);
-          const cols = (info.rows as unknown as { name: string }[]).map(
-            (r) => r.name,
-          );
-          actualUnique.add(cols.join(','));
+        const names = new Set([
+          ...actual.map((c) => c.name),
+          ...config.columns.map((c) => c.name),
+        ]);
+
+        const diffs: string[] = [];
+        for (const columnName of names) {
+          const pragma = actual.find((c) => c.name === columnName);
+          const declared = byName.get(columnName);
+          const got = pragma ? normalizeDfltValue(pragma.dflt_value) : null;
+          const want = declared ? drizzleDefaultToSql(declared.default) : null;
+          if (got !== want) {
+            diffs.push(
+              `${columnName}: DDL=${got ?? '(なし)'} / drizzle=${want ?? '(なし)'}`,
+            );
+          }
         }
-
-        // drizzle の `.unique()` は uniqueConstraints に出る。
-        // ただし `session.token` は DDL 側で `UNIQUE` 制約、drizzle 側も `.unique()` で一致している。
-        const expectedUnique = new Set(
-          config.uniqueConstraints
-            .map((uc) => uc.columns.map((c) => c.name).join(','))
-            .filter((s) => s.length > 0),
-        );
-
-        // UNIQUE 制約はインデックスとして現れるので、期待集合 ⊆ 実集合であることを確認する
-        // （KKT のテーブルごとの index 宣言は別テストで検証する）
-        for (const key of expectedUnique) {
-          expect(actualUnique.has(key), `${name} に UNIQUE ${key} が無い`).toBe(
-            true,
-          );
-        }
+        expect(
+          diffs,
+          `${name} の DEFAULT が一致しない:\n${diffs.join('\n')}`,
+        ).toStrictEqual([]);
       });
     });
   }
