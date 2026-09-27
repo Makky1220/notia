@@ -71,7 +71,7 @@
 4. **drizzle-orm 1.0.0-rc への将来アップグレード** — 今回 0.45.3 stable に留めた判断は妥当だが、
    RC 移行時の検証（本レビューで判明した「プロパティ名が better-auth との契約」という知識）が
    引き継がれる仕組みは無い。RC 移行は計画射程外
-5. **drizzle-orm 内の未使用 export** — `settings.ownerOf()` は複合 PK 때문에構造的に `null` を返す
+5. **drizzle-orm 内の未使用 export** — `settings.ownerOf()` は複合 PK のため構造的に `null` を返す
    だけであり、実行時には使われない。インターフェースの一貫性のためのダミー。**不要な事項ではない**ため
    記録のみ
 

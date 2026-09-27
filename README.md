@@ -41,7 +41,7 @@ pnpm exec wrangler dev                # 既定では http://localhost:8787
 ```
 
 - アプリ側は既定で `http://localhost:8787` を参照します。本番は `NOTE_APP_AUTH_URL` 環境変数でデプロイ先 URL を指定してください
-- 初回アクセス時に better-auth テーブル + 同期テーブルを冪等に作成します（`ensureSchema`）。テーブル定義は `backend/src/schema.ts` の DDL と `backend/src/db/schema.ts` の drizzle 定義の 2 箇所にあり、`backend/src/db/schema.drift.test.ts` が両者の食い違いを検出します（どちらか一方を変えるときはこのテストも 같이更新してください）
+- 初回アクセス時に better-auth テーブル + 同期テーブルを冪等に作成します（`ensureSchema`）。テーブル定義は `backend/src/schema.ts` の DDL と `backend/src/db/schema.ts` の drizzle 定義の 2 箇所にあり、`backend/src/db/schema.drift.test.ts` が両者の食い違いを検出します（どちらか一方を変えるときはこのテストも併せて更新してください）
 
 ### アカウントの作成（管理者運用）
 

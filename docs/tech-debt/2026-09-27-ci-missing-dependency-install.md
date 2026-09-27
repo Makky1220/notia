@@ -57,15 +57,14 @@ grep -n "install\|frozen\|pnpm" scripts/run-verify.sh scripts/run-test.sh
 
 1. **`main` からの PR は必ず CI red になる。** drizzle-orm migration PR も
    これを継承する（`/pr` 時に human merge 前に另行対応が必要）。
-2. **`check-template.sh` も独立的にも red になる。** 現状 base `6a1669f` でも
-   以下の 9 件が失敗する（本 PR と無関係）:
-   - `docs/research/approach-comparison.md` が存在しない（git には `.gitkeep` のみ）
-   - `docs/roadmap/harness-maturity-model.md` が存在しない（同上）
-   - `.claude/settings.json` が参照する hook `.claude/hooks/ralph-dispatch.sh` が
-     7 イベント（SessionStart / UserPromptSubmit / PreToolUse / PostToolUse /
-     PostToolUseFailure / PreCompact / SessionEnd）で未配置。
-     ただしこの hook は **git 管理外**（`git ls-files .claude/hooks/` は空）で、
-     ローカルには存在するファイルなので、CI では「未配置」判定になる。
+2. **`check-template.sh` also fails on its own.** 9 failures exist on base `6a1669f`
+   as well, and they split into **two different defects**:
+   - **2 real missing files** (genuine template drift): `docs/research/approach-comparison.md`
+     and `docs/roadmap/harness-maturity-model.md` do not exist in git (only `.gitkeep`).
+   - **7 false failures caused by a bug in `check-template.sh` itself.**
+     `.claude/hooks/ralph-dispatch.sh` **is** tracked in git (mode 100755, blob
+     `c9179f7b`), **is** present on disk, and **is** executable. The check is wrong.
+
 3. 結果として **CI は「PR の内容の正確性」ではなく「パイプライン自体の欠陥」を
    報告するだけの状態**になっており、PR レビューに使えない。
 
@@ -82,10 +81,72 @@ grep -n "install\|frozen\|pnpm" scripts/run-verify.sh scripts/run-test.sh
 - run: pnpm install --frozen-lockfile
 ```
 
-`check-template.sh` の 9 件は別系統の欠陥（harness テンプレートの未充足、
-git 管理外 hook の参照）であり、`.claude/hooks/ralph-dispatch.sh` を
-git 管理下に 넣るか、references 側を条件付きにするかの判断が要る。
-どちらも `/audit-harness` の担当。
+`check-template.sh` の 9 件は上記 2 系統の欠陥であり、`/audit-harness` の担当。
+
+## `check-template.sh` の 7 件はスクリプトのバグ
+
+`scripts/check-template.sh` 61-68 行目:
+
+```sh
+if [ -f .claude/settings.json ]; then
+  grep -o '"\./.claude/hooks/[^"]*"' .claude/settings.json 2>/dev/null | tr -d '"' | while IFS= read -r hook_path; do
+    if [ ! -f "$hook_path" ]; then
+      fail "Settings file .claude/settings.json references missing hook: $hook_path"
+    fi
+  done
+fi
+```
+
+`.claude/settings.json` の hook コマンドは `<script> <event>` という 2 フィールド形式
+（例: `./.claude/hooks/ralph-dispatch.sh SessionStart`）だが、この検査は
+`IFS= read -r hook_path` で**行全体**を読み空白を含む文字列をそのまま
+`[ -f ]` に渡している。よって
+`[ ! -f "./.claude/hooks/ralph-dispatch.sh SessionStart" ]` が常に真になり、
+**実在する hook が 7 件すべて「未配置」と誤判定される**。
+
+再現（作業ツリー内で再現可能。CI 固有ではない）:
+
+```sh
+# check が「パス」として取り出している値 = script + event 引数
+grep -o '"\./.claude/hooks/[^"]*"' .claude/settings.json | tr -d '"'
+#   ./.claude/hooks/ralph-dispatch.sh SessionStart      <- 空白つき。このファイルは存在しない
+#   ./.claude/hooks/ralph-dispatch.sh UserPromptSubmit
+#   ... (計 7 件)
+
+# hook 本体は実在する
+ls -la .claude/hooks/ralph-dispatch.sh
+#   -rwxr-xr-x  .claude/hooks/ralph-dispatch.sh
+git ls-tree main .claude/hooks/ralph-dispatch.sh
+#   100755 blob c9179f7b0cc7cf1593f87ea527fcbc9962e398e1  .claude/hooks/ralph-dispatch.sh
+```
+
+### 修正（1 行。実測で検証済み）
+
+引数の先頭 1 フィールドだけを取り出す:
+
+```sh
+  grep -o '"\./.claude/hooks/[^"]*"' .claude/settings.json 2>/dev/null | tr -d '"' | while IFS= read -r hook_cmd; do
+    hook_path="${hook_cmd%% *}"
+    if [ ! -f "$hook_path" ]; then
+      fail "Settings file .claude/settings.json references missing hook: $hook_path"
+    fi
+  done
+```
+
+修正を 3 パターンで実測確認した:
+
+| 入力                         | 修正後 | 期待 | 結果                   |
+| ---------------------------- | ------ | ---- | ---------------------- |
+| 実在 hook + event 引数 ×7 件 | ok     | ok   | **7/7 ok**（誤検出 0） |
+| 実在 hook、引数なし          | ok     | ok   | **ok**                 |
+| 存在しない hook              | FAIL   | FAIL | **正しく検出**         |
+
+つまり誤検出 7 件は消え、本物の欠落は引き続き検出される。
+**本 PR では適用していない。** ORM migration の差分に harness スクリプトの
+修正を混ぜるのはスコープ逸脱であり、`/audit-harness` の担当とする。
+なお、この 1 行を直しても残る 2 件（`approach-comparison.md` /
+`harness-maturity-model.md` の実欠落）は依然として red のままなので、
+CI が緑になるにはテンプレート側の充足も必要。
 
 ## 補足: この PR で `--frozen-lockfile` を気にする必要はない
 
