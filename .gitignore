@@ -56,6 +56,8 @@ __pycache__/
 .env.*
 !.env.example
 !.env.sample
+.dev.vars
+.dev.vars.*
 
 # Terraform / OpenTofu state and cache (often contain provider secrets)
 .terraform/
