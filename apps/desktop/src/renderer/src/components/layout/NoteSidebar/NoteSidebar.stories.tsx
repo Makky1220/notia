@@ -239,3 +239,23 @@ export const TagFilterEmpty: Story = {
     expect(canvas.getByText('No notes with these tags')).toBeTruthy();
   },
 };
+
+export const TagFilterUntitled: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'file',
+    onSidebarTabChange: fn(),
+    selectedTagIds: ['tag-urgent'],
+    isTagFiltering: true,
+    tagFilteredNotes: [
+      { id: 'note-untitled', title: '', folderId: null, updatedAt: 0 },
+    ],
+  },
+  play: async ({ canvas, args }) => {
+    // タグ付き一覧でも空タイトルは "Untitled" と出す
+    await userEvent.click(canvas.getByText('Untitled'));
+    expect(args.onSelectNote).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'note-untitled', type: 'note' }),
+    );
+  },
+};

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 
 import { TreeItem } from './TreeItem';
 import { mockFolderTree, mockSelectedNote } from '../../__fixtures__/mock-data';
@@ -95,5 +95,28 @@ export const Renaming: Story = {
     onClearRenameTarget: fn(),
     expandedFolders: new Set(),
     onToggleFolder: fn(),
+  },
+};
+
+const untitledNoteNode: TreeItemType = {
+  ...noteNode,
+  id: 'note-untitled',
+  name: '',
+  title: '',
+};
+
+export const FileUntitled: Story = {
+  args: {
+    node: untitledNoteNode,
+    depth: 1,
+    selectedNote: null,
+    onSelectNote: fn(),
+    onRenameNode: fn(),
+    expandedFolders: new Set(),
+    onToggleFolder: fn(),
+  },
+  play: async ({ canvas }) => {
+    // 新規ノートは空タイトルで作成されるため、一覧では "Untitled" と出す
+    expect(canvas.getByText('Untitled')).toBeTruthy();
   },
 };

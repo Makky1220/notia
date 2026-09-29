@@ -52,7 +52,8 @@ function createWindow(): void {
   ipcMain.handle(
     'note:create',
     async (_, input?: { title?: string; folderId?: string | null }) => {
-      const title = input?.title?.trim() || `note ${Date.now()}`;
+      // タイトルは空のまま作成する（無題ノートは UI 側で "Untitled" と表示する）
+      const title = input?.title?.trim() ?? '';
       const note = repo.createNote(getDatabase(), {
         title,
         folderId: input?.folderId ?? null,

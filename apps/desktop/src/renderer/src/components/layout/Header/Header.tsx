@@ -2,6 +2,7 @@ import { Menu, X, FileText } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { type EditorTab } from '#preload/index.d';
 
+import { displayNoteTitle } from '../../../lib/note-title';
 import { Button } from '../../ui/Button';
 import { AccountMenu } from '../AccountMenu';
 
@@ -60,7 +61,9 @@ export const Header = ({
             }`}
           >
             <FileText size={14} className="shrink-0 text-app-accent" />
-            <span className="truncate max-w-32">{tab.note?.title}</span>
+            <span className="truncate max-w-32">
+              {displayNoteTitle(tab.note?.title)}
+            </span>
             <button
               onClick={(e) => {
                 e.stopPropagation();

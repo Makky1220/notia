@@ -114,6 +114,7 @@ function App() {
   >({});
   const [isKeymapCapturing, setIsKeymapCapturing] = useState(false);
   const [saveRequest, setSaveRequest] = useState(0);
+  const [titleFocusRequest, setTitleFocusRequest] = useState(0);
   const [actionStatus, setActionStatus] = useState<string | null>(null);
   const actionStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
@@ -305,6 +306,8 @@ function App() {
     const note = await window.api.createNote({});
     await refreshTree();
     await openTabForNote(note.id);
+    // 無題のまま命名できるよう、タイトル入力欄にカーソルを置く
+    setTitleFocusRequest((n) => n + 1);
   }, [refreshTree, openTabForNote]);
 
   const handleCreateFolder = useCallback(async () => {
@@ -761,6 +764,7 @@ function App() {
             onContentChange={handleContentChange}
             onSave={handleSaveNote}
             saveRequest={saveRequest}
+            titleFocusRequest={titleFocusRequest}
             onEditorViewReady={(view) => {
               editorViewRef.current = view;
             }}

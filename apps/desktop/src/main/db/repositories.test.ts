@@ -67,6 +67,37 @@ describe('notes repositories', () => {
     renameNote(db, note.id, 't2');
     expect(getNote(db, note.id)).toMatchObject({ title: 't2', content: 'c2' });
   });
+
+  it('keeps an empty title as-is and can still rename it later', () => {
+    const db = openDb();
+
+    const note = createNote(db, { title: '', content: 'body' });
+    expect(note.title).toBe('');
+    expect(getNote(db, note.id)?.title).toBe('');
+
+    renameNote(db, note.id, 'named later');
+    expect(getNote(db, note.id)?.title).toBe('named later');
+  });
+
+  it('exposes an untitled note in the tree with an empty name', () => {
+    const db = openDb();
+    const note = createNote(db, { title: '', content: 'body' });
+
+    const rootNotes = getTree(db).filter((n) => n.type === 'note');
+    expect(rootNotes.map((n) => n.id)).toContain(note.id);
+    expect(rootNotes.find((n) => n.id === note.id)?.name).toBe('');
+  });
+
+  it('still finds an untitled note by its content', () => {
+    const db = openDb();
+    const note = createNote(db, {
+      title: '',
+      content: 'searchable body text',
+    });
+
+    const results = searchNotes(db, 'searchable');
+    expect(results.map((r) => r.id)).toEqual([note.id]);
+  });
 });
 
 describe('folders repositories', () => {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronRight, Check, X, ChevronDown } from 'lucide-react';
 import { type NoteMeta, type TreeItem as TreeItemType } from '#preload/index.d';
 
+import { displayNoteTitle } from '../../../lib/note-title';
 import { Button } from '../../ui/Button';
 
 interface Props {
@@ -167,7 +168,7 @@ export const TreeItem = ({
       }}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span className="truncate">{node.name}</span>
+        <span className="truncate">{displayNoteTitle(node.name)}</span>
       </div>
     </div>
   );

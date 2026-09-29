@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, userEvent } from 'storybook/test';
+import { useState } from 'react';
+import type { ComponentProps } from 'react';
+import { type EditorTab } from '#preload/index.d';
 
 import { MarkdownEditor } from './MarkdownEditor';
 import { mockNoteTab, mockTags } from '../../__fixtures__/mock-data';
@@ -93,5 +96,84 @@ export const WithTagsAllAssigned: Story = {
     expect(canvas.getByText('日本語')).toBeTruthy();
     // 全部付け済みなら追加コントロールは出さない
     expect(canvas.queryByRole('combobox', { name: 'Add tag' })).toBeNull();
+  },
+};
+
+const untitledTab: EditorTab = {
+  id: 'tab-untitled',
+  type: 'note',
+  note: { id: 'note-untitled', title: '', folderId: null, updatedAt: 0 },
+  content: '',
+};
+
+/** 「新規ノート作成 → タイトル入力欄へフォーカス」の連番 prop を実際に動かす。 */
+const StatefulCreateNote = (args: ComponentProps<typeof MarkdownEditor>) => {
+  const [titleFocusRequest, setTitleFocusRequest] = useState(0);
+  return (
+    <div className="flex h-full flex-col">
+      <button
+        type="button"
+        className="m-2 self-start border border-app-border px-2 py-1 text-sm"
+        onClick={() => setTitleFocusRequest((n) => n + 1)}
+      >
+        Create note
+      </button>
+      <div className="min-h-0 flex-1">
+        <MarkdownEditor {...args} titleFocusRequest={titleFocusRequest} />
+      </div>
+    </div>
+  );
+};
+
+export const FocusesTitleOnCreate: Story = {
+  args: {
+    ...baseArgs,
+    activeTab: untitledTab,
+    viewMode: 'editor',
+  },
+  render: (args) => <StatefulCreateNote {...args} />,
+  play: async ({ canvas }) => {
+    const titleInput = canvas.getByPlaceholderText(
+      'Note title',
+    ) as HTMLInputElement;
+    // 時点ではまだフォーカスされていない
+    expect(document.activeElement).not.toBe(titleInput);
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Create note' }));
+
+    expect(document.activeElement).toBe(titleInput);
+  },
+};
+
+export const TitlesUntitledNoteAfterCreate: Story = {
+  args: {
+    ...baseArgs,
+    activeTab: untitledTab,
+    viewMode: 'editor',
+    onRename: fn(),
+  },
+  render: (args) => <StatefulCreateNote {...args} />,
+  play: async ({ canvas, args }) => {
+    const titleInput = canvas.getByPlaceholderText(
+      'Note title',
+    ) as HTMLInputElement;
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Create note' }));
+    expect(document.activeElement).toBe(titleInput);
+
+    // 無題のままだからプレースホルダ（＝空タイトル）が残っている
+    expect(titleInput.value).toBe('');
+
+    // Enter は blur のみという既存挙動を維持している
+    await userEvent.type(titleInput, 'Shopping list{Enter}');
+    expect(args.onRename).toHaveBeenCalledWith(
+      'note-untitled',
+      'Shopping list',
+    );
+
+    // 入力を消して blur しても rename はしない（無題のまま）
+    await userEvent.clear(titleInput);
+    await userEvent.tab();
+    expect(args.onRename).toHaveBeenCalledTimes(1);
   },
 };

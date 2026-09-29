@@ -19,6 +19,8 @@ interface Props {
   onRename: (noteId: string, newTitle: string) => void;
   onViewModeChange: (mode: ViewMode) => void;
   saveRequest?: number;
+  /** 値が増えるたびにタイトル入力欄へフォーカスする（新規ノート作成時に使う）。 */
+  titleFocusRequest?: number;
   onEditorViewReady?: (view: EditorView) => void;
   noteTags?: Tag[];
   allTags?: Tag[];
@@ -34,6 +36,7 @@ export const MarkdownEditor = ({
   onRename,
   onViewModeChange,
   saveRequest = 0,
+  titleFocusRequest = 0,
   onEditorViewReady,
   noteTags,
   allTags,
@@ -59,6 +62,8 @@ export const MarkdownEditor = ({
   });
   const prevSyncVersionRef = useRef(0);
   const lastSaveRequestRef = useRef(0);
+  const lastTitleFocusRef = useRef(0);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
   // 同期 pull で置き換えられたときは Editor を再マウントして新しい内容を見せる
   const syncVersion = activeTab?.syncVersion ?? 0;
 
@@ -185,6 +190,17 @@ export const MarkdownEditor = ({
     }
   }, [saveRequest, onSave]);
 
+  // 新規ノート作成時はタイトル入力欄にカーソルを置く（無題ノートのまま命名できるようにする）
+  useEffect(() => {
+    if (!titleFocusRequest || titleFocusRequest === lastTitleFocusRef.current)
+      return;
+    // まだタブが切り替わっていない（入力欄 unmount 中）なら要求を消費せず待つ
+    const input = titleInputRef.current;
+    if (!input) return;
+    lastTitleFocusRef.current = titleFocusRequest;
+    input.focus();
+  }, [titleFocusRequest, activeTab?.note?.id]);
+
   useEffect(() => {
     const elements = [editorView?.scrollDOM, previewScrollEl].filter(
       (el): el is HTMLElement => !!el,
@@ -265,6 +281,7 @@ export const MarkdownEditor = ({
     <div className="flex h-full w-full flex-col bg-app-bg">
       <div className="flex shrink-0 items-center border-b border-app-border bg-app-surface-hover px-4 py-2">
         <input
+          ref={titleInputRef}
           type="text"
           value={editingTitle}
           onChange={(e) => setEditingTitle(e.target.value)}
