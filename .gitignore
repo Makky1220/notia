@@ -84,6 +84,8 @@ crash.*.log
 !.harness/logs/.gitkeep
 .harness/state/
 !.harness/state/.gitkeep
+# Kilo Code のローカル作業状態（plans / 生成物）。他ツールの scratch dir と同じく追跡しない。
+.kilo/
 
 # Built binaries
 /ralph
