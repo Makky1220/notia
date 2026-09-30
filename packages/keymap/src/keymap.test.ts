@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_KEYMAPS } from './keymap-catalog';
+import { DEFAULT_KEYMAPS } from './keymap-catalog.ts';
 import {
   comboFromEvent,
   formatCombo,
@@ -8,7 +8,7 @@ import {
   normalizeCombo,
   parseCombo,
   resolveKeymap,
-} from './keymap';
+} from './keymap.ts';
 
 describe('parseCombo', () => {
   it('parses a canonical multi-modifier combo', () => {

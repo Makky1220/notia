@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { normalizeCombo, parseCombo } from './keymap';
+import { normalizeCombo, parseCombo } from './keymap.ts';
 import {
   DEFAULT_KEYMAPS,
   KEYMAP_ACTION_IDS,
   KEYMAP_ACTIONS,
-} from './keymap-catalog';
+} from './keymap-catalog.ts';
 
 describe('keymap action catalog', () => {
   it('has 17 actions: 8 app-scoped then 9 editor-scoped', () => {

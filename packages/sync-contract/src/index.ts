@@ -15,4 +15,4 @@ export {
   type PushResponse,
   type PullResponse,
   type AuthUser,
-} from './sync-types';
+} from './sync-types.ts';

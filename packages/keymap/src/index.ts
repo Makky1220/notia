@@ -7,7 +7,7 @@ export {
   matchesCombo,
   resolveKeymap,
   comboFromEvent,
-} from './keymap';
+} from './keymap.ts';
 
 export {
   KEYMAP_ACTIONS,
@@ -15,4 +15,4 @@ export {
   DEFAULT_KEYMAPS,
   type KeymapAction,
   type KeymapScope,
-} from './keymap-catalog';
+} from './keymap-catalog.ts';

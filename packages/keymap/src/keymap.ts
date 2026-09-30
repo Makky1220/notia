@@ -8,7 +8,7 @@
  * order, then the key). `mod` resolves to Cmd on macOS and Ctrl elsewhere.
  */
 
-import { DEFAULT_KEYMAPS, KEYMAP_ACTIONS } from './keymap-catalog';
+import { DEFAULT_KEYMAPS, KEYMAP_ACTIONS } from './keymap-catalog.ts';
 
 export interface Combo {
   mod: boolean;
