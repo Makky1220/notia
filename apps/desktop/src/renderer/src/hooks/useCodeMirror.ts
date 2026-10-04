@@ -22,6 +22,7 @@ import {
   editorHighlightStyle,
 } from '#renderer/components/editor/editor-theme';
 import { emojiCompletionSource } from '#renderer/lib/emoji-completion';
+import { slashCommandCompletionSource } from '#renderer/lib/slash-command';
 
 interface Props {
   initialDoc: string;
@@ -66,6 +67,7 @@ const useCodeMirror = (props: Props) => {
             addKeymap: true,
           }),
           autocompletion({ override: [emojiCompletionSource] }),
+          autocompletion({ override: [slashCommandCompletionSource] }),
           codeEditorTheme,
           EditorView.lineWrapping,
           EditorView.updateListener.of((update) => {
