@@ -66,8 +66,7 @@ const useCodeMirror = (props: Props) => {
             codeLanguages: languages,
             addKeymap: true,
           }),
-          autocompletion({ override: [emojiCompletionSource] }),
-          autocompletion({ override: [slashCommandCompletionSource] }),
+          autocompletion({ override: [emojiCompletionSource, slashCommandCompletionSource] }),
           codeEditorTheme,
           EditorView.lineWrapping,
           EditorView.updateListener.of((update) => {
