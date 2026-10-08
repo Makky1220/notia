@@ -191,7 +191,7 @@ Phase 1 として次の 3 つを一体で実装する。
 - [x] Slice 3（sync-store / sync-engine: pull ループ・push カーソル・purged 適用・孤児 sweep）
 - [x] Slice 4（IPC / preload: trash ハンドラ + API）
 - [x] Slice 5（UI: trash タブ + TrashList + stories）
-- [ ] Slice 6（サーバー: schema + sync + purge ledger + cron）
+- [x] Slice 6（サーバー: schema + sync + purge ledger + cron）
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
