@@ -21,12 +21,12 @@
 <!-- Area recommended values: naming, readability, unnecessary-change, typo,
      null-safety, debug-code, secrets, exception-handling, security, maintainability -->
 
-| Severity | Area | Finding | Evidence | Recommendation |
-| -------- | ---- | ------- | -------- | -------------- |
-| low | maintainability | サーバー `retentionForUser` は `trash.retentionDays` を丸めず、デスクトップ `settings-model.sanitizeRetentionDays` は整数に丸める。同期で共有される設定値なのに打ち切り時刻の算出が両側でわずかにずれる | `apps/backend/src/sync.ts:retentionForUser`（`Number(...)` をそのまま使用）と `apps/desktop/src/main/db/settings-model.ts`（`Math.round`）を対比 | サーバー側も `Math.round` で揃える、または retentionDays は整数のみ許容と明記。Phase 2 の設定 UI は整数保存のため実害は小さい |
-| low | maintainability | 計画の Test plan が「backend `sync.test.ts`（HTTP 経由）で purged ラウンドトリップ」を挙げていたが、既存の `sync.test.ts` は `lwwOursWins` の unit のみで HTTP/auth ハーネスが存在しないため、`sync.db.test.ts` の real-SQL 契約テストで同等の roundtrip を担保した | `sync.db.test.ts` の purge/sweep 8 テスト（push→保存→pull→ledger→再 push 拒否→物理削除） | HTTP ハーネスの追加は別 issue 化（tech-debt 参照）。DB レベル契約テストを真実源とし、verify ではこの計画逸脱を明示する |
-| info | exception-handling | `pullInternal` のループ途中で fetch 失敗すると例外が伝播し `META_SERVER_SEQ` は更新されない。次回 pull でページ 1 を再適用するが LWW 冪等のため取りこぼしは無い | `apps/desktop/src/main/sync/sync-engine.ts:pullInternal` | 対応不要（想定動作）。ページ 1 適用分の broadcast がスキップされるのは次回同期で補われる |
-| info | null-safety | 起動時 `sweepExpiredTrash` は既存の他の repo 呼び出しと同様 try/catch なし。DB 例外だと `app.whenReady` が落ちるが、既存パターンと同等でリスクは低い | `apps/desktop/src/main/index.ts` の起動時 sweep | 対応不要。将来 DB エラー耐性を上げる際にまとめて対処 |
+| Severity | Area               | Finding                                                                                                                                                                                                                                                             | Evidence                                                                                                                                         | Recommendation                                                                                                                |
+| -------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| low      | maintainability    | サーバー `retentionForUser` は `trash.retentionDays` を丸めず、デスクトップ `settings-model.sanitizeRetentionDays` は整数に丸める。同期で共有される設定値なのに打ち切り時刻の算出が両側でわずかにずれる                                                             | `apps/backend/src/sync.ts:retentionForUser`（`Number(...)` をそのまま使用）と `apps/desktop/src/main/db/settings-model.ts`（`Math.round`）を対比 | サーバー側も `Math.round` で揃える、または retentionDays は整数のみ許容と明記。Phase 2 の設定 UI は整数保存のため実害は小さい |
+| low      | maintainability    | 計画の Test plan が「backend `sync.test.ts`（HTTP 経由）で purged ラウンドトリップ」を挙げていたが、既存の `sync.test.ts` は `lwwOursWins` の unit のみで HTTP/auth ハーネスが存在しないため、`sync.db.test.ts` の real-SQL 契約テストで同等の roundtrip を担保した | `sync.db.test.ts` の purge/sweep 8 テスト（push→保存→pull→ledger→再 push 拒否→物理削除）                                                         | HTTP ハーネスの追加は別 issue 化（tech-debt 参照）。DB レベル契約テストを真実源とし、verify ではこの計画逸脱を明示する        |
+| info     | exception-handling | `pullInternal` のループ途中で fetch 失敗すると例外が伝播し `META_SERVER_SEQ` は更新されない。次回 pull でページ 1 を再適用するが LWW 冪等のため取りこぼしは無い                                                                                                     | `apps/desktop/src/main/sync/sync-engine.ts:pullInternal`                                                                                         | 対応不要（想定動作）。ページ 1 適用分の broadcast がスキップされるのは次回同期で補われる                                      |
+| info     | null-safety        | 起動時 `sweepExpiredTrash` は既存の他の repo 呼び出しと同様 try/catch なし。DB 例外だと `app.whenReady` が落ちるが、既存パターンと同等でリスクは低い                                                                                                                | `apps/desktop/src/main/index.ts` の起動時 sweep                                                                                                  | 対応不要。将来 DB エラー耐性を上げる際にまとめて対処                                                                          |
 
 ## Positive notes
 
@@ -38,8 +38,8 @@
 
 ## Tech debt identified
 
-| Debt item | Impact | Why deferred | Trigger to pay down | Related plan/report |
-| --------- | ------ | ------------ | ------------------- | ------------------- |
+| Debt item                                                                                        | Impact                                                                                                 | Why deferred                                                                       | Trigger to pay down                                                           | Related plan/report                   |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------- |
 | backend に HTTP/auth 統合テストハーネスが無く、sync ルータの HTTP ラウンドトリップを検証できない | push/pull の wire 契約（status code、Cookie 認証、エラーレスポンス）が DB レベル契約テストでは拾えない | 既存ハーネスが無く新設コストが高い。本 PR は DB レベル契約テストを真実源として合意 | 認証まわりを触る時、または E2E 基盤導入時に Hono `app.request` ハーネスを新設 | this self-review; plan Test plan 参照 |
 
 _(Any rows added above are also appended to `docs/tech-debt/`.)_
