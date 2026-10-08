@@ -130,16 +130,16 @@ describe('migrate', () => {
     expect(version.user_version).toBe(SCHEMA_VERSION);
 
     const cols = (
-      db
-        .prepare(`PRAGMA table_info(notes)`)
-        .all() as unknown as { name: string }[]
+      db.prepare(`PRAGMA table_info(notes)`).all() as unknown as {
+        name: string;
+      }[]
     ).map((c) => c.name);
     expect(cols).toContain('purged_at');
 
     const tagCols = (
-      db
-        .prepare(`PRAGMA table_info(note_tags)`)
-        .all() as unknown as { name: string }[]
+      db.prepare(`PRAGMA table_info(note_tags)`).all() as unknown as {
+        name: string;
+      }[]
     ).map((c) => c.name);
     expect(tagCols).toContain('purged_at');
 

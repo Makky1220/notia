@@ -151,9 +151,7 @@ describe('rowSnapshot', () => {
     const linkId = `${note.id}:${tag.id}`;
     const linkSnap = rowSnapshot(db, 'note_tag', linkId);
     expect(linkSnap).not.toBeNull();
-    expect(
-      (linkSnap as { purged_at: number | null }).purged_at,
-    ).not.toBeNull();
+    expect((linkSnap as { purged_at: number | null }).purged_at).not.toBeNull();
   });
 });
 
@@ -281,9 +279,7 @@ describe('applyRemoteRow', () => {
       makeNote({ id: 'kept', title: 'kept', updated_at: 300 }),
     );
     const row = db
-      .prepare(
-        `SELECT purged_at FROM notes WHERE id = 'kept'`,
-      )
+      .prepare(`SELECT purged_at FROM notes WHERE id = 'kept'`)
       .get() as { purged_at: null };
     expect(row.purged_at).toBeNull();
   });

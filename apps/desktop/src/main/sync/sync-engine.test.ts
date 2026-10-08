@@ -5,7 +5,7 @@ import { createDatabase } from '../db/database';
 import { getSyncMeta, listOutbox } from './sync-store';
 import { createSyncEngine } from './sync-engine';
 
-import type { PullResponse, PushResponse, SyncChange } from '@note-app/sync-contract';
+import type { PushResponse, SyncChange } from '@note-app/sync-contract';
 
 // SyncEngine は BrowserWindow（broadcast）と auth クライアントに依存するため
 // 実行環境では mock する。Auth はログイン済み前提で進める。
@@ -83,9 +83,7 @@ describe('SyncEngine pull loop', () => {
   });
 
   it('applies a backlog larger than the 1000-window across multiple pulls', async () => {
-    const since = Number(
-      getSyncMeta(db, 'server_seq') ?? '0',
-    );
+    const since = Number(getSyncMeta(db, 'server_seq') ?? '0');
     const fetchMock = vi.mocked(fetch);
 
     // 1200 件 → 1000 件 + 200 件の 2 ページに分ける
@@ -195,7 +193,11 @@ describe('SyncEngine push cursor', () => {
       vi.fn(async (input: string | URL | Request) => {
         const url = String(input);
         if (url.includes('/api/sync/push')) {
-          const body: PushResponse = { accepted: 1, rejected: [], serverSeq: 0 };
+          const body: PushResponse = {
+            accepted: 1,
+            rejected: [],
+            serverSeq: 0,
+          };
           return jsonResponse(body);
         }
         return jsonResponse({ user: null });

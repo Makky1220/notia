@@ -252,9 +252,7 @@ export const TrashTabOperations: Story = {
       canvas.getByRole('button', { name: 'Purge draft idea' }),
     );
     expect(args.onPurgeTrash).toHaveBeenCalledWith('note-deleted-recent');
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Empty trash' }),
-    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Empty trash' }));
     expect(args.onPurgeAllTrash).toHaveBeenCalled();
   },
 };

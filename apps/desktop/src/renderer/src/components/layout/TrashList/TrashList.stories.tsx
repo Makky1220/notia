@@ -92,9 +92,7 @@ export const EmptyTrash: Story = {
     ...baseArgs,
   },
   play: async ({ canvas, args }) => {
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Empty trash' }),
-    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Empty trash' }));
     expect(args.onPurgeAll).toHaveBeenCalled();
   },
 };

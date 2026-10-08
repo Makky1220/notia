@@ -354,7 +354,8 @@ app.whenReady().then(() => {
   syncEngine.onAuthChanged();
 
   // 起動時に retention を過ぎたゴミ箱ノートを自動 purge（全端末へ伝搬）
-  const retentionDays = repo.getStoredSettings(getDatabase()).trash.retentionDays;
+  const retentionDays =
+    repo.getStoredSettings(getDatabase()).trash.retentionDays;
   const swept = repo.sweepExpiredTrash(getDatabase(), retentionDays);
   if (swept > 0) notifyLocalChange();
 

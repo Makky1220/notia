@@ -580,7 +580,9 @@ function App() {
     try {
       const purged = await window.api.purgeAllTrashed();
       flashStatus(
-        purged === 0 ? 'Trash is empty' : `${purged} note(s) permanently deleted`,
+        purged === 0
+          ? 'Trash is empty'
+          : `${purged} note(s) permanently deleted`,
       );
     } catch {
       flashStatus('Failed to empty trash');

@@ -17,12 +17,7 @@ function formatDeletedAt(timestamp: number): string {
   return new Date(timestamp).toLocaleString();
 }
 
-export const TrashList = ({
-  notes,
-  onRestore,
-  onPurge,
-  onPurgeAll,
-}: Props) => {
+export const TrashList = ({ notes, onRestore, onPurge, onPurgeAll }: Props) => {
   return (
     <div className="flex min-h-full flex-col">
       <div className="sticky top-0 z-10 bg-app-sidebar">
