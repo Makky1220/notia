@@ -6,7 +6,7 @@ import type { TursoDb } from './db';
 import { createDb } from './db';
 import type { Env } from './env';
 import { ensureSchema } from './schema';
-import { createSyncRouter, type SyncBindings } from './sync';
+import { createSyncRouter, sweepPurgedRows, type SyncBindings } from './sync';
 
 type AppBindings = SyncBindings;
 type App = Hono<AppBindings>;
@@ -52,4 +52,29 @@ app.route('/api/sync', createSyncRouter());
 
 app.get('/health', (c) => c.json({ ok: true, name: 'note-app-backend' }));
 
-export default app;
+/**
+ * 定時バッチ: retention を過ぎた purged 行を物理削除してストレージを解放する。
+ * 完全削除の復活防止 ledger（`purged` テーブル）は削除せず残し続ける。
+ */
+async function scheduled(
+  _event: ScheduledEvent,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<void> {
+  ctx.waitUntil(
+    (async () => {
+      try {
+        await ensureReady(env);
+        const deleted = await sweepPurgedRows(getDb(env));
+        console.log(`sweep: deleted ${deleted} purged row(s)`);
+      } catch (error) {
+        console.error('sweep failed', error);
+      }
+    })(),
+  );
+}
+
+export default {
+  fetch: app.fetch,
+  scheduled,
+};

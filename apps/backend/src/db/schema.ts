@@ -93,6 +93,7 @@ export const notes = sqliteTable(
     created_at: integer('created_at').notNull(),
     updated_at: integer('updated_at').notNull(),
     deleted_at: integer('deleted_at'),
+    purged_at: integer('purged_at'),
   },
   (table) => [
     index('idx_notes_user_updated').on(table.user_id, table.updated_at),
@@ -171,10 +172,28 @@ export const note_tags = sqliteTable(
     created_at: integer('created_at').notNull(),
     updated_at: integer('updated_at').notNull(),
     deleted_at: integer('deleted_at'),
+    purged_at: integer('purged_at'),
   },
   (table) => [
     index('idx_note_tags_user_updated').on(table.user_id, table.updated_at),
     index('idx_note_tags_user_note').on(table.user_id, table.note_id),
+  ],
+);
+
+/**
+ * 完全削除の復活防止 ledger。purge の受領時に upsert し、物理削除後も行を残す。
+ * プライマリキーは (user_id, entity, entity_id)。少なくとも note / note_tag を記録する。
+ */
+export const purged = sqliteTable(
+  'purged',
+  {
+    user_id: text('user_id').notNull(),
+    entity: text('entity').notNull(),
+    entity_id: text('entity_id').notNull(),
+    purged_at: integer('purged_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.user_id, table.entity, table.entity_id] }),
   ],
 );
 
@@ -190,4 +209,5 @@ export const schema = {
   changes,
   tags,
   note_tags,
+  purged,
 };
