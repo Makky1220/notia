@@ -58,22 +58,22 @@ Phase 1 として次の 3 つを一体で実装する。
 
 ## Affected areas
 
-| 領域 | ファイル | 変更内容 |
-| --- | --- | --- |
-| 契約 | `packages/sync-contract/src/sync-types.ts` | 5 entity row に `purged_at?: number \| null` 追加 |
-| デスクトップ DB | `apps/desktop/src/main/db/schema.ts` | `SCHEMA_VERSION` 4、`notes.purged_at` / `note_tags.purged_at` の migration |
-| デスクトップ repo | `apps/desktop/src/main/db/repositories.ts` | `listTrashedNotes` / `restoreNote` / `purgeNote` / `purgeAllTrashed` / retention sweep |
-| デスクトップ sync | `apps/desktop/src/main/sync/sync-engine.ts` | pull ループ化、push のカーソル飛ばし廃止 |
-| デスクトップ sync | `apps/desktop/src/main/sync/sync-store.ts` | `rowSnapshot` の purged_at 反映、`applyRemoteRow` の purged 物理削除、孤児 note_tags sweep |
-| IPC | `apps/desktop/src/main/index.ts` | `trash:list` / `trash:restore` / `trash:purge` ハンドラ |
-| preload | `apps/desktop/src/preload/index.ts` と `index.d.ts` | `listTrashedNotes` / `restoreNote` / `purgeNote` |
-| UI | `apps/desktop/src/renderer/src/App.tsx`、`components/layout/NoteSidebar/NoteSidebar.tsx` | `sidebarTab: 'trash'` 追加、trash 一覧・復元・完全削除・空にする |
-| UI（新） | `apps/desktop/src/renderer/src/components/layout/TrashList/` | ゴミ箱一覧コンポーネント + stories |
-| settings | `apps/desktop/src/main/db/repositories.ts`（settings 周り） | `trash.retentionDays` の読取・既定 |
-| サーバー schema | `apps/backend/src/schema.ts`・`apps/backend/src/db/schema.ts` | `notes.purged_at` / `note_tags.purged_at` カラム（既存 DB への `ALTER TABLE` も含む） |
-| サーバー sync | `apps/backend/src/sync.ts` | purged 行の保存、purge ledger による再 push 拒否 |
-| サーバー cron | `apps/backend/src/index.ts`・`wrangler.toml` | `scheduled` ハンドラ + cron triggers、retention 経過 purged 行の物理削除 |
-| テスト | 両 DB の test suite / sync test / schema drift test | 新機能回帰 |
+| 領域              | ファイル                                                                                 | 変更内容                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 契約              | `packages/sync-contract/src/sync-types.ts`                                               | 5 entity row に `purged_at?: number \| null` 追加                                          |
+| デスクトップ DB   | `apps/desktop/src/main/db/schema.ts`                                                     | `SCHEMA_VERSION` 4、`notes.purged_at` / `note_tags.purged_at` の migration                 |
+| デスクトップ repo | `apps/desktop/src/main/db/repositories.ts`                                               | `listTrashedNotes` / `restoreNote` / `purgeNote` / `purgeAllTrashed` / retention sweep     |
+| デスクトップ sync | `apps/desktop/src/main/sync/sync-engine.ts`                                              | pull ループ化、push のカーソル飛ばし廃止                                                   |
+| デスクトップ sync | `apps/desktop/src/main/sync/sync-store.ts`                                               | `rowSnapshot` の purged_at 反映、`applyRemoteRow` の purged 物理削除、孤児 note_tags sweep |
+| IPC               | `apps/desktop/src/main/index.ts`                                                         | `trash:list` / `trash:restore` / `trash:purge` ハンドラ                                    |
+| preload           | `apps/desktop/src/preload/index.ts` と `index.d.ts`                                      | `listTrashedNotes` / `restoreNote` / `purgeNote`                                           |
+| UI                | `apps/desktop/src/renderer/src/App.tsx`、`components/layout/NoteSidebar/NoteSidebar.tsx` | `sidebarTab: 'trash'` 追加、trash 一覧・復元・完全削除・空にする                           |
+| UI（新）          | `apps/desktop/src/renderer/src/components/layout/TrashList/`                             | ゴミ箱一覧コンポーネント + stories                                                         |
+| settings          | `apps/desktop/src/main/db/repositories.ts`（settings 周り）                              | `trash.retentionDays` の読取・既定                                                         |
+| サーバー schema   | `apps/backend/src/schema.ts`・`apps/backend/src/db/schema.ts`                            | `notes.purged_at` / `note_tags.purged_at` カラム（既存 DB への `ALTER TABLE` も含む）      |
+| サーバー sync     | `apps/backend/src/sync.ts`                                                               | purged 行の保存、purge ledger による再 push 拒否                                           |
+| サーバー cron     | `apps/backend/src/index.ts`・`wrangler.toml`                                             | `scheduled` ハンドラ + cron triggers、retention 経過 purged 行の物理削除                   |
+| テスト            | 両 DB の test suite / sync test / schema drift test                                      | 新機能回帰                                                                                 |
 
 ## Design decisions
 
@@ -160,14 +160,14 @@ Phase 1 として次の 3 つを一体で実装する。
 
 ## Risks and mitigations
 
-| リスク | 影響 | 緩和 |
-| --- | --- | --- |
-| サーバー物理削除後に古い端末が再 push → 復活 | 削除したはずのノートが別端末に戻る | purge ledger を必ず残し、push ハンドラで拒否。ledger は tenure（物理削除後も保持） |
-| pull ループが終わらない（バックログ限界なし） | 同期が 1 回で終わらない | ページ上限（例 100）+ `since` が進まない場合の break ガード |
-| `META_SERVER_SEQ` 更新廃止で自分の変更を再 pull | 無害な重複適用（LWW 冪等）だが帯域増 | 受け入れ。ただし大量 push 後に 1 回余分な pull が走る旨を実装メモに残す |
-| 既存 Turso DB へのカラム追加が `CREATE TABLE IF NOT EXISTS` だけでは効かない | サーバーが purged_at を保存できず誤動作 | 列存在チェック付き `ALTER TABLE` を idempotent に追加し、drift test で担保 |
-| storybook project の既知 3 失敗 | ゴミ箱 UI の自動検証ができない箇所 | 既存障害と切り分け。新規 story は必ず green にし、障害該当外を明記 |
-| フォルダ内ノートの把握漏れ（フォルダ──トombstone → 中身ノートもトombstone） | ゴミ箱に意図せぬノートが出る | フォルダ削除は従来動作のまま。ゴミ箱一覧は note 単位でフィルタするだけ |
+| リスク                                                                       | 影響                                    | 緩和                                                                               |
+| ---------------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------- |
+| サーバー物理削除後に古い端末が再 push → 復活                                 | 削除したはずのノートが別端末に戻る      | purge ledger を必ず残し、push ハンドラで拒否。ledger は tenure（物理削除後も保持） |
+| pull ループが終わらない（バックログ限界なし）                                | 同期が 1 回で終わらない                 | ページ上限（例 100）+ `since` が進まない場合の break ガード                        |
+| `META_SERVER_SEQ` 更新廃止で自分の変更を再 pull                              | 無害な重複適用（LWW 冪等）だが帯域増    | 受け入れ。ただし大量 push 後に 1 回余分な pull が走る旨を実装メモに残す            |
+| 既存 Turso DB へのカラム追加が `CREATE TABLE IF NOT EXISTS` だけでは効かない | サーバーが purged_at を保存できず誤動作 | 列存在チェック付き `ALTER TABLE` を idempotent に追加し、drift test で担保         |
+| storybook project の既知 3 失敗                                              | ゴミ箱 UI の自動検証ができない箇所      | 既存障害と切り分け。新規 story は必ず green にし、障害該当外を明記                 |
+| フォルダ内ノートの把握漏れ（フォルダ──トombstone → 中身ノートもトombstone）  | ゴミ箱に意図せぬノートが出る            | フォルダ削除は従来動作のまま。ゴミ箱一覧は note 単位でフィルタするだけ             |
 
 ## Rollout or rollback notes
 
@@ -183,9 +183,15 @@ Phase 1 として次の 3 つを一体で実装する。
 
 ## Progress checklist
 
-- [ ] Plan reviewed（本ファイル。分岐 3 件はユーザー回答済み）
-- [ ] Branch created（`/work` 時に task worktree で `feat/phase1-trash-restore`）
-- [ ] Implementation started
+- [x] Plan reviewed（本ファイル。分岐 3 件はユーザー回答済み）
+- [x] Branch created（`/work` 時に task worktree で `feat/phase1-trash-restore`）
+- [x] Implementation started
+- [x] Slice 1（契約 + デスクトップ schema v4）
+- [x] Slice 2（デスクトップ repo 層: trash 操作 + retention sweep + settings）
+- [x] Slice 3（sync-store / sync-engine: pull ループ・push カーソル・purged 適用・孤児 sweep）
+- [x] Slice 4（IPC / preload: trash ハンドラ + API）
+- [x] Slice 5（UI: trash タブ + TrashList + stories）
+- [ ] Slice 6（サーバー: schema + sync + purge ledger + cron）
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
