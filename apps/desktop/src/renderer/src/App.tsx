@@ -22,6 +22,7 @@ import {
   type SearchResult,
   type SyncTagsChangedPayload,
   type Tag,
+  type TrashedNote,
   type TreeItem,
 } from '#preload/index.d';
 import { resolveKeymap } from '@note-app/keymap';
@@ -41,7 +42,7 @@ import {
 } from './lib/markdown-commands';
 
 type ViewMode = 'editor' | 'split' | 'preview';
-type SidebarTab = 'file' | 'calendar' | 'tags';
+type SidebarTab = 'file' | 'calendar' | 'tags' | 'trash';
 interface DailyNoteEntry {
   date: string;
   noteId: string;
@@ -102,6 +103,7 @@ function App() {
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [tagFilteredNotes, setTagFilteredNotes] = useState<NoteMeta[]>([]);
   const [noteTags, setNoteTags] = useState<Tag[]>([]);
+  const [trashedNotes, setTrashedNotes] = useState<TrashedNote[]>([]);
   const settingsReadyRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
@@ -153,6 +155,11 @@ function App() {
     return next;
   }, []);
 
+  /** ゴミ箱一覧を取り直す。 */
+  const refreshTrashedNotes = useCallback(async () => {
+    setTrashedNotes(await window.api.listTrashedNotes());
+  }, []);
+
   const refreshNoteTags = useCallback(async (noteId: string | null) => {
     if (!noteId) {
       setNoteTags([]);
@@ -199,7 +206,10 @@ function App() {
     await refreshTags().catch(() => {
       // no-op; the tags tab simply stays empty
     });
-  }, [refreshTree, refreshTags]);
+    await refreshTrashedNotes().catch(() => {
+      // no-op; the trash tab simply stays empty
+    });
+  }, [refreshTree, refreshTags, refreshTrashedNotes]);
 
   /** pull で他端末が変更した設定を UI に適用する（永続化はしない）。 */
   const applySyncedSettings = useCallback((settings: unknown) => {
@@ -367,8 +377,11 @@ function App() {
         );
       }
       await refreshTree();
+      await refreshTrashedNotes().catch(() => {
+        // no-op; the trash tab simply stays empty
+      });
     },
-    [refreshTree],
+    [refreshTree, refreshTrashedNotes],
   );
 
   const handleRenameNode = useCallback(
@@ -420,6 +433,9 @@ function App() {
   const handleSyncNotesChanged = useCallback(
     async (noteIds: unknown) => {
       await refreshTree();
+      await refreshTrashedNotes().catch(() => {
+        // no-op; the trash tab simply stays empty
+      });
       const ids = new Set((Array.isArray(noteIds) ? noteIds : []) as string[]);
       if (ids.size === 0) return;
       const targets = openTabs.filter(
@@ -452,7 +468,7 @@ function App() {
         }),
       );
     },
-    [openTabs, refreshTree],
+    [openTabs, refreshTree, refreshTrashedNotes],
   );
 
   useEffect(() => {
@@ -524,6 +540,56 @@ function App() {
     },
     [flashStatus, refreshNoteTags, refreshTags, selectedNote?.id],
   );
+
+  const refreshAfterTrashChange = useCallback(async () => {
+    await refreshTrashedNotes();
+    await refreshTree();
+  }, [refreshTrashedNotes, refreshTree]);
+
+  const handleRestoreTrash = useCallback(
+    async (id: string) => {
+      try {
+        await window.api.restoreTrashedNote(id);
+        flashStatus('Note restored');
+      } catch {
+        flashStatus('Failed to restore note');
+        return;
+      }
+      await refreshAfterTrashChange();
+    },
+    [flashStatus, refreshAfterTrashChange],
+  );
+
+  const handlePurgeTrash = useCallback(
+    async (id: string) => {
+      if (!window.confirm('Delete this note permanently?')) return;
+      try {
+        await window.api.purgeTrashedNote(id);
+        flashStatus('Note permanently deleted');
+      } catch {
+        flashStatus('Failed to delete note');
+        return;
+      }
+      await refreshAfterTrashChange();
+    },
+    [flashStatus, refreshAfterTrashChange],
+  );
+
+  const handlePurgeAllTrash = useCallback(async () => {
+    if (!window.confirm('Permanently delete all trashed notes?')) return;
+    try {
+      const purged = await window.api.purgeAllTrashed();
+      flashStatus(
+        purged === 0
+          ? 'Trash is empty'
+          : `${purged} note(s) permanently deleted`,
+      );
+    } catch {
+      flashStatus('Failed to empty trash');
+      return;
+    }
+    await refreshAfterTrashChange();
+  }, [flashStatus, refreshAfterTrashChange]);
 
   /** ノートに付与するタグ id 集合を差分計算して反映する。 */
   const applyNoteTagIds = useCallback(
@@ -746,6 +812,10 @@ function App() {
         onClearSelection={handleClearTagSelection}
         tagFilteredNotes={tagFilteredNotes}
         isTagFiltering={selectedTagIds.length > 0}
+        trashedNotes={trashedNotes}
+        onRestoreTrash={handleRestoreTrash}
+        onPurgeTrash={handlePurgeTrash}
+        onPurgeAllTrash={handlePurgeAllTrash}
       />
       <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
         <Header

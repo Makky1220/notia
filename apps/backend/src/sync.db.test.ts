@@ -12,7 +12,12 @@ import type {
   SettingsRow,
   TagRow,
 } from './schema';
-import { pullChanges, pushChanges, type SyncSendRow } from './sync';
+import {
+  pullChanges,
+  pushChanges,
+  sweepPurgedRows,
+  type SyncSendRow,
+} from './sync';
 
 /**
  * 契約テスト: 実(HTTP 非依存)の @libsql/client を :memory: で起動し、
@@ -382,6 +387,7 @@ describe('sync contract (real SQL on in-memory libsql)', () => {
       'deleted_at',
       'folder_id',
       'id',
+      'purged_at',
       'title',
       'updated_at',
     ]);
@@ -505,5 +511,198 @@ describe('sync contract (real SQL on in-memory libsql)', () => {
     expect(Number(rows.rows[0]!.updated_at)).toBe(1000);
 
     expect((await pullChanges(db, 'user-b', 0)).changes).toEqual([]);
+  });
+});
+
+describe('purge（完全削除）の同期', () => {
+  let db: ReturnType<typeof makeDb>;
+  beforeEach(async () => {
+    db = makeDb();
+    await ensureSchema(db.client);
+  });
+  afterEach(() => {
+    db.close();
+  });
+
+  it('purged note の push は保存され pull で伝搬する（行は物理削除されない）', async () => {
+    const res = await pushChanges(db, 'user-a', [
+      note('n1', 2000, { purged_at: 2000 }),
+    ]);
+    expect(res.accepted).toBe(1);
+
+    // 行は残る（purged マーカーのみ）。サーバーは retention まで物理削除しない。
+    const rows = await db.client.execute(
+      `SELECT purged_at FROM notes WHERE id = 'n1'`,
+    );
+    expect(rows.rows).toHaveLength(1);
+    expect(Number(rows.rows[0]!.purged_at)).toBe(2000);
+
+    const pull = await pullChanges(db, 'user-a', 0);
+    expect(pull.changes).toHaveLength(1);
+    expect((pull.changes[0]!.payload as NoteRow).purged_at).toBe(2000);
+  });
+
+  it('purged ledger に載った id への「purged でない」再 push は拒否される（復活防止）', async () => {
+    await pushChanges(db, 'user-a', [note('n1', 2000, { purged_at: 2000 })]);
+
+    // 古い端末が、より新しい updated_at で平気な行を再 push しても受け付けない
+    const res = await pushChanges(db, 'user-a', [note('n1', 3000)]);
+    expect(res.accepted).toBe(0);
+    expect(res.rejected).toEqual([]);
+
+    const rows = await db.client.execute(
+      `SELECT purged_at FROM notes WHERE id = 'n1'`,
+    );
+    expect(Number(rows.rows[0]!.purged_at)).toBe(2000);
+  });
+
+  it('物理削除後の再 push も ledger で拒否される', async () => {
+    await pushChanges(db, 'user-a', [note('n1', 2000, { purged_at: 2000 })]);
+    await sweepPurgedRows(db, 2000 + 31 * 86_400_000);
+
+    expect(
+      (await db.client.execute(`SELECT id FROM notes WHERE id = 'n1'`)).rows,
+    ).toHaveLength(0);
+
+    const res = await pushChanges(db, 'user-a', [note('n1', 3000)]);
+    expect(res.accepted).toBe(0);
+    // 復活もしていない（changes に新しい行は増えない）
+    const pull = await pullChanges(db, 'user-a', 0);
+    expect(
+      pull.changes.filter((c) => c.entity === 'note' && c.id === 'n1'),
+    ).toHaveLength(1);
+    expect((pull.changes[0]!.payload as NoteRow).purged_at).toBe(2000);
+  });
+
+  it('purged 優先: 既存が新しい live 行でも purged 行が受領される', async () => {
+    await pushChanges(db, 'user-a', [note('n1', 9000)]);
+
+    const purge = await pushChanges(db, 'user-a', [
+      note('n1', 8000, { purged_at: 8000, deleted_at: 8000 }),
+    ]);
+    expect(purge.accepted).toBe(1);
+
+    const rows = await db.client.execute(
+      `SELECT purged_at FROM notes WHERE id = 'n1'`,
+    );
+    expect(Number(rows.rows[0]!.purged_at)).toBe(8000);
+  });
+
+  it('note_tag の purge も ledger に記録され、非 purged 再 push が拒否される', async () => {
+    await pushChanges(db, 'user-a', [
+      noteTag('n1:t1', 'n1', 't1', 2000, { purged_at: 2000 }),
+    ]);
+
+    const res = await pushChanges(db, 'user-a', [
+      noteTag('n1:t1', 'n1', 't1', 3000),
+    ]);
+    expect(res.accepted).toBe(0);
+    expect(res.rejected).toEqual([]);
+
+    const rows = await db.client.execute(
+      `SELECT purged_at FROM note_tags WHERE id = 'n1:t1'`,
+    );
+    expect(Number(rows.rows[0]!.purged_at)).toBe(2000);
+  });
+
+  it('purged×purged の再 push は purged_at が同じか以後のときのみ受領する（単調性）', async () => {
+    await pushChanges(db, 'user-a', [note('n1', 2000, { purged_at: 2000 })]);
+    // クロックスキューのある端末が背後の purged_at で再 push → 拒否され既存値が維持される
+    const backdated = await pushChanges(db, 'user-a', [
+      note('n1', 1500, { purged_at: 1000 }),
+    ]);
+    expect(backdated.accepted).toBe(0);
+
+    let rows = await db.client.execute(
+      `SELECT purged_at FROM notes WHERE id = 'n1'`,
+    );
+    expect(Number(rows.rows[0]!.purged_at)).toBe(2000);
+
+    // 以後の purged_at を持つ再 push は受領される（冪等な upsert）
+    const newer = await pushChanges(db, 'user-a', [
+      note('n1', 1500, { purged_at: 2500 }),
+    ]);
+    expect(newer.accepted).toBe(1);
+
+    rows = await db.client.execute(
+      `SELECT purged_at FROM notes WHERE id = 'n1'`,
+    );
+    expect(Number(rows.rows[0]!.purged_at)).toBe(2500);
+  });
+});
+
+describe('sweepPurgedRows（retention 経過の物理削除）', () => {
+  let db: ReturnType<typeof makeDb>;
+  beforeEach(async () => {
+    db = makeDb();
+    await ensureSchema(db.client);
+  });
+  afterEach(() => {
+    db.close();
+  });
+
+  const DAY = 86_400_000;
+  const now = 1_000_000_000_000;
+
+  it('retention（既定 30 日）を過ぎた purged note だけを削除し、ledger は残す', async () => {
+    await pushChanges(db, 'user-a', [
+      note('old', 1000, { purged_at: now - 31 * DAY }),
+      note('young', 2000, { purged_at: now - 10 * DAY }),
+    ]);
+    expect(await sweepPurgedRows(db, now)).toBeGreaterThan(0);
+
+    expect(
+      (await db.client.execute(`SELECT id FROM notes WHERE id = 'old'`)).rows,
+    ).toHaveLength(0);
+    expect(
+      (await db.client.execute(`SELECT id FROM notes WHERE id = 'young'`)).rows,
+    ).toHaveLength(1);
+
+    // 復活防止 ledger は物理削除後も残る
+    const ledger = await db.client.execute(
+      `SELECT entity_id FROM purged WHERE user_id = 'user-a' AND entity = 'note' ORDER BY entity_id`,
+    );
+    expect(ledger.rows.map((r) => r.entity_id)).toEqual(['old', 'young']);
+  });
+
+  it('settings の trash.retentionDays が retention を上書きする', async () => {
+    await pushChanges(db, 'user-a', [
+      settingsRow(JSON.stringify({ trash: { retentionDays: 7 } }), 500),
+      note('old-7d', 1000, { purged_at: now - 10 * DAY }),
+    ]);
+    expect(await sweepPurgedRows(db, now)).toBeGreaterThan(0);
+
+    expect(
+      (await db.client.execute(`SELECT id FROM notes WHERE id = 'old-7d'`))
+        .rows,
+    ).toHaveLength(0);
+  });
+
+  it('小数の trash.retentionDays は丸めてクライアントと揃える（7.7 → 8 日）', async () => {
+    await pushChanges(db, 'user-a', [
+      settingsRow(JSON.stringify({ trash: { retentionDays: 7.7 } }), 500),
+      // 7.8 日: 生値 7.7 なら削除されるが、丸め後 8 日では残る
+      note('mid', 1000, { purged_at: now - 7.8 * DAY }),
+      // 8.2 日: 丸め後 8 日を超えて削除される
+      note('old', 1000, { purged_at: now - 8.2 * DAY }),
+    ]);
+    expect(await sweepPurgedRows(db, now)).toBeGreaterThan(0);
+
+    const remaining = await db.client.execute(`SELECT id FROM notes`);
+    expect(remaining.rows).toHaveLength(1);
+    expect(remaining.rows[0]!.id).toBe('mid');
+  });
+
+  it('purged note に紐づく note_tags（purged / 孤立）もまとめて物理削除する', async () => {
+    await pushChanges(db, 'user-a', [
+      note('n1', 1000, { purged_at: now - 31 * DAY }),
+      noteTag('n1:t1', 'n1', 't1', 1100),
+      noteTag('n1:t2', 'n1', 't2', 1100, { purged_at: now - 31 * DAY }),
+    ]);
+    expect(await sweepPurgedRows(db, now)).toBeGreaterThan(0);
+
+    expect(
+      (await db.client.execute(`SELECT id FROM note_tags`)).rows,
+    ).toHaveLength(0);
   });
 });

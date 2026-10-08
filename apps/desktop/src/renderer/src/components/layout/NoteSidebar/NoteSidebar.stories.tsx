@@ -9,6 +9,7 @@ import {
   mockSelectedNote,
   mockTagFilteredNotes,
   mockTags,
+  mockTrashedNotes,
 } from '../../__fixtures__/mock-data';
 
 const meta = {
@@ -64,6 +65,10 @@ const baseArgs = {
   onClearSelection: fn(),
   tagFilteredNotes: [],
   isTagFiltering: false,
+  trashedNotes: mockTrashedNotes,
+  onRestoreTrash: fn(),
+  onPurgeTrash: fn(),
+  onPurgeAllTrash: fn(),
 };
 
 export const FileTab: Story = {
@@ -205,6 +210,50 @@ export const TagsTabWithSelection: Story = {
       canvas.getByRole('button', { name: 'Clear tag selection' }),
     );
     expect(args.onClearSelection).toHaveBeenCalled();
+  },
+};
+
+export const TrashTab: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'trash',
+    onSidebarTabChange: fn(),
+  },
+  play: async ({ canvas }) => {
+    expect(canvas.getByText('2 trashed')).toBeTruthy();
+    expect(canvas.getByText('draft idea')).toBeTruthy();
+  },
+};
+
+export const TrashTabEmpty: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'trash',
+    onSidebarTabChange: fn(),
+    trashedNotes: [],
+  },
+  play: async ({ canvas }) => {
+    expect(canvas.getByText('Trash is empty')).toBeTruthy();
+  },
+};
+
+export const TrashTabOperations: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'trash',
+    onSidebarTabChange: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Restore draft idea' }),
+    );
+    expect(args.onRestoreTrash).toHaveBeenCalledWith('note-deleted-recent');
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Purge draft idea' }),
+    );
+    expect(args.onPurgeTrash).toHaveBeenCalledWith('note-deleted-recent');
+    await userEvent.click(canvas.getByRole('button', { name: 'Empty trash' }));
+    expect(args.onPurgeAllTrash).toHaveBeenCalled();
   },
 };
 

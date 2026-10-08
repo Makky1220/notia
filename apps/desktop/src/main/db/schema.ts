@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 /** Current schema version stored in `PRAGMA user_version`. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const MIGRATIONS: string[] = [
   // v1: notes / folders / settings / sync_meta + FTS5 (trigram) on notes.
@@ -99,6 +99,14 @@ const MIGRATIONS: string[] = [
   CREATE INDEX idx_note_tags_note ON note_tags(note_id);
   CREATE INDEX idx_note_tags_tag ON note_tags(tag_id);
   CREATE INDEX idx_note_tags_deleted ON note_tags(deleted_at);
+  `,
+  // v4: purged_at — ゴミ箱からの完全削除（purge）マーカー。
+  // deleted_at（トombstone）が「同期で消えた扱い」なのに対し、purged_at は
+  // 「どの端末・サーバーからも復元不能に消えた」ことを意味する。
+  // 既存行には NULL が入るため、新規・既存どちらの DB でも安全に追加できる。
+  `
+  ALTER TABLE notes ADD COLUMN purged_at INTEGER;
+  ALTER TABLE note_tags ADD COLUMN purged_at INTEGER;
   `,
 ];
 

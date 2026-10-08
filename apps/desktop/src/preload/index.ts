@@ -33,6 +33,10 @@ const api = {
   listNotesByTag: (tagIds: string[]) =>
     ipcRenderer.invoke('tags:list-notes', tagIds),
   searchNotes: (query: string) => ipcRenderer.invoke('notes:search', query),
+  listTrashedNotes: () => ipcRenderer.invoke('trash:list'),
+  restoreTrashedNote: (id: string) => ipcRenderer.invoke('trash:restore', id),
+  purgeTrashedNote: (id: string) => ipcRenderer.invoke('trash:purge', id),
+  purgeAllTrashed: () => ipcRenderer.invoke('trash:purge-all'),
   listDailyNotes: () => ipcRenderer.invoke('daily:list'),
   getOrCreateDailyNote: (dateStr?: string) =>
     ipcRenderer.invoke('daily:get-or-create', dateStr),

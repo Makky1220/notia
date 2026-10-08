@@ -63,7 +63,8 @@ const SYNC_DDL = [
     content TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
-    deleted_at INTEGER
+    deleted_at INTEGER,
+    purged_at INTEGER
   )`,
   `CREATE INDEX IF NOT EXISTS idx_notes_user_updated ON notes(user_id, updated_at)`,
   `CREATE INDEX IF NOT EXISTS idx_notes_user_folder ON notes(user_id, folder_id)`,
@@ -112,19 +113,50 @@ const SYNC_DDL = [
     tag_id TEXT NOT NULL,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
-    deleted_at INTEGER
+    deleted_at INTEGER,
+    purged_at INTEGER
   )`,
   `CREATE INDEX IF NOT EXISTS idx_note_tags_user_updated ON note_tags(user_id, updated_at)`,
   `CREATE INDEX IF NOT EXISTS idx_note_tags_user_note ON note_tags(user_id, note_id)`,
+  // 完全削除の復活防止 ledger。物理削除後も行を残し、purged 済み id への再 push を拒否する。
+  `CREATE TABLE IF NOT EXISTS purged (
+    user_id TEXT NOT NULL,
+    entity TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    purged_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, entity, entity_id)
+  )`,
 ];
 
 export const DDL: string[] = [...AUTH_DDL, ...SYNC_DDL];
+
+/**
+ * 既存 DB（Turso にデータがある）向けの冪等なカラム追加。
+ *
+ * `CREATE TABLE IF NOT EXISTS` は既存テーブルへカラムを足さないため、
+ * デプロイ済みの DB には `ALTER TABLE ... ADD COLUMN` で `purged_at` を足す。
+ * 列の存在を `PRAGMA table_info` で確認してから実行するので何度呼んでも安全。
+ * 新規 DB は上の DDL の CREATE TABLE に列が含まれているため、ここは何もしない。
+ */
+async function ensureColumn(
+  client: Client,
+  table: 'notes' | 'note_tags',
+  column: 'purged_at',
+): Promise<void> {
+  const info = await client.execute(`PRAGMA table_info(${table})`);
+  const exists = info.rows.some((r) => String(r.name) === column);
+  if (!exists) {
+    await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER`);
+  }
+}
 
 /** 冪等スキーマ初期化。Worker の初回リクエスト時に実行される。 */
 export async function ensureSchema(client: Client): Promise<void> {
   for (const statement of DDL) {
     await client.execute(statement);
   }
+  await ensureColumn(client, 'notes', 'purged_at');
+  await ensureColumn(client, 'note_tags', 'purged_at');
 }
 
 // ---- 行の型（同期テーブル。better-auth 側のテーブル定義は db/schema.ts が持つ） ----

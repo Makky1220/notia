@@ -45,6 +45,8 @@ export interface SyncNoteRow {
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
+  /** 完全削除（purge）時刻。設定されると全ての端末・サーバーから「消えた」扱いになる。 */
+  purged_at?: number | null;
 }
 
 export interface SyncTagRow {
@@ -53,6 +55,8 @@ export interface SyncTagRow {
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
+  /** 完全削除（purge）時刻。 */
+  purged_at?: number | null;
 }
 
 /** `id` は `${noteId}:${tagId}` の client 生成複合 id。 */
@@ -63,6 +67,8 @@ export interface SyncNoteTagRow {
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
+  /** 完全削除（purge）時刻。 */
+  purged_at?: number | null;
 }
 
 export interface SyncFolderRow {
@@ -72,6 +78,8 @@ export interface SyncFolderRow {
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
+  /** 完全削除（purge）時刻。 */
+  purged_at?: number | null;
 }
 
 export interface SyncSettingsRow {
@@ -80,6 +88,8 @@ export interface SyncSettingsRow {
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
+  /** 完全削除（purge）時刻。 */
+  purged_at?: number | null;
 }
 
 export type SyncEntityRow =

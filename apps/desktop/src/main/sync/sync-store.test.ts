@@ -14,6 +14,7 @@ import {
   rowSnapshot,
   setSyncMeta,
   shouldApplyRemoteRow,
+  sweepOrphanNoteTags,
 } from './sync-store';
 import { isSyncEntity, SYNC_ENTITIES } from '@note-app/sync-contract';
 import type {
@@ -136,6 +137,22 @@ describe('rowSnapshot', () => {
     expect(rowSnapshot(empty, 'settings', LOCAL_SETTINGS_ID)).toBeNull();
     empty.close();
   });
+
+  it('includes purged_at for purged notes and their note_tags', () => {
+    const note = repo.createNote(db, { title: 'gone' });
+    const tag = repo.createTag(db, 'work');
+    repo.setNoteTags(db, note.id, [tag.id]);
+    repo.deleteNote(db, note.id);
+    repo.purgeNote(db, note.id);
+
+    const snap = rowSnapshot(db, 'note', note.id) as SyncNoteRow;
+    expect(snap.purged_at).not.toBeNull();
+
+    const linkId = `${note.id}:${tag.id}`;
+    const linkSnap = rowSnapshot(db, 'note_tag', linkId);
+    expect(linkSnap).not.toBeNull();
+    expect((linkSnap as { purged_at: number | null }).purged_at).not.toBeNull();
+  });
 });
 
 describe('applyRemoteRow', () => {
@@ -199,6 +216,101 @@ describe('applyRemoteRow', () => {
     applyRemoteRow(db, 'settings', row);
     expect(localSettingsPayload(db)).toMatchObject({ themeId: 'kanagawa' });
     expect(listOutbox(db)).toEqual([]);
+  });
+
+  it('physically deletes a note when a purged row arrives (plus its tags)', () => {
+    const note = repo.createNote(db, { title: 'victim' });
+    const tag = repo.createTag(db, 'work');
+    repo.setNoteTags(db, note.id, [tag.id]);
+    const outboxBefore = listOutbox(db).length;
+
+    const purged = makeNote({
+      id: note.id,
+      title: 'victim',
+      updated_at: Date.now() + 100,
+      deleted_at: Date.now(),
+      purged_at: Date.now() + 100,
+    });
+    applyRemoteRow(db, 'note', purged);
+
+    // 物理削除されて完全に見えなくなる
+    expect(repo.getNote(db, note.id)).toBeNull();
+    expect(
+      db
+        .prepare(`SELECT COUNT(*) AS count FROM notes WHERE id = ?`)
+        .get(note.id) as { count: number },
+    ).toMatchObject({ count: 0 });
+    // 紐づく note_tags も消える
+    expect(repo.getNoteTags(db, note.id)).toHaveLength(0);
+    // pull 適用は outbox を増やさない
+    expect(listOutbox(db)).toHaveLength(outboxBefore);
+  });
+
+  it('physically deletes a note_tag when a purged link arrives', () => {
+    const note = repo.createNote(db, { title: 'n' });
+    const tag = repo.createTag(db, 'work');
+    repo.setNoteTags(db, note.id, [tag.id]);
+    const linkId = `${note.id}:${tag.id}`;
+
+    applyRemoteRow(db, 'note_tag', {
+      id: linkId,
+      note_id: note.id,
+      tag_id: tag.id,
+      created_at: 10,
+      updated_at: 30,
+      deleted_at: 30,
+      purged_at: 40,
+    });
+
+    expect(repo.getNoteTags(db, note.id)).toHaveLength(0);
+    expect(
+      db
+        .prepare(`SELECT COUNT(*) AS count FROM note_tags WHERE id = ?`)
+        .get(linkId) as { count: number },
+    ).toMatchObject({ count: 0 });
+    // ノート本体は残る（リンクだけの purge）
+    expect(repo.getNote(db, note.id)).not.toBeNull();
+  });
+
+  it('keeps non-purged remote rows without wiping purged_at', () => {
+    applyRemoteRow(
+      db,
+      'note',
+      makeNote({ id: 'kept', title: 'kept', updated_at: 300 }),
+    );
+    const row = db
+      .prepare(`SELECT purged_at FROM notes WHERE id = 'kept'`)
+      .get() as { purged_at: null };
+    expect(row.purged_at).toBeNull();
+  });
+});
+
+describe('sweepOrphanNoteTags', () => {
+  let db: DatabaseSync;
+  beforeEach(() => {
+    db = setupDb();
+  });
+  afterEach(() => {
+    db.close();
+  });
+
+  it('removes links whose note is gone or purged, keeping intact ones', () => {
+    const survivor = repo.createNote(db, { title: 'survivor' });
+    const gone = repo.createNote(db, { title: 'gone' });
+    const tag = repo.createTag(db, 'work');
+    repo.setNoteTags(db, survivor.id, [tag.id]);
+    repo.setNoteTags(db, gone.id, [tag.id]);
+
+    // gone を物理削除（purge 相当: 外部からの purged 適用ではなく直接 DELETE）
+    db.prepare(`DELETE FROM notes WHERE id = ?`).run(gone.id);
+    repo.setNoteTags(db, gone.id, []); // リンクは DELETE 後の orphan
+
+    const removed = sweepOrphanNoteTags(db);
+    expect(removed).toBeGreaterThanOrEqual(1);
+    expect(repo.getNoteTags(db, survivor.id).map((t) => t.id)).toEqual([
+      tag.id,
+    ]);
+    expect(repo.getNoteTags(db, gone.id)).toHaveLength(0);
   });
 });
 

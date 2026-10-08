@@ -3,10 +3,24 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { migrate, SCHEMA_VERSION } from './schema';
 
-/** Rebuild the v2 shape: drop the v3 tables and rewind `user_version`. */
+/** Rebuild the v2 shape: drop the v3 tables, restore `notes` to its
+ * pre-v4 shape (SQLite は ALTER TABLE DROP COLUMN に非対応), and rewind
+ * `user_version`. */
 function rewindToV2(db: DatabaseSync): void {
   db.exec('DROP TABLE IF EXISTS note_tags');
   db.exec('DROP TABLE IF EXISTS tags');
+  db.exec('DROP TABLE notes');
+  db.exec(`CREATE TABLE notes (
+    id         TEXT PRIMARY KEY,
+    folder_id  TEXT,
+    title      TEXT NOT NULL,
+    content    TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  )`);
+  db.exec('CREATE INDEX idx_notes_folder ON notes(folder_id)');
+  db.exec('CREATE INDEX idx_notes_deleted ON notes(deleted_at)');
   db.exec('PRAGMA user_version = 2');
 }
 
@@ -62,6 +76,77 @@ describe('migrate', () => {
       name: string;
     };
     expect(row.name).toBe('work');
+    db.close();
+  });
+
+  /** Rebuild the v3 shape: drop the v4 columns and rewind `user_version`. */
+  function rewindToV3(db: DatabaseSync): void {
+    // SQLite は ALTER TABLE DROP COLUMN に非対応のため、v4 列を消すには
+    // テーブル再作成が必要。テスト用の v3 形状へ戻す。
+    db.exec('PRAGMA user_version = 3');
+    db.exec(`CREATE TABLE notes_v3 (
+      id         TEXT PRIMARY KEY,
+      folder_id  TEXT,
+      title      TEXT NOT NULL,
+      content    TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      deleted_at INTEGER
+    )`);
+    db.exec(`INSERT INTO notes_v3 (id, folder_id, title, content, created_at, updated_at, deleted_at)
+             SELECT id, folder_id, title, content, created_at, updated_at, deleted_at FROM notes`);
+    db.exec('DROP TABLE notes');
+    db.exec('ALTER TABLE notes_v3 RENAME TO notes');
+
+    db.exec(`CREATE TABLE note_tags_v3 (
+      id         TEXT PRIMARY KEY,
+      note_id    TEXT NOT NULL,
+      tag_id     TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      deleted_at INTEGER
+    )`);
+    db.exec(`INSERT INTO note_tags_v3 (id, note_id, tag_id, created_at, updated_at, deleted_at)
+             SELECT id, note_id, tag_id, created_at, updated_at, deleted_at FROM note_tags`);
+    db.exec('DROP TABLE note_tags');
+    db.exec('ALTER TABLE note_tags_v3 RENAME TO note_tags');
+  }
+
+  it('adds purged_at columns to notes and note_tags when upgrading a v3 database', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db);
+    rewindToV3(db);
+
+    db.prepare(
+      `INSERT INTO notes (id, folder_id, title, content, created_at, updated_at, deleted_at)
+       VALUES ('n1', NULL, 'kept', 'body', 1, 2, NULL)`,
+    ).run();
+
+    migrate(db);
+
+    const version = db.prepare('PRAGMA user_version').get() as {
+      user_version: number;
+    };
+    expect(version.user_version).toBe(SCHEMA_VERSION);
+
+    const cols = (
+      db.prepare(`PRAGMA table_info(notes)`).all() as unknown as {
+        name: string;
+      }[]
+    ).map((c) => c.name);
+    expect(cols).toContain('purged_at');
+
+    const tagCols = (
+      db.prepare(`PRAGMA table_info(note_tags)`).all() as unknown as {
+        name: string;
+      }[]
+    ).map((c) => c.name);
+    expect(tagCols).toContain('purged_at');
+
+    const note = db
+      .prepare('SELECT title, content, purged_at FROM notes WHERE id = ?')
+      .get('n1') as { title: string; content: string; purged_at: null };
+    expect(note).toEqual({ title: 'kept', content: 'body', purged_at: null });
     db.close();
   });
 });

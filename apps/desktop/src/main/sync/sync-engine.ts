@@ -24,6 +24,7 @@ import {
   rowSnapshot,
   setSyncMeta,
   shouldApplyRemoteRow,
+  sweepOrphanNoteTags,
   type OutboxEntry,
 } from './sync-store';
 
@@ -213,28 +214,52 @@ export class SyncEngine {
   private async pullInternal(): Promise<void> {
     const cookie = getRequestCookie();
     if (!cookie) return;
-    const since = Number(getSyncMeta(this.db, META_SERVER_SEQ) ?? '0') || 0;
-    const res = await fetch(`${AUTH_BASE_URL}/api/sync/pull?since=${since}`, {
-      headers: { cookie, accept: 'application/json' },
-    });
-    if (res.status === 401) {
-      this.onUnauthorized();
-      return;
+    let since = Number(getSyncMeta(this.db, META_SERVER_SEQ) ?? '0') || 0;
+
+    const noteIds: string[] = [];
+    let settingsChanged = false;
+    let tagsChanged = false;
+    const tagNoteIds: string[] = [];
+
+    // サーバーの pull 窓（LIMIT 1000）を超えるバックログを取りこぼさないよう、
+    // 1 ページが満杯の間 since を進めて再取得する。
+    // 上限を設け、since が進まない異常時は打ち切る。
+    const MAX_PULL_PAGES = 100;
+    for (let page = 0; page < MAX_PULL_PAGES; page += 1) {
+      const res = await fetch(`${AUTH_BASE_URL}/api/sync/pull?since=${since}`, {
+        headers: { cookie, accept: 'application/json' },
+      });
+      if (res.status === 401) {
+        this.onUnauthorized();
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(`sync pull failed: HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as PullResponse;
+
+      const changed = this.applyChanges(data.changes);
+      noteIds.push(...changed.noteIds);
+      settingsChanged ||= changed.settingsChanged;
+      tagsChanged ||= changed.tagsChanged;
+      tagNoteIds.push(...changed.tagNoteIds);
+
+      if (data.nextSeq <= since) break; // カーソルが進まない＝異常打ち切り
+      since = data.nextSeq;
+      if (data.changes.length < 1000) break; // 最終ページ
     }
-    if (!res.ok) {
-      throw new Error(`sync pull failed: HTTP ${res.status}`);
+
+    setSyncMeta(this.db, META_SERVER_SEQ, String(since));
+    // purge により参照先 note が消えた note_tags を掃除する（軽量）。
+    sweepOrphanNoteTags(this.db);
+    if (noteIds.length > 0) {
+      broadcast('sync:notes-changed', noteIds);
     }
-    const data = (await res.json()) as PullResponse;
-    const changed = this.applyChanges(data.changes);
-    setSyncMeta(this.db, META_SERVER_SEQ, String(data.nextSeq));
-    if (changed.noteIds.length > 0) {
-      broadcast('sync:notes-changed', changed.noteIds);
-    }
-    if (changed.settingsChanged) {
+    if (settingsChanged) {
       broadcast('sync:settings-changed', localSettingsPayload(this.db));
     }
-    if (changed.tagsChanged) {
-      broadcast('sync:tags-changed', { noteIds: changed.tagNoteIds });
+    if (tagsChanged) {
+      broadcast('sync:tags-changed', { noteIds: tagNoteIds });
     }
     await this.refreshAccount(cookie);
   }
@@ -278,13 +303,10 @@ export class SyncEngine {
       applyRemoteRow(this.db, rejected.entity, rejected.row);
     }
     clearOutbox(this.db, queued);
-
-    const nextSeq = Number(getSyncMeta(this.db, META_SERVER_SEQ) ?? '0') || 0;
-    setSyncMeta(
-      this.db,
-      META_SERVER_SEQ,
-      String(Math.max(nextSeq, data.serverSeq)),
-    );
+    // NOTE: push は META_SERVER_SEQ を進めない。カーソルを進めるのは pull だけ。
+    // かつて `Math.max(nextSeq, data.serverSeq)` で進めていたが、pull と push の
+    // 間に他端末が書いた変更を取りこぼす原因だったため廃止した。
+    // push 直後の自分の変更は次回 pull で LWW 再適用される（冪等）。
     await this.refreshAccount(cookie);
   }
 

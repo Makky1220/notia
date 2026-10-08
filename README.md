@@ -10,6 +10,15 @@ Electron 製の Markdown ノートアプリ。ノートはローカル SQLite（
 - 設定（theme / font / plugin / keymap）はユーザー設定行（`settings` テーブルの `local` 行）に保存され、JSON ファイルは使われません
 - 旧 vault（.md 直書き）からの自動移行は行いません。サイドバー下部のインポートボタンから Markdown フォルダを手動インポートできます（エクスポートも同様）
 - 日次ノートは `daily/YYYY-MM-DD` として DB 内フォルダに作成されます（カレンダータブから操作）
+- 削除したノートは **ゴミ箱**（サイドバー 4 つ目の「ゴミ箱」タブ）に移ります。ゴミ箱では一覧（タイトル + 削除日時）・**復元**・**完全削除（purge）**・**空にする**ができます。purge は復元不能で、`purged_at` が立って全端末・サーバーから消えます（下記同期参照）。
+
+## Trash（ゴミ箱）
+
+- ソフト削除（`deleted_at` が立ち、ゴミ箱に現れる）と完全削除（`purged_at` が立ち、どこからも復元不能になる）の 2 段階です
+- ゴミ箱一覧は「削除済みかつ purged でない」ノートだけを表示します。復元はゴミ箱から通常一覧へ戻し、他端末へ同期で伝搬します
+- 完全削除・空にするは確認ダイアログ付きです。purge 時にそのノートの `note_tags` もまとめて purged / 削除されるため孤児化しません
+- **retention**: purge した行の物理削除は retention 後に遅延実行されます。既定 30 日で、設定の `trash.retentionDays` があればそれが優先されます。クライアントは起動時に、サーバーは `scheduled` cron（毎日 03:00 UTC）で sweep します
+- 非目標: フォルダ単位のゴミ箱・復元 / ゴミ箱内での編集・プレビュー / バージョン履歴・差分 UI
 
 ## Tags
 
@@ -29,6 +38,8 @@ Electron 製の Markdown ノートアプリ。ノートはローカル SQLite（
 - **トリガー**: ローカル変更は 2.5 秒 debounce で push、起動時・ウィンドウフォーカス時・ログイン時に pull（30 秒 throttle）。オフライン時は exponential backoff（最大 60 秒）で再試行します
 - **設定の同期**: アカウントに紐づく設定行も同期されます（theme / keymap / font / plugin）。別端末の変更が当てられた場合、UI が即時反映されます
 - **同期エンティティ**: `note` / `folder` / `settings` / `tag` / `note_tag` の 5 種。タグとノートの関連付けは `tag` と `note_tag` の独立した 2 エンティティとして push / pull されます
+- **完全削除の同期**: purge した行は purged 状態のまま push され、サーバーは `purged` ledger に記録して受領します。他端末は pull で purged 行を受け取りローカルから物理削除します。サーバーは retention 経過後に物理削除し、その後も ledger を残して古い端末からの再 push（復活）を拒否します。purged 行同士の再 push は `purged_at` が単調（同じか以後の時刻）な場合のみ受領されるため、purge 時刻が後退しません
+- **pull の取りこぼし対策**: サーバーの pull 窓（LIMIT 1000）を超えるバックログは、クライアントが窓が満杯の間 `since` を進めて再取得するループで全量適用します
 - **タグの反映**: 別端末のタグ変更・関連付け変更も通常の pull 経路で届き、`sync:tags-changed` で通知されてタグ一覧・エディタのチップ・選択中のフィルタ結果が更新されます
 - **デプロイ順序**: サーバーに依存するため **Worker を先にデプロイ** してからクライアントをリリースしてください。クライアントを先にすると、旧 Worker は知らないエンティティ（`tag` / `note_tag`）の行を黙って捨てます。現在はサーバーが未知エンティティを `UnknownEntityError`（HTTP 400）で明示的に拒否するため、クライアント側は outbox を保ったまま失敗し、リトライで取りこぼしません
 
@@ -64,7 +75,7 @@ pnpm reset-password you@example.com
 Turso の接続情報が用意され次第、以下を実施する必要があります。
 
 - Email+Password ログイン → セッション永続化（アプリ再起動後もログイン状態）
-- 2 端末間の push / pull 収束（更新日時 LWW・ソフトデリート・設定同期）
+- 2 端末間の push / pull 収束（更新日時 LWW・ソフトデリート・完全削除（purge）/ 復元・設定同期）
 
 > **2026-09-24 追記**: バックエンド側のサインイン E2E は実 Turso に対して確認済み（`scripts/create-user.ts` 相当の挿入 → 正しいパスワードで `POST /api/auth/sign-in/email` が 200 / 誤パスワードは 401）。アプリ UI からのログインと再起動後のセッション永続化は引き続き未実施です。
 
@@ -105,7 +116,7 @@ pnpm + Turbo monorepo (`apps/*`, `packages/*`).
 
 - `apps/desktop/src/main/` — Electron メインプロセス（SQLite repositories、IPC ハンドラ、Markdown import/export、同期エンジン `sync/`）
 - `apps/desktop/src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
-- `apps/desktop/src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / SettingsModal / AccountMenu / AuthModal）
+- `apps/desktop/src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / TrashList / SettingsModal / AccountMenu / AuthModal）
 - `apps/backend/` — Cloudflare Workers 同期 API + 認証（Better Auth Email+Password + Hono + Turso）
 - `packages/sync-contract/` — desktop ↔ backend 共有の同期ワイヤ型（`@note-app/sync-contract`）
 - `packages/keymap/` — キーマップ純関数（`@note-app/keymap`）

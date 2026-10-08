@@ -83,6 +83,16 @@ export interface ExportSummary {
   errors: string[];
 }
 
+/** ゴミ箱一覧のノート（削除済みかつ purged でないもの）。 */
+export interface TrashedNote {
+  id: string;
+  folderId: string | null;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number;
+}
+
 export type ViewMode = 'editor' | 'split' | 'preview';
 
 export interface SettingsFont {
@@ -91,11 +101,16 @@ export interface SettingsFont {
   size: number;
 }
 
+export interface SettingsTrash {
+  retentionDays: number;
+}
+
 export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
   fontSettings: SettingsFont;
   keymap: Record<string, string>;
+  trash: SettingsTrash;
 }
 
 // ---- sync (M2.3) ----
@@ -162,6 +177,10 @@ declare global {
       setNoteTags: (noteId: string, tagIds: string[]) => Promise<Tag[]>;
       listNotesByTag: (tagIds: string[]) => Promise<NoteMeta[]>;
       searchNotes: (query: string) => Promise<SearchResult[]>;
+      listTrashedNotes: () => Promise<TrashedNote[]>;
+      restoreTrashedNote: (id: string) => Promise<Note | null>;
+      purgeTrashedNote: (id: string) => Promise<boolean>;
+      purgeAllTrashed: () => Promise<number>;
       listDailyNotes: () => Promise<string[]>;
       getOrCreateDailyNote: (dateStr?: string) => Promise<{
         note: Note;

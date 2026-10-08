@@ -7,16 +7,23 @@ export interface FontSettings {
   size: number;
 }
 
+export interface TrashSettings {
+  /** ゴミ箱 retention（日）。`deleted_at` からこの日数を超えたら自動 purge。 */
+  retentionDays: number;
+}
+
 export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
   fontSettings: FontSettings;
   /** Keymap overrides: action id → canonical combo (defaults are not stored). */
   keymap: Record<string, string>;
+  trash: TrashSettings;
 }
 
 export const MIN_FONT_SIZE = 6;
 export const MAX_FONT_SIZE = 120;
+export const DEFAULT_TRASH_RETENTION_DAYS = 30;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   themeId: 'default-dark',
@@ -27,6 +34,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
     size: 14,
   },
   keymap: {},
+  trash: {
+    retentionDays: DEFAULT_TRASH_RETENTION_DAYS,
+  },
 };
 
 function sanitizeFontName(value: unknown, fallback: string): string {
@@ -71,6 +81,22 @@ function mergeKeymap(value: unknown): Record<string, string> {
   return result;
 }
 
+function sanitizeRetentionDays(value: unknown): number {
+  const days = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(days) || days <= 0) {
+    return DEFAULT_TRASH_RETENTION_DAYS;
+  }
+  return Math.round(days);
+}
+
+function mergeTrashSettings(value: unknown): TrashSettings {
+  const raw =
+    typeof value === 'object' && value !== null
+      ? (value as Record<string, unknown>)
+      : {};
+  return { retentionDays: sanitizeRetentionDays(raw.retentionDays) };
+}
+
 export function mergeSettings(value: unknown): AppSettings {
   const raw =
     typeof value === 'object' && value !== null
@@ -82,5 +108,6 @@ export function mergeSettings(value: unknown): AppSettings {
     disabledPlugins: mergeStringArray(raw.disabledPlugins),
     fontSettings: mergeFontSettings(raw.fontSettings),
     keymap: mergeKeymap(raw.keymap),
+    trash: mergeTrashSettings(raw.trash),
   };
 }

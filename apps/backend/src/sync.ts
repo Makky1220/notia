@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, getTableColumns, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, getTableColumns, lte, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 
 import type { Auth } from './auth';
@@ -8,6 +8,7 @@ import {
   folders,
   notes,
   note_tags,
+  purged,
   settings,
   tags,
 } from './db/schema';
@@ -42,11 +43,26 @@ export interface SyncBindings {
  * LWW（Last-Write-Wins）判定。
  * 受信行の updated_at が既存行以上なら受信側が勝つ。
  * 同一時刻は push 側（incoming）勝ちで安定させる。
+ *
+ * note / note_tag の `purged_at` には「purged 優先」ルールを適用する:
+ * - 既存行が purged なら、purged でない行（古い端末の復活試行）はタイムスタンプに関わらず
+ *   purged 側が勝つ。物理削除後は `purged` ledger が同じ役割を担う。
+ * - 受信行が purged なら、完全削除の意思を尊重して受領する（既存が新しい live 行でも
+ *   purged が勝つ）。purge が最初の push で必ずサーバーへ届くようにする。
+ * - 既存・受信がともに purged のときは `purged_at` の単調性を守る（受信が同じか以後の
+ *   時刻を持つ場合のみ受領する）。背後の日時を持った再 push で purge 時刻が後退して
+ *   retention 起点がずれないようにする。
  */
 export function lwwOursWins<T extends { updated_at: number }>(
   incoming: T,
   existing: T | null,
 ): boolean {
+  const incomingPurged = (incoming as { purged_at?: number | null }).purged_at;
+  const existingPurged =
+    (existing as { purged_at?: number | null } | null)?.purged_at ?? null;
+  if (existingPurged != null)
+    return incomingPurged != null && incomingPurged >= existingPurged;
+  if (incomingPurged != null) return true;
   return !existing || incoming.updated_at >= existing.updated_at;
 }
 
@@ -188,6 +204,7 @@ const STORES: Record<Entity, EntityStore> = {
           created_at: r.created_at,
           updated_at: r.updated_at,
           deleted_at: nullable(r.deleted_at),
+          purged_at: nullable(r.purged_at),
         })
         .onConflictDoUpdate({
           target: notes.id,
@@ -198,6 +215,7 @@ const STORES: Record<Entity, EntityStore> = {
             created_at: r.created_at,
             updated_at: r.updated_at,
             deleted_at: nullable(r.deleted_at),
+            purged_at: nullable(r.purged_at),
           },
           where: sql`${notes.user_id} = excluded.user_id`,
         });
@@ -319,6 +337,7 @@ const STORES: Record<Entity, EntityStore> = {
           created_at: r.created_at,
           updated_at: r.updated_at,
           deleted_at: nullable(r.deleted_at),
+          purged_at: nullable(r.purged_at),
         })
         .onConflictDoUpdate({
           target: note_tags.id,
@@ -328,6 +347,7 @@ const STORES: Record<Entity, EntityStore> = {
             created_at: r.created_at,
             updated_at: r.updated_at,
             deleted_at: nullable(r.deleted_at),
+            purged_at: nullable(r.purged_at),
           },
           where: sql`${note_tags.user_id} = excluded.user_id`,
         });
@@ -387,6 +407,50 @@ function storeFor(entity: Entity): EntityStore {
   return STORES[entity] ?? unknownEntity(entity as never);
 }
 
+/** purge が可能な entity（契約型には全 entity が持つが、現状 note / note_tag のみ扱う）。 */
+const PURGED_ENTITIES: readonly Entity[] = ['note', 'note_tag'];
+
+/**
+ * 完全削除の復活防止 ledger。purged 済み id へ「purged でない行」を再 push しようとする
+ * 古い端末を拒否するための記録。物理削除後も行は残る。
+ */
+async function findPurged(
+  db: Db,
+  userId: string,
+  entity: Entity,
+  entity_id: string,
+): Promise<{ purged_at: number } | null> {
+  const rows = await db
+    .select({ purged_at: purged.purged_at })
+    .from(purged)
+    .where(
+      and(
+        eq(purged.user_id, userId),
+        eq(purged.entity, entity),
+        eq(purged.entity_id, entity_id),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** purge の受領（または再受領）を ledger に記録する。 */
+async function upsertPurged(
+  db: Db,
+  userId: string,
+  entity: Entity,
+  entity_id: string,
+  purged_at: number,
+): Promise<void> {
+  await db
+    .insert(purged)
+    .values({ user_id: userId, entity, entity_id, purged_at })
+    .onConflictDoUpdate({
+      target: [purged.user_id, purged.entity, purged.entity_id],
+      set: { purged_at },
+    });
+}
+
 async function maxSeq(db: Db, userId: string): Promise<number> {
   const rows = await db
     .select({ seq: changes.seq })
@@ -425,9 +489,33 @@ export async function pushChanges(
       if (owner !== null && owner !== userId) continue;
     }
 
+    const rowPurgedAt =
+      (send.row as { purged_at?: number | null }).purged_at ?? null;
+
+    // 復活防止: purged ledger に載っている id へ「purged でない行」を再 push されたら
+    // 受け取らない（silent skip）。クライアントは push 成功で outbox を消費し、
+    // 真実は次回 pull の purged change / rejected 行で収束する。
+    if (
+      PURGED_ENTITIES.includes(send.entity) &&
+      (await findPurged(turso.db, userId, send.entity, send.row.id))
+    ) {
+      if (rowPurgedAt == null) continue;
+      // purged 行の再送は通常の LWW 経路で冪等に upsert・ledger を再 upsert する。
+    }
+
     const existing = await store.find(turso.db, userId, send.row.id);
     if (lwwOursWins(send.row, existing)) {
       await store.upsert(turso.db, userId, send.row);
+      // 完全削除の受領を ledger に記録し、物理削除後もこの id の再 push を拒否する。
+      if (rowPurgedAt != null && PURGED_ENTITIES.includes(send.entity)) {
+        await upsertPurged(
+          turso.db,
+          userId,
+          send.entity,
+          send.row.id,
+          rowPurgedAt,
+        );
+      }
       // payload は従来どおり送信行のそのままの JSON（snake_case・user_id なし）。
       // created_at は SQL 側の既定値 `(unixepoch() * 1000)` に任せる。
       await turso.db.insert(changes).values({
@@ -471,6 +559,83 @@ export async function pullChanges(
   }));
   const nextSeq = list.length > 0 ? list[list.length - 1]!.seq : since;
   return { changes: list, nextSeq };
+}
+
+/** ゴミ箱 retention の既定値（日）。サーバー側の scheduled バッチとクライアント既定値で一致させる。 */
+export const DEFAULT_TRASH_RETENTION_DAYS = 30;
+
+const DAY_MS = 86_400_000;
+
+/** settings (user_id, id='local') の `data.trash.retentionDays` を読む。不正値 / 無ければ既定 30。 */
+async function retentionForUser(db: Db, userId: string): Promise<number> {
+  const rows = await db
+    .select({ data: settings.data })
+    .from(settings)
+    .where(and(eq(settings.user_id, userId), eq(settings.id, 'local')))
+    .limit(1);
+  const data = rows[0]?.data;
+  if (!data) return DEFAULT_TRASH_RETENTION_DAYS;
+  try {
+    const days = Number(
+      (JSON.parse(data) as { trash?: { retentionDays?: unknown } })?.trash
+        ?.retentionDays,
+    );
+    if (Number.isFinite(days) && days > 0) return Math.round(days);
+  } catch {
+    // 壊れた settings JSON は既定値にフォールバックする。
+  }
+  return DEFAULT_TRASH_RETENTION_DAYS;
+}
+
+/**
+ * retention を過ぎた purged 行を物理削除しストレージを解放する（scheduled cron 用）。
+ *
+ * - purge の受領時に upsert されている `purged` ledger は物理削除後も残す
+ *   （古い端末の再 push 拒否に使い続けるため）。
+ * - 削除対象は「ユーザーごとの retention 設定期間を過ぎた purged notes」と、
+ *   それに紐づく / 孤児化した note_tags 行（クライアント側の孤児 sweep と同条件）。
+ * - 返り値は削除した行数の合計（logging 用）。
+ *
+ * 引数 `now` はテストで時刻を固定するためのもの。
+ */
+export async function sweepPurgedRows(
+  turso: TursoDb,
+  now = Date.now(),
+): Promise<number> {
+  const users = await turso.db
+    .selectDistinct({ user_id: notes.user_id })
+    .from(notes)
+    .where(sql`${notes.purged_at} IS NOT NULL`);
+
+  let total = 0;
+  for (const { user_id } of users) {
+    const retentionDays = await retentionForUser(turso.db, user_id);
+    const cutoff = now - retentionDays * DAY_MS;
+
+    const deletedNotes = await turso.db
+      .delete(notes)
+      .where(
+        and(
+          eq(notes.user_id, user_id),
+          sql`${notes.purged_at} IS NOT NULL`,
+          lte(notes.purged_at, cutoff),
+        ),
+      );
+    total += deletedNotes.rowsAffected;
+
+    // purged / 物理削除済みの note に紐づく note_tags もまとめて消す。
+    // 条件はクライアントの孤児 sweep と同じ「清い note（purged_at IS NULL）に属さない行」。
+    const deletedLinks = await turso.db.delete(note_tags).where(
+      and(
+        eq(note_tags.user_id, user_id),
+        sql`${note_tags.purged_at} IS NOT NULL
+              OR ${note_tags.note_id} NOT IN
+                (SELECT id FROM notes WHERE user_id = ${user_id} AND purged_at IS NULL)`,
+      ),
+    );
+    total += deletedLinks.rowsAffected;
+  }
+  return total;
 }
 
 async function requireUserId(

@@ -7,6 +7,7 @@ import {
   SquarePen,
   FolderPlus,
   Tag as TagIcon,
+  Trash2,
   X,
   FolderOpen,
   FileText,
@@ -18,11 +19,13 @@ import {
   type NoteMeta,
   type SearchResult,
   type Tag,
+  type TrashedNote,
   type TreeItem,
 } from '#preload/index.d';
 import { displayNoteTitle } from '../../../lib/note-title';
 import { TreeItem as TreeItemView } from '../TreeItem';
 import { TagList } from '../TagList';
+import { TrashList } from '../TrashList';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { DailyCalendar } from '../../calendar/DailyCalendar';
 import { Button } from '../../ui/Button';
@@ -42,8 +45,8 @@ function noteMetaToTreeItem(note: NoteMeta): TreeItem {
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  sidebarTab: 'file' | 'calendar' | 'tags';
-  onSidebarTabChange: (tab: 'file' | 'calendar' | 'tags') => void;
+  sidebarTab: 'file' | 'calendar' | 'tags' | 'trash';
+  onSidebarTabChange: (tab: 'file' | 'calendar' | 'tags' | 'trash') => void;
   tree: TreeItem[];
   selectedNote: NoteMeta | null;
   onSelectNote: (note: TreeItem) => void;
@@ -74,6 +77,10 @@ interface Props {
   onClearSelection: () => void;
   tagFilteredNotes: NoteMeta[];
   isTagFiltering: boolean;
+  trashedNotes: TrashedNote[];
+  onRestoreTrash: (id: string) => void;
+  onPurgeTrash: (id: string) => void;
+  onPurgeAllTrash: () => void;
 }
 
 export const NoteSidebar = ({
@@ -111,6 +118,10 @@ export const NoteSidebar = ({
   onClearSelection,
   tagFilteredNotes,
   isTagFiltering,
+  trashedNotes,
+  onRestoreTrash,
+  onPurgeTrash,
+  onPurgeAllTrash,
 }: Props) => {
   const [contextMenu, setContextMenu] = useState<{
     position: { x: number; y: number };
@@ -181,6 +192,18 @@ export const NoteSidebar = ({
               }`}
             >
               <TagIcon size={14} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onSidebarTabChange('trash')}
+              className={`rounded-none ${
+                sidebarTab === 'trash'
+                  ? 'text-app-accent border-b-2 border-app-accent'
+                  : ''
+              }`}
+            >
+              <Trash2 size={14} />
             </Button>
           </div>
         </div>
@@ -367,6 +390,17 @@ export const NoteSidebar = ({
               onRenameTag={onRenameTag}
               onDeleteTag={onDeleteTag}
               onClearSelection={onClearSelection}
+            />
+          </div>
+        )}
+
+        {sidebarTab === 'trash' && (
+          <div className="min-w-[16rem] flex-1 overflow-y-auto">
+            <TrashList
+              notes={trashedNotes}
+              onRestore={onRestoreTrash}
+              onPurge={onPurgeTrash}
+              onPurgeAll={onPurgeAllTrash}
             />
           </div>
         )}
