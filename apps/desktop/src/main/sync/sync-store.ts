@@ -81,7 +81,8 @@ export function rowSnapshot(
   if (entity === 'note') {
     const row = db
       .prepare(
-        `SELECT id, folder_id, title, content, created_at, updated_at, deleted_at
+        `SELECT id, folder_id, title, content, created_at, updated_at,
+                deleted_at, purged_at
          FROM notes WHERE id = ?`,
       )
       .get(id) as SyncNoteRow | undefined;
@@ -108,7 +109,7 @@ export function rowSnapshot(
   if (entity === 'note_tag') {
     const row = db
       .prepare(
-        `SELECT id, note_id, tag_id, created_at, updated_at, deleted_at
+        `SELECT id, note_id, tag_id, created_at, updated_at, deleted_at, purged_at
          FROM note_tags WHERE id = ?`,
       )
       .get(id) as SyncNoteTagRow | undefined;
@@ -188,6 +189,8 @@ export function shouldApplyRemoteRow(
 /**
  * リモート行のローカル適用。直接 SQL のみ（outbox には入れない）。
  * 削除行 (deleted_at あり) も同じく upsert して保持し、クエリ側で隠す。
+ * `purged_at` が立っている行（または紐づく note が purged の note_tags）は
+ * 物理削除する — 復元不能に消えたことを全端末へ伝搬する。
  */
 export function applyRemoteRow(
   db: DatabaseSync,
@@ -196,17 +199,23 @@ export function applyRemoteRow(
 ): void {
   if (entity === 'note') {
     const r = row as SyncNoteRow;
+    if (r.purged_at != null) {
+      db.prepare(`DELETE FROM notes WHERE id = ?`).run(r.id);
+      db.prepare(`DELETE FROM note_tags WHERE note_id = ?`).run(r.id);
+      return;
+    }
     db.prepare(
       `INSERT INTO notes
-         (id, folder_id, title, content, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+         (id, folder_id, title, content, created_at, updated_at, deleted_at, purged_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          folder_id = excluded.folder_id,
          title = excluded.title,
          content = excluded.content,
          created_at = excluded.created_at,
          updated_at = excluded.updated_at,
-         deleted_at = excluded.deleted_at`,
+         deleted_at = excluded.deleted_at,
+         purged_at = excluded.purged_at`,
     ).run(
       r.id,
       r.folder_id,
@@ -215,6 +224,7 @@ export function applyRemoteRow(
       r.created_at,
       r.updated_at,
       r.deleted_at,
+      r.purged_at ?? null,
     );
     return;
   }
@@ -248,17 +258,30 @@ export function applyRemoteRow(
   }
   if (entity === 'note_tag') {
     const r = row as SyncNoteTagRow;
+    if (r.purged_at != null) {
+      db.prepare(`DELETE FROM note_tags WHERE id = ?`).run(r.id);
+      return;
+    }
     db.prepare(
       `INSERT INTO note_tags
-         (id, note_id, tag_id, created_at, updated_at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?)
+         (id, note_id, tag_id, created_at, updated_at, deleted_at, purged_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          note_id = excluded.note_id,
          tag_id = excluded.tag_id,
          created_at = excluded.created_at,
          updated_at = excluded.updated_at,
-         deleted_at = excluded.deleted_at`,
-    ).run(r.id, r.note_id, r.tag_id, r.created_at, r.updated_at, r.deleted_at);
+         deleted_at = excluded.deleted_at,
+         purged_at = excluded.purged_at`,
+    ).run(
+      r.id,
+      r.note_id,
+      r.tag_id,
+      r.created_at,
+      r.updated_at,
+      r.deleted_at,
+      r.purged_at ?? null,
+    );
     return;
   }
   if (entity === 'settings') {
@@ -292,4 +315,19 @@ export function localSettingsPayload(
   } catch {
     return {};
   }
+}
+
+/**
+ * 孤児 note_tags の掃除。紐づく note が存在しない、または purged 済みの
+ * 行を削除する。同期適用後 or 一定間隔で呼ぶ軽量スイープ。
+ * 処理した行数を返す。
+ */
+export function sweepOrphanNoteTags(db: DatabaseSync): number {
+  const result = db
+    .prepare(
+      `DELETE FROM note_tags
+       WHERE note_id NOT IN (SELECT id FROM notes WHERE purged_at IS NULL)`,
+    )
+    .run();
+  return Number(result.changes);
 }
