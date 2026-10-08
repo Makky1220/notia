@@ -3,6 +3,7 @@ import type {
   NoteMeta,
   SearchResult,
   Tag,
+  TrashedNote,
   TreeItem,
 } from '#preload/index.d';
 
@@ -133,6 +134,26 @@ export const mockTagFilteredNotes: NoteMeta[] = [
     title: 'README',
     folderId: null,
     updatedAt: 4,
+  },
+];
+
+/** ゴミ箱一覧（`trash:list` の戻り値）。削除日時の降順。 */
+export const mockTrashedNotes: TrashedNote[] = [
+  {
+    id: 'note-deleted-recent',
+    title: 'draft idea',
+    folderId: 'folder-ideas',
+    createdAt: 100,
+    updatedAt: 200,
+    deletedAt: 300,
+  },
+  {
+    id: 'note-deleted-untitled',
+    title: '',
+    folderId: null,
+    createdAt: 90,
+    updatedAt: 150,
+    deletedAt: 250,
   },
 ];
 
