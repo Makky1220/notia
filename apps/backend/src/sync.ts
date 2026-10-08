@@ -49,6 +49,9 @@ export interface SyncBindings {
  *   purged 側が勝つ。物理削除後は `purged` ledger が同じ役割を担う。
  * - 受信行が purged なら、完全削除の意思を尊重して受領する（既存が新しい live 行でも
  *   purged が勝つ）。purge が最初の push で必ずサーバーへ届くようにする。
+ * - 既存・受信がともに purged のときは `purged_at` の単調性を守る（受信が同じか以後の
+ *   時刻を持つ場合のみ受領する）。背後の日時を持った再 push で purge 時刻が後退して
+ *   retention 起点がずれないようにする。
  */
 export function lwwOursWins<T extends { updated_at: number }>(
   incoming: T,
@@ -57,7 +60,8 @@ export function lwwOursWins<T extends { updated_at: number }>(
   const incomingPurged = (incoming as { purged_at?: number | null }).purged_at;
   const existingPurged =
     (existing as { purged_at?: number | null } | null)?.purged_at ?? null;
-  if (existingPurged != null) return incomingPurged != null;
+  if (existingPurged != null)
+    return incomingPurged != null && incomingPurged >= existingPurged;
   if (incomingPurged != null) return true;
   return !existing || incoming.updated_at >= existing.updated_at;
 }
@@ -576,7 +580,7 @@ async function retentionForUser(db: Db, userId: string): Promise<number> {
       (JSON.parse(data) as { trash?: { retentionDays?: unknown } })?.trash
         ?.retentionDays,
     );
-    if (Number.isFinite(days) && days > 0) return days;
+    if (Number.isFinite(days) && days > 0) return Math.round(days);
   } catch {
     // 壊れた settings JSON は既定値にフォールバックする。
   }

@@ -27,4 +27,22 @@ describe('lwwOursWins (LWW / updated_at 勝ち)', () => {
     const accepted = lwwOursWins(clientPushesOlder.row, serverHas);
     expect(accepted).toBe(false);
   });
+
+  it('既存が purged のとき、incoming も purged で新しい purged_at なら受領する', () => {
+    const incoming = { id: 'n1', updated_at: 1500, purged_at: 2000 };
+    const existing = { id: 'n1', updated_at: 1000, purged_at: 1500 };
+    expect(lwwOursWins(incoming, existing)).toBe(true);
+  });
+
+  it('既存が purged のとき、incoming の purged_at が古ければ受領しない（単調性）', () => {
+    const incoming = { id: 'n1', updated_at: 1500, purged_at: 1000 };
+    const existing = { id: 'n1', updated_at: 1000, purged_at: 2000 };
+    expect(lwwOursWins(incoming, existing)).toBe(false);
+  });
+
+  it('既存が purged のとき、incoming が purged でなければ最新 updated_at でも負ける（復活防止）', () => {
+    const incoming = { id: 'n1', updated_at: 9999 };
+    const existing = { id: 'n1', updated_at: 1000, purged_at: 1500 };
+    expect(lwwOursWins(incoming, existing)).toBe(false);
+  });
 });
