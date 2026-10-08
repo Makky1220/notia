@@ -38,7 +38,7 @@ Electron 製の Markdown ノートアプリ。ノートはローカル SQLite（
 - **トリガー**: ローカル変更は 2.5 秒 debounce で push、起動時・ウィンドウフォーカス時・ログイン時に pull（30 秒 throttle）。オフライン時は exponential backoff（最大 60 秒）で再試行します
 - **設定の同期**: アカウントに紐づく設定行も同期されます（theme / keymap / font / plugin）。別端末の変更が当てられた場合、UI が即時反映されます
 - **同期エンティティ**: `note` / `folder` / `settings` / `tag` / `note_tag` の 5 種。タグとノートの関連付けは `tag` と `note_tag` の独立した 2 エンティティとして push / pull されます
-- **完全削除の同期**: purge した行は purged 状態のまま push され、サーバーは `purged` ledger に記録して受領します。他端末は pull で purged 行を受け取りローカルから物理削除します。サーバーは retention 経過後に物理削除し、その後も ledger を残して古い端末からの再 push（復活）を拒否します
+- **完全削除の同期**: purge した行は purged 状態のまま push され、サーバーは `purged` ledger に記録して受領します。他端末は pull で purged 行を受け取りローカルから物理削除します。サーバーは retention 経過後に物理削除し、その後も ledger を残して古い端末からの再 push（復活）を拒否します。purged 行同士の再 push は `purged_at` が単調（同じか以後の時刻）な場合のみ受領されるため、purge 時刻が後退しません
 - **pull の取りこぼし対策**: サーバーの pull 窓（LIMIT 1000）を超えるバックログは、クライアントが窓が満杯の間 `since` を進めて再取得するループで全量適用します
 - **タグの反映**: 別端末のタグ変更・関連付け変更も通常の pull 経路で届き、`sync:tags-changed` で通知されてタグ一覧・エディタのチップ・選択中のフィルタ結果が更新されます
 - **デプロイ順序**: サーバーに依存するため **Worker を先にデプロイ** してからクライアントをリリースしてください。クライアントを先にすると、旧 Worker は知らないエンティティ（`tag` / `note_tag`）の行を黙って捨てます。現在はサーバーが未知エンティティを `UnknownEntityError`（HTTP 400）で明示的に拒否するため、クライアント側は outbox を保ったまま失敗し、リトライで取りこぼしません

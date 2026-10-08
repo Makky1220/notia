@@ -57,3 +57,11 @@
 - Verified: acceptance criteria 9/10（format:check の baseline を除く）
 - Partially verified: acceptance 10 項目目 — `format:check` の 5 件は pre-existing baseline のため「green」にできない（phase1 起因ではない事実を evidence に記載）
 - Not verified: 実 Turso への migration 適用、実 UI walkthrough、HTTP 統合テスト
+
+## Cycle 2 addendum（cross-review 修正後 再検証、2026-10-08）
+
+- 追加コミット `63a9022 fix(sync): make purged_at monotonic and round server retention` に対し:
+  - `pnpm run lint` / `pnpm --filter @note-app/backend lint`・`typecheck`: 0 warning / 0 error
+  - backend テスト: 95 件全 pass（新規 +5: lwwOursWins 単調性 3 件、purged 再 push 単調 1 件、小数 retention 丸め 1 件）
+  - `format:check`: 失敗 5 件は cycle 1 と同一の pre-existing baseline（useCodeMirror.ts + slash-command PR の旧 docs 4 件）。修正コミット自体は oxfmt 済み
+- AC 判定への影響なし（implementation 詳細の変更であり、AC 9/10 verified のまま）

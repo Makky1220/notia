@@ -10,10 +10,10 @@
 
 | Suite / Command                                                   | Tests | Passed | Failed | Skipped | Duration |
 | ----------------------------------------------------------------- | ----- | ------ | ------ | ------- | -------- |
-| backend（`pnpm --filter @note-app/backend test`）                 | 90    | 90     | 0      | 0       | 668ms    |
-| 　└ sync.test.ts（lwwOursWins）                                   | 5     | 5      | 0      | 0       | 1ms      |
+| backend（`pnpm --filter @note-app/backend test`）                 | 95    | 95     | 0      | 0       | 668ms    |
+| 　└ sync.test.ts（lwwOursWins、purged 単調性）                    | 8     | 8      | 0      | 0       | 1ms      |
 | 　└ db/schema.drift.test.ts（DDL vs drizzle）                     | 57    | 57     | 0      | 0       | 9ms      |
-| 　└ sync.db.test.ts（実 SQL 契約 + purge/sweep 8 件）             | 26    | 26     | 0      | 0       | 39ms     |
+| 　└ sync.db.test.ts（実 SQL 契約 + purge/sweep）                  | 28    | 28     | 0      | 0       | 39ms     |
 | 　└ auth.test.ts                                                  | 2     | 2      | 0      | 0       | 356ms    |
 | desktop unit（`vitest run --project unit`）                       | 89    | 89     | 0      | 0       | 271ms    |
 | 　└ repositories.test.ts（trash 一覧/復元/purge/purge-all/sweep） | 35    | 35     | 0      | 0       | —        |
@@ -23,7 +23,7 @@
 | keymap（`pnpm --filter @note-app/keymap test`）                   | 37    | 37     | 0      | 0       | —        |
 | storybook project（`vitest --project storybook`）                 | 99    | 96     | 3      | 0       | 5.00s    |
 
-計: unit/integration 216 / 216 pass。storybook は既知 baseline 3 件のみ失敗（下記）。
+計: unit/integration 221 / 221 pass。storybook は既知 baseline 3 件のみ失敗（下記）。
 
 ## Coverage
 
@@ -53,6 +53,12 @@
 
 ## Verdict
 
-- Pass: unit / integration 216 件 + storybook 96 件（新規 TrashList 6 + NoteSidebar 3 含む全て green）
+- Pass: unit / integration 221 件 + storybook 96 件（新規 TrashList 6 + NoteSidebar 3 含む全て green）
 - Fail: storybook 3 件（既知 baseline `Header.stories.tsx`、本 PR 起因ではない）
 - Blocked: なし — **PR 作成 gate は満たす**（既知失敗は plan の許容範囲）
+
+## Cycle 2 addendum（cross-review 修正後の再実行、2026-10-08）
+
+- 追加コミット `63a9022 fix(sync): make purged_at monotonic and round server retention` に対する再実行
+- backend: 95 件全 pass（新規 +5 — lwwOursWins 単調性 3 件 / purged 再 push 単調 1 件 / 小数 retentionDays 丸め 1 件）
+- desktop unit 89 / keymap 37 / storybook 96（baseline 3 のみ）は cycle 1 と同一で regression なし

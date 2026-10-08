@@ -69,7 +69,7 @@
 ## サーバー側のマルチユーザー分離
 
 - 同期テーブルは `notes` / `folders` / `settings` / `tags` / `note_tags` と変更ログ `changes`（`seq` は `AUTOINCREMENT` で単調増加）。アプリデータを扱う全テーブルが `user_id` を持ち、読み書きのクエリはすべて `user_id = ?` でスコープします（`selectRow` / `upsertRow` / `maxSeq` / `pullChanges`）。`settings` だけは PK が `(user_id, id)` で構造的に分離されています。
-- **`purged` ledger**: サーバーは purged 行の受領時に `purged(user_id, entity, entity_id, purged_at)` を upsert します（`entity` / `entity_id` は note / note_tag）。物理削除後も ledger は残し、ledger に載った id への「purged でない」再 push（古い端末の復活試行）は silent skip します。サーバーの LWW は purged 優先（既存が purged なら上書きされない／受信が purged ならタイムスタンプに関わらず受領）です。
+- **`purged` ledger**: サーバーは purged 行の受領時に `purged(user_id, entity, entity_id, purged_at)` を upsert します（`entity` / `entity_id` は note / note_tag）。物理削除後も ledger は残し、ledger に載った id への「purged でない」再 push（古い端末の復活試行）は silent skip します。サーバーの LWW は purged 優先（既存が purged なら上書きされない／受信が purged ならタイムスタンプに関わらず受領）です。既存・受信が**ともに purged** のときは `purged_at` の単調性を守り、受信が同じか以後の時刻を持つ場合のみ受領します（背後の日時を持った再 push で purge 時刻が後退しないようにする）。
 - **retention と物理削除**: サーバーの `scheduled` cron（既定毎日 03:00 UTC）が `sweepPurgedRows` を実行し、retention を過ぎた purged 行を物理削除します。retention は既定 30 日で、`settings`（`user_id=… の 1 行）の `data.trash.retentionDays`があればユーザーごとに上書きします。クライアント側も`sweepExpiredTrash` を起動時に実行します。
 - push 時に、他ユーザーが同じ `id` を所有する行は内容を返さずに skip します（cross-user guard。`settings` だけは PK が `(user_id, id)` なので構造的に分離済みで対象外です）。
 - 未知エンティティは `UnknownEntityError`（`apps/backend/src/sync.ts`）を throw し、`POST /api/sync/push` は `{ error: 'unknown entity', entity }` の **HTTP 400** を返します。クライアントは outbox を保持したまま失敗するため、黙って捨てられる（データ損失）ことがありません。主目的は、Worker 未デプロイのままクライアントを先行リリースした際の「無言の drop」の防止です。

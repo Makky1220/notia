@@ -50,3 +50,10 @@ _(Any rows added above are also appended to `docs/tech-debt/`.)_
 - Follow-ups:
   - サーバー `retentionForUser` に整数丸めを揃える（Phase 2 設定 UI と同時で可）
   - backend HTTP 統合テストハーネスの新設（tech-debt 参照）
+
+## Cycle 2 addendum（cross-review 指摘対応後の再レビュー、2026-10-08）
+
+- 追加コミット: `63a9022 fix(sync): make purged_at monotonic and round server retention`（3 files, +64/−2）
+- 修正内容: (1) `lwwOursWins` の purged×purged を単調化（`incomingPurged >= existingPurged` のときのみ受領）し、背後の日時を持った再 push で `purged_at` が後退しないように。ルールコメントも追記。(2) サーバー `retentionForUser` に `Math.round` を追加し、クライアント `sanitizeRetentionDays` と打ち切り時刻を一致させた
+- レビュー結果: clean-bill。差分はコメント付きの単純な条件式変更で、unit（`sync.test.ts` +3）と DB レベル（`sync.db.test.ts` +2: 再 push 単調性・小数 retention 判別）のテストを追加し全 36 件 green。typecheck / lint も 0 warning
+- 残る指摘は cycle 1 と同一（情報提供のみの DEBT / フォローアップ）で新規 finding なし
