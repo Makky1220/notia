@@ -156,6 +156,29 @@ function createWindow(): void {
     }));
   });
 
+  // ---- trash (ゴミ箱: 一覧 / 復元 / 完全削除 / 空にする) ----
+  ipcMain.handle('trash:list', async () => {
+    return repo.listTrashedNotes(getDatabase());
+  });
+
+  ipcMain.handle('trash:restore', async (_, id: string) => {
+    const note = repo.restoreNote(getDatabase(), id);
+    notifyLocalChange();
+    return note;
+  });
+
+  ipcMain.handle('trash:purge', async (_, id: string) => {
+    const purged = repo.purgeNote(getDatabase(), id);
+    notifyLocalChange();
+    return purged;
+  });
+
+  ipcMain.handle('trash:purge-all', async () => {
+    const purged = repo.purgeAllTrashed(getDatabase());
+    notifyLocalChange();
+    return purged;
+  });
+
   // ---- search ----
   ipcMain.handle('notes:search', async (_, query: string) => {
     return repo.searchNotes(getDatabase(), query ?? '');
@@ -329,6 +352,11 @@ app.whenReady().then(() => {
   syncEngine = createSyncEngine(getDatabase());
   // 起動時: ログイン済みなら差分を取り込む
   syncEngine.onAuthChanged();
+
+  // 起動時に retention を過ぎたゴミ箱ノートを自動 purge（全端末へ伝搬）
+  const retentionDays = repo.getStoredSettings(getDatabase()).trash.retentionDays;
+  const swept = repo.sweepExpiredTrash(getDatabase(), retentionDays);
+  if (swept > 0) notifyLocalChange();
 
   createWindow();
 
