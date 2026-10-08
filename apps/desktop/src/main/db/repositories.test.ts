@@ -21,13 +21,18 @@ import {
   listNotes,
   listNotesByTag,
   listTags,
+  listTrashedNotes,
+  purgeAllTrashed,
+  purgeNote,
   renameFolder,
   renameNote,
   renameTag,
+  restoreNote,
   saveNoteContent,
   searchNotes,
   setNoteTags,
   storeSettings,
+  sweepExpiredTrash,
 } from './repositories';
 
 function openDb(): DatabaseSync {
@@ -414,5 +419,135 @@ describe('tags repositories', () => {
       all.map((t) => t.id),
     );
     expect(getNoteTags(db, note.id)).toHaveLength(all.length);
+  });
+});
+
+describe('trash repositories', () => {
+  it('lists only soft-deleted, non-purged notes newest first', () => {
+    const db = openDb();
+    const a = createNote(db, { title: 'a' });
+    const b = createNote(db, { title: 'b' });
+    deleteNote(db, a.id);
+    deleteNote(db, b.id);
+
+    const trashed = listTrashedNotes(db);
+    expect(trashed.map((n) => n.id)).toEqual([b.id, a.id]);
+    expect(trashed[0]).toMatchObject({
+      title: 'b',
+      folderId: null,
+      deletedAt: expect.any(Number),
+    });
+
+    const live = createNote(db, { title: 'live' });
+    expect(listTrashedNotes(db).map((n) => n.id)).not.toContain(live.id);
+  });
+
+  it('restore clears deleted_at and enqueues the change', () => {
+    const db = openDb();
+    const note = createNote(db, { title: 'back' });
+    deleteNote(db, note.id);
+    expect(getNote(db, note.id)).toBeNull();
+
+    const restored = restoreNote(db, note.id);
+    expect(restored).not.toBeNull();
+    expect(restored!.title).toBe('back');
+    expect(getNote(db, note.id)).not.toBeNull();
+    expect(listTrashedNotes(db)).toHaveLength(0);
+
+    const pending = db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM outbox
+         WHERE entity = 'note' AND entity_id = ?`,
+      )
+      .get(note.id) as { count: number };
+    expect(pending.count).toBe(1);
+  });
+
+  it('restore refuses purged and unknown notes', () => {
+    const db = openDb();
+    const note = createNote(db, { title: 'gone' });
+    deleteNote(db, note.id);
+    purgeNote(db, note.id);
+    expect(restoreNote(db, note.id)).toBeNull();
+    expect(restoreNote(db, 'no-such-id')).toBeNull();
+  });
+
+  it('purge marks purged_at, drops it from lists and purges its tags', () => {
+    const db = openDb();
+    const note = createNote(db, { title: 'vanish' });
+    const tag = createTag(db, 'work');
+    setNoteTags(db, note.id, [tag.id]);
+    deleteNote(db, note.id);
+
+    expect(purgeNote(db, note.id)).toBe(true);
+    expect(listTrashedNotes(db)).toHaveLength(0);
+    expect(listNotes(db)).toHaveLength(0);
+
+    const relinkCount = db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM note_tags
+         WHERE note_id = ? AND purged_at IS NULL AND deleted_at IS NULL`,
+      )
+      .get(note.id) as { count: number };
+    expect(relinkCount.count).toBe(0);
+
+    const purged = db
+      .prepare(`SELECT purged_at FROM notes WHERE id = ?`)
+      .get(note.id) as { purged_at: number | null };
+    expect(purged.purged_at).not.toBeNull();
+
+    // 同一ノートの再 purge は false
+    expect(purgeNote(db, note.id)).toBe(false);
+    // purged ノートは通常操作から見えない
+    expect(getNote(db, note.id)).toBeNull();
+  });
+
+  it('purge all empties the trash list', () => {
+    const db = openDb();
+    const a = createNote(db, { title: 'a' });
+    const b = createNote(db, { title: 'b' });
+    deleteNote(db, a.id);
+    deleteNote(db, b.id);
+
+    expect(purgeAllTrashed(db)).toBe(2);
+    expect(listTrashedNotes(db)).toHaveLength(0);
+  });
+
+  it('sweep purges only notes past the retention window', () => {
+    const db = openDb();
+    const old = createNote(db, { title: 'old' });
+    const recent = createNote(db, { title: 'recent' });
+    deleteNote(db, old.id);
+    deleteNote(db, recent.id);
+
+    // 30 日前に削除済み扱いにする
+    const thirtyOneDaysAgo = Date.now() - 31 * 24 * 60 * 60 * 1000;
+    db.prepare(`UPDATE notes SET deleted_at = ? WHERE id = ?`).run(
+      thirtyOneDaysAgo,
+      old.id,
+    );
+
+    // 既定 30 日
+    expect(sweepExpiredTrash(db)).toBe(1);
+    expect(listTrashedNotes(db).map((n) => n.id)).toEqual([recent.id]);
+
+    // 不正値（0 / 非数値）は既定値へ
+    expect(sweepExpiredTrash(db, 0)).toBe(0);
+    expect(sweepExpiredTrash(db, Number.NaN)).toBe(0);
+
+    // 巨大 retention なら何も purge しない（recent は 30 日未満のまま）
+    expect(sweepExpiredTrash(db, 365)).toBe(0);
+  });
+
+  it('reads trash retention from settings with a 30-day default', () => {
+    const db = openDb();
+    expect(getStoredSettings(db).trash.retentionDays).toBe(30);
+
+    storeSettings(db, { trash: { retentionDays: 7 } });
+    expect(getStoredSettings(db).trash.retentionDays).toBe(7);
+
+    // 不正値は既定へ
+    storeSettings(db, { trash: { retentionDays: 0 } });
+    expect(getStoredSettings(db).trash.retentionDays).toBe(30);
   });
 });

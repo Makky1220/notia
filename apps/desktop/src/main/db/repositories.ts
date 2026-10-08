@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 
-import { mergeSettings, type AppSettings } from './settings-model';
+import {
+  DEFAULT_TRASH_RETENTION_DAYS,
+  mergeSettings,
+  type AppSettings,
+} from './settings-model';
 
 export interface Note {
   id: string;
@@ -39,6 +43,16 @@ export interface SearchResult {
   title: string;
   folderId: string | null;
   snippet: string;
+}
+
+/** ゴミ箱一覧に表示するノート（`deleted_at` 有り、`purged_at` 無し）。 */
+export interface TrashedNote {
+  id: string;
+  folderId: string | null;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number;
 }
 
 /** Local (device-only) settings row key; per-user key is used once synced. */
@@ -331,6 +345,116 @@ export function deleteNote(db: DatabaseSync, id: string): void {
      WHERE id = ? AND deleted_at IS NULL`,
   ).run(timestamp, timestamp, id);
   enqueueChange(db, 'note', id);
+}
+
+// ---------------------------------------------------------------------------
+// Trash (soft-deleted notes with optional purge marker)
+// ---------------------------------------------------------------------------
+
+/**
+ * ゴミ箱一覧: `deleted_at` が立ち、`purged_at` が立っていないノートのみ。
+ * 削除日時の降順（新しい順）。
+ */
+export function listTrashedNotes(db: DatabaseSync): TrashedNote[] {
+  const rows = db
+    .prepare(
+      `SELECT id, folder_id, title, created_at, updated_at, deleted_at
+       FROM notes
+       WHERE deleted_at IS NOT NULL AND purged_at IS NULL
+       ORDER BY deleted_at DESC`,
+    )
+    .all() as unknown as (NoteRow & { deleted_at: number })[];
+  return rows.map((row) => ({
+    id: row.id,
+    folderId: row.folder_id,
+    title: row.title,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    deletedAt: row.deleted_at,
+  }));
+}
+
+/** ゴミ箱から復元: `deleted_at` を NULL に戻し、同期 outbox に登録する。
+ *  すでに purged 済み、または存在しない場合は null。 */
+export function restoreNote(db: DatabaseSync, id: string): Note | null {
+  const timestamp = now();
+  const result = db
+    .prepare(
+      `UPDATE notes SET deleted_at = NULL, updated_at = ?
+       WHERE id = ? AND deleted_at IS NOT NULL AND purged_at IS NULL`,
+    )
+    .run(timestamp, id);
+  if (result.changes === 0) return null;
+  enqueueChange(db, 'note', id);
+  return getNote(db, id);
+}
+
+/**
+ * 完全削除（purge）: `purged_at = now` を立て、一覧・同期対象から即座に除外する。
+ * ローカルには行を残し、同期で「消えた」を伝搬させる。紐づく note_tags も
+ * まとめて purged にする（孤児化防止）。
+ * 対象外（存在しない / ゴミ箱にない / すでに purged）なら false。
+ */
+export function purgeNote(db: DatabaseSync, id: string): boolean {
+  const timestamp = now();
+  const result = db
+    .prepare(
+      `UPDATE notes SET purged_at = ?, updated_at = ?
+       WHERE id = ? AND deleted_at IS NOT NULL AND purged_at IS NULL`,
+    )
+    .run(timestamp, timestamp, id);
+  if (result.changes === 0) return false;
+  enqueueChange(db, 'note', id);
+
+  const links = db
+    .prepare(
+      `SELECT id FROM note_tags
+       WHERE note_id = ? AND purged_at IS NULL`,
+    )
+    .all(id) as unknown as { id: string }[];
+  for (const link of links) {
+    db.prepare(
+      `UPDATE note_tags SET purged_at = ?, updated_at = ? WHERE id = ?`,
+    ).run(timestamp, timestamp, link.id);
+    enqueueChange(db, 'note_tag', link.id);
+  }
+  return true;
+}
+
+/** ゴミ箱を空にする: 全ゴミノートを purge し、purge に成功した件数を返す。 */
+export function purgeAllTrashed(db: DatabaseSync): number {
+  const trashed = listTrashedNotes(db);
+  let purged = 0;
+  for (const note of trashed) {
+    if (purgeNote(db, note.id)) purged += 1;
+  }
+  return purged;
+}
+
+/**
+ * 自動 purge: `deleted_at` が retention 日数（既定 30 日）を超えたゴミノートを
+ * purge する。不正値（0 以下 / 非数値）は既定値へ落とす。purge 件数を返す。
+ */
+export function sweepExpiredTrash(
+  db: DatabaseSync,
+  retentionDays: number = DEFAULT_TRASH_RETENTION_DAYS,
+): number {
+  const days =
+    Number.isFinite(retentionDays) && retentionDays > 0
+      ? Math.round(retentionDays)
+      : DEFAULT_TRASH_RETENTION_DAYS;
+  const cutoff = now() - days * 24 * 60 * 60 * 1000;
+  const rows = db
+    .prepare(
+      `SELECT id FROM notes
+       WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at <= ?`,
+    )
+    .all(cutoff) as unknown as { id: string }[];
+  let purged = 0;
+  for (const row of rows) {
+    if (purgeNote(db, row.id)) purged += 1;
+  }
+  return purged;
 }
 
 // ---------------------------------------------------------------------------
