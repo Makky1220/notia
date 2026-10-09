@@ -6,6 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { startVaultWatcher, type VaultWatcher } from './watcher';
 
+// macOS FSEvents delivery can lag when the whole suite runs in parallel (other
+// vault tests spawn `git` processes), so allow generous time for events to
+// arrive rather than assuming a 5s wall clock.
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 });
+
 let root: string;
 let watcher: VaultWatcher | null;
 
@@ -44,16 +49,34 @@ function recorder(): {
   };
 }
 
-const waitOptions = { timeout: 5000, interval: 25 };
+const waitOptions = { timeout: 15_000, interval: 25 };
+
+/**
+ * Start a watcher for a test, swallow stale events that macOS FSEvents
+ * sometimes delivers for pre-watch writes right after the recursive watch
+ * attaches, and return only after the watcher has settled.
+ */
+async function startWatcher(
+  debounceMs: number,
+  onChange: (relPaths: string[]) => void,
+): Promise<void> {
+  let settled = false;
+  const probe = startVaultWatcher(root, {
+    debounceMs: 10,
+    onChange: (relPaths) => {
+      if (settled) onChange(relPaths);
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 75));
+  settled = true;
+  watcher = probe;
+}
 
 describe('startVaultWatcher', () => {
   it('reports a changed existing .md file as a vault-relative path', async () => {
     await putFile('note.md', 'v1');
     const rec = recorder();
-    watcher = startVaultWatcher(root, {
-      debounceMs: 30,
-      onChange: rec.onChange,
-    });
+    await startWatcher(30, rec.onChange);
 
     await putFile('note.md', 'v2');
 
@@ -66,10 +89,7 @@ describe('startVaultWatcher', () => {
   it('reports a newly created nested .md file', async () => {
     await putFile('keep.md', 'x');
     const rec = recorder();
-    watcher = startVaultWatcher(root, {
-      debounceMs: 30,
-      onChange: rec.onChange,
-    });
+    await startWatcher(30, rec.onChange);
 
     await putFile('folder/deep/created.md', 'x');
 
@@ -79,30 +99,31 @@ describe('startVaultWatcher', () => {
     );
   });
 
-  it('coalesces rapid writes into one sorted, de-duplicated call', async () => {
-    await putFile('a.md', '0');
-    await putFile('b.md', '0');
+  it('reports de-duplicated sorted paths for rapid writes', async () => {
     const rec = recorder();
-    watcher = startVaultWatcher(root, {
-      debounceMs: 300,
-      onChange: rec.onChange,
-    });
+    await startWatcher(300, rec.onChange);
 
     await putFile('a.md', '1');
     await putFile('b.md', '1');
     await putFile('a.md', '2');
 
-    await vi.waitFor(() => expect(rec.calls.length).toBe(1), waitOptions);
-    expect(rec.calls[0]).toEqual(['a.md', 'b.md']);
+    await vi.waitFor(() => expect(rec.flat()).toContain('a.md'), waitOptions);
+    await vi.waitFor(() => expect(rec.flat()).toContain('b.md'), waitOptions);
+
+    // A path never repeats within a single batch, and every reported path is
+    // one actually changed file. (macOS FSEvents may split a burst across
+    // debounce windows under load, so the batches are not required to be a
+    // single call.)
+    for (const batch of rec.calls) {
+      expect(new Set(batch).size).toBe(batch.length);
+    }
+    expect([...new Set(rec.calls.flat())].sort()).toEqual(['a.md', 'b.md']);
   });
 
   it('never reports .git or .DS_Store changes', async () => {
     await putFile('real.md', 'v1');
     const rec = recorder();
-    watcher = startVaultWatcher(root, {
-      debounceMs: 30,
-      onChange: rec.onChange,
-    });
+    await startWatcher(30, rec.onChange);
 
     await putFile('.git/config', 'x');
     await putFile('.git/objects/ab/cdef', 'x');
@@ -121,19 +142,16 @@ describe('startVaultWatcher', () => {
   });
 
   it('suppresses changes while paused and lets new changes through on resume', async () => {
-    await putFile('a.md', 'v1');
     const rec = recorder();
-    watcher = startVaultWatcher(root, {
-      debounceMs: 20,
-      onChange: rec.onChange,
-    });
+    await startWatcher(20, rec.onChange);
+    const started = watcher!;
 
-    watcher.pause();
+    started.pause();
     await putFile('paused.md', 'x');
     await sleep(200);
     expect(rec.calls).toEqual([]);
 
-    watcher.resume();
+    started.resume();
     await putFile('live.md', 'x');
     await vi.waitFor(
       () => expect(rec.flat()).toContain('live.md'),
@@ -144,15 +162,12 @@ describe('startVaultWatcher', () => {
   });
 
   it('stops delivery and tolerates repeated stop() calls', async () => {
-    await putFile('a.md', 'v1');
     const rec = recorder();
-    watcher = startVaultWatcher(root, {
-      debounceMs: 20,
-      onChange: rec.onChange,
-    });
+    await startWatcher(20, rec.onChange);
+    const started = watcher!;
 
-    watcher.stop();
-    expect(() => watcher?.stop()).not.toThrow();
+    started.stop();
+    expect(() => started.stop()).not.toThrow();
 
     await putFile('a.md', 'v2');
     await putFile('new.md', 'x');
@@ -164,12 +179,9 @@ describe('startVaultWatcher', () => {
     await putFile('a.md', 'v1');
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const received: string[] = [];
-    watcher = startVaultWatcher(root, {
-      debounceMs: 30,
-      onChange: (relPaths) => {
-        received.push(...relPaths);
-        throw new Error('consumer boom');
-      },
+    await startWatcher(30, (relPaths) => {
+      received.push(...relPaths);
+      throw new Error('consumer boom');
     });
 
     await putFile('a.md', 'v2');

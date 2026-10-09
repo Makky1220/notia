@@ -10,12 +10,17 @@ import { migrate } from '../db/schema';
 import { scanVault } from './vault-store';
 import { createVaultService, type VaultService } from './vault-service';
 
+// The watcher + git auto-commit chain can lag when the suite runs in parallel
+// (other vault tests spawn `git` processes), so allow generous time instead of
+// assuming a 5s wall clock.
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 });
+
 let root: string;
 let roots: string[];
 let db: DatabaseSync;
 let service: VaultService | null;
 
-const waitOptions = { timeout: 5000, interval: 25 };
+const waitOptions = { timeout: 12_000, interval: 25 };
 
 beforeEach(async () => {
   root = await makeRoot();
@@ -30,7 +35,17 @@ afterEach(async () => {
   service = null;
   db.close();
   for (const dir of roots) {
-    await fs.rm(dir, { recursive: true, force: true });
+    // The service's async `git` auto-commit may still hold handles inside
+    // .git/ after the test observes the commit and returns, so retry the
+    // cleanup instead of failing on a transient ENOTEMPTY.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      try {
+        await fs.rm(dir, { recursive: true, force: true });
+        break;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
   }
 });
 
