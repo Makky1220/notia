@@ -52,24 +52,25 @@ function recorder(): {
 const waitOptions = { timeout: 15_000, interval: 25 };
 
 /**
- * Start a watcher for a test, swallow stale events that macOS FSEvents
- * sometimes delivers for pre-watch writes right after the recursive watch
- * attaches, and return only after the watcher has settled.
+ * Start the watcher under test after swallowing the stale events macOS
+ * FSEvents sometimes delivers for pre-watch writes right after the recursive
+ * watch attaches. A short-lived drain probe absorbs those, then the real
+ * watcher starts with the requested debounce and a brief settle window.
  */
 async function startWatcher(
   debounceMs: number,
   onChange: (relPaths: string[]) => void,
 ): Promise<void> {
-  let settled = false;
-  const probe = startVaultWatcher(root, {
+  const drain = startVaultWatcher(root, {
     debounceMs: 10,
-    onChange: (relPaths) => {
-      if (settled) onChange(relPaths);
-    },
+    onChange: () => {},
   });
   await new Promise((resolve) => setTimeout(resolve, 75));
-  settled = true;
-  watcher = probe;
+  drain.stop();
+  watcher = startVaultWatcher(root, { debounceMs, onChange });
+  // Give FSEvents a moment to attach to the real watcher before the test
+  // mutates the vault; events fired in the very first instant can be missed.
+  await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
 describe('startVaultWatcher', () => {
