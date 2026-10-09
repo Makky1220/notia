@@ -1,0 +1,464 @@
+import * as fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { getNote } from '../db/repositories';
+import { migrate } from '../db/schema';
+import { rebuildVaultIndex } from './vault-index';
+import {
+  createNote,
+  deleteNote,
+  purgeAllTrashed,
+  purgeNote,
+  renameNote,
+  restoreNote,
+  saveNoteContent,
+  sweepExpiredTrash,
+} from './vault-repository';
+import {
+  readVaultFile,
+  writeVaultFile,
+  type VaultFileRead,
+} from './vault-store';
+
+let root: string;
+let db: DatabaseSync;
+
+beforeEach(async () => {
+  root = await fs.mkdtemp(path.join(os.tmpdir(), 'vault-repo-'));
+  db = new DatabaseSync(':memory:');
+  migrate(db);
+});
+
+afterEach(async () => {
+  db.close();
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+interface IndexNoteRow {
+  id: string;
+  folder_id: string | null;
+  title: string;
+  content: string;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+  rel_path: string | null;
+}
+
+function noteRow(id: string): IndexNoteRow | undefined {
+  return db
+    .prepare(
+      `SELECT id, folder_id, title, content, created_at, updated_at,
+              deleted_at, rel_path
+       FROM notes WHERE id = ?`,
+    )
+    .get(id) as unknown as IndexNoteRow | undefined;
+}
+
+function relPathOf(id: string): string {
+  const relPath = noteRow(id)?.rel_path;
+  if (relPath === undefined || relPath === null) {
+    throw new Error(`note ${id} has no rel_path`);
+  }
+  return relPath;
+}
+
+async function readNote(rel: string): Promise<VaultFileRead> {
+  const read = await readVaultFile(root, rel);
+  if (!read.ok) throw new Error(`expected ${rel} to be readable`);
+  return read;
+}
+
+async function readRaw(rel: string): Promise<string> {
+  return fs.readFile(path.join(root, rel), 'utf-8');
+}
+
+async function exists(rel: string): Promise<boolean> {
+  return fs.stat(path.join(root, rel)).then(
+    () => true,
+    () => false,
+  );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+describe('createNote', () => {
+  it('writes the frontmatter and body, then indexes the note', async () => {
+    const note = await createNote(db, root, {
+      title: 'Hello',
+      content: 'body\n',
+    });
+
+    expect(note).toMatchObject({
+      folderId: null,
+      title: 'Hello',
+      content: 'body\n',
+    });
+    expect(note.createdAt).toBe(note.updatedAt);
+    expect(note.createdAt).toBeGreaterThan(0);
+
+    expect(await readRaw('Hello.md')).toBe(
+      `---\nid: ${note.id}\ncreated: ${note.createdAt}\nupdated: ${note.createdAt}\n---\nbody\n`,
+    );
+    const file = await readNote('Hello.md');
+    expect(file.data).toEqual({
+      id: note.id,
+      created: note.createdAt,
+      updated: note.createdAt,
+    });
+    expect(file.body).toBe('body\n');
+
+    expect(relPathOf(note.id)).toBe('Hello.md');
+    expect(noteRow(note.id)).toMatchObject({
+      folder_id: null,
+      title: 'Hello',
+      content: 'body\n',
+      deleted_at: null,
+    });
+    expect(getNote(db, note.id)).toEqual(note);
+  });
+
+  it('writes the note into the given folder directory', async () => {
+    const note = await createNote(db, root, {
+      title: 'plan',
+      folderId: 'projects/work',
+      content: 'x',
+    });
+
+    expect(relPathOf(note.id)).toBe('projects/work/plan.md');
+    expect((await readNote('projects/work/plan.md')).body).toBe('x');
+    expect(noteRow(note.id)?.folder_id).toBe('projects/work');
+    expect(note.folderId).toBe('projects/work');
+  });
+
+  it('gives duplicate titles in one folder distinct files', async () => {
+    const a = await createNote(db, root, { title: 'Dup', content: 'first' });
+    const b = await createNote(db, root, { title: 'Dup', content: 'second' });
+
+    expect(relPathOf(a.id)).toBe('Dup.md');
+    expect(relPathOf(b.id)).toBe('Dup (2).md');
+    expect((await readNote('Dup.md')).body).toBe('first');
+    expect((await readNote('Dup (2).md')).body).toBe('second');
+  });
+});
+
+describe('saveNoteContent', () => {
+  it('rewrites the body and bumps updated, preserving tags and unknown keys', async () => {
+    const note = await createNote(db, root, {
+      title: 'tagged',
+      content: 'old',
+    });
+    const rel = relPathOf(note.id);
+    await writeVaultFile(
+      root,
+      rel,
+      {
+        id: note.id,
+        tags: ['Work', '企画'],
+        created: note.createdAt,
+        updated: note.updatedAt,
+        aliases: 'a, b',
+      },
+      'old',
+    );
+
+    await sleep(2);
+    const saved = await saveNoteContent(db, root, note.id, 'new body');
+
+    expect(saved).not.toBeNull();
+    const file = await readNote(rel);
+    expect(file.data.tags).toEqual(['Work', '企画']);
+    expect(file.data.aliases).toBe('a, b');
+    expect(file.data.created).toBe(note.createdAt);
+    expect(file.data.updated).toBe(saved?.updatedAt);
+    expect(file.data.updated).toBeGreaterThan(note.updatedAt);
+    expect(file.body).toBe('new body');
+    expect(noteRow(note.id)?.content).toBe('new body');
+    expect(noteRow(note.id)?.updated_at).toBe(saved?.updatedAt);
+    expect(getNote(db, note.id)?.content).toBe('new body');
+  });
+
+  it('returns null for an unknown id and creates no file', async () => {
+    expect(await saveNoteContent(db, root, 'missing', 'x')).toBeNull();
+    expect(await fs.readdir(root)).toEqual([]);
+  });
+
+  it('returns null for a trashed note', async () => {
+    const note = await createNote(db, root, { title: 'gone' });
+    await deleteNote(db, root, note.id);
+
+    expect(await saveNoteContent(db, root, note.id, 'x')).toBeNull();
+  });
+});
+
+describe('renameNote', () => {
+  it('moves the file and updates title/rel_path, leaving the old path gone', async () => {
+    const note = await createNote(db, root, { title: 'old', content: 'body' });
+
+    const renamed = await renameNote(db, root, note.id, 'new');
+
+    expect(renamed).toMatchObject({ title: 'new', content: 'body' });
+    expect(await exists('old.md')).toBe(false);
+    expect((await readNote('new.md')).body).toBe('body');
+    expect(relPathOf(note.id)).toBe('new.md');
+    expect(noteRow(note.id)?.title).toBe('new');
+  });
+
+  it('keeps the parent directory when renaming a nested note', async () => {
+    const note = await createNote(db, root, {
+      title: 'plan',
+      folderId: 'projects/work',
+    });
+
+    await renameNote(db, root, note.id, 'roadmap');
+
+    expect(relPathOf(note.id)).toBe('projects/work/roadmap.md');
+    expect(getNote(db, note.id)?.folderId).toBe('projects/work');
+  });
+
+  it('suffixes the filename when the target title collides', async () => {
+    const a = await createNote(db, root, { title: 'a' });
+    const b = await createNote(db, root, { title: 'b' });
+
+    const renamed = await renameNote(db, root, b.id, 'a');
+
+    expect(renamed?.title).toBe('a');
+    expect(relPathOf(b.id)).toBe('a (2).md');
+    expect(relPathOf(a.id)).toBe('a.md');
+    expect(await exists('b.md')).toBe(false);
+  });
+
+  it('returns null for an unknown id', async () => {
+    expect(await renameNote(db, root, 'missing', 'x')).toBeNull();
+  });
+});
+
+describe('deleteNote / restoreNote', () => {
+  it('stamps frontmatter and index but leaves the file on disk', async () => {
+    const note = await createNote(db, root, { title: 'gone', content: 'body' });
+
+    await deleteNote(db, root, note.id);
+
+    const file = await readNote('gone.md');
+    expect(typeof file.data.deleted).toBe('number');
+    expect(file.data.updated).toBe(file.data.deleted);
+    expect(file.body).toBe('body');
+    expect(noteRow(note.id)?.deleted_at).toBe(file.data.deleted);
+    expect(getNote(db, note.id)).toBeNull();
+    expect(await exists('gone.md')).toBe(true);
+  });
+
+  it('restores a trashed note by removing the marker from file and index', async () => {
+    const note = await createNote(db, root, { title: 'back', content: 'body' });
+    await deleteNote(db, root, note.id);
+
+    const restored = await restoreNote(db, root, note.id);
+
+    expect(restored).not.toBeNull();
+    const file = await readNote('back.md');
+    expect(file.data.deleted).toBeUndefined();
+    expect(noteRow(note.id)?.deleted_at).toBeNull();
+    expect(getNote(db, note.id)?.content).toBe('body');
+  });
+
+  it('returns null when restoring a note that is not trashed', async () => {
+    const note = await createNote(db, root, { title: 'live' });
+
+    expect(await restoreNote(db, root, note.id)).toBeNull();
+  });
+});
+
+describe('purgeNote', () => {
+  it('deletes the file, the notes row and its note_tags rows', async () => {
+    const note = await createNote(db, root, { title: 'dead', content: 'body' });
+    db.prepare(
+      'INSERT INTO tags (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)',
+    ).run('t1', 'x');
+    db.prepare(
+      `INSERT INTO note_tags (id, note_id, tag_id, created_at, updated_at)
+       VALUES (?, ?, ?, 1, 1)`,
+    ).run(`${note.id}:t1`, note.id, 't1');
+    await deleteNote(db, root, note.id);
+
+    expect(await purgeNote(db, root, note.id)).toBe(true);
+
+    expect(await exists('dead.md')).toBe(false);
+    expect(noteRow(note.id)).toBeUndefined();
+    expect(
+      db
+        .prepare('SELECT COUNT(*) AS n FROM note_tags WHERE note_id = ?')
+        .get(note.id),
+    ).toEqual({ n: 0 });
+  });
+
+  it('returns false and keeps the file for a live note', async () => {
+    const note = await createNote(db, root, { title: 'live' });
+
+    expect(await purgeNote(db, root, note.id)).toBe(false);
+    expect(await exists('live.md')).toBe(true);
+  });
+});
+
+describe('trash maintenance', () => {
+  it('purges every trashed note and leaves live ones untouched', async () => {
+    const a = await createNote(db, root, { title: 'a' });
+    const b = await createNote(db, root, { title: 'b' });
+    const live = await createNote(db, root, { title: 'live' });
+    await deleteNote(db, root, a.id);
+    await deleteNote(db, root, b.id);
+
+    expect(await purgeAllTrashed(db, root)).toBe(2);
+
+    expect(noteRow(a.id)).toBeUndefined();
+    expect(noteRow(b.id)).toBeUndefined();
+    expect(noteRow(live.id)).toBeDefined();
+    expect(await exists('a.md')).toBe(false);
+    expect(await exists('live.md')).toBe(true);
+  });
+
+  it('sweeps only trashed notes older than the retention window', async () => {
+    const old = await createNote(db, root, { title: 'old' });
+    const recent = await createNote(db, root, { title: 'recent' });
+    await deleteNote(db, root, old.id);
+    await deleteNote(db, root, recent.id);
+
+    const oldDeleted = 1000;
+    const file = await readNote('old.md');
+    await writeVaultFile(
+      root,
+      'old.md',
+      { ...file.data, deleted: oldDeleted, updated: oldDeleted },
+      file.body,
+    );
+    db.prepare('UPDATE notes SET deleted_at = ? WHERE id = ?').run(
+      oldDeleted,
+      old.id,
+    );
+
+    expect(await sweepExpiredTrash(db, root, 30)).toBe(1);
+    expect(noteRow(old.id)).toBeUndefined();
+    expect(noteRow(recent.id)).toBeDefined();
+    expect(await exists('recent.md')).toBe(true);
+  });
+
+  it('falls back to the default retention for a non-positive value', async () => {
+    const note = await createNote(db, root, { title: 'fresh' });
+    await deleteNote(db, root, note.id);
+
+    expect(await sweepExpiredTrash(db, root, 0)).toBe(0);
+    expect(noteRow(note.id)).toBeDefined();
+  });
+});
+
+describe('search indexing', () => {
+  function ftsHits(term: string): number {
+    const row = db
+      .prepare('SELECT COUNT(*) AS n FROM note_fts WHERE note_fts MATCH ?')
+      .get(term) as unknown as { n: number };
+    return row.n;
+  }
+
+  it('tracks content through save and removes it on purge', async () => {
+    const note = await createNote(db, root, {
+      title: 'fts',
+      content: 'the zzzebra appears',
+    });
+    expect(ftsHits('zebra')).toBe(1);
+
+    await saveNoteContent(db, root, note.id, 'a unicorn instead');
+    expect(ftsHits('zebra')).toBe(0);
+    expect(ftsHits('unicorn')).toBe(1);
+
+    await deleteNote(db, root, note.id);
+    await purgeNote(db, root, note.id);
+    expect(ftsHits('unicorn')).toBe(0);
+  });
+});
+
+describe('vault as source of truth', () => {
+  it('reproduces ids, titles, bodies and tags from the vault after mutations', async () => {
+    const first = await createNote(db, root, {
+      title: 'first',
+      content: 'one',
+    });
+    const folder = await createNote(db, root, {
+      title: 'plan',
+      folderId: 'projects',
+      content: 'two',
+    });
+    const trash = await createNote(db, root, {
+      title: 'trash',
+      content: 'three',
+    });
+    const purged = await createNote(db, root, {
+      title: 'purged',
+      content: 'four',
+    });
+
+    const firstRel = relPathOf(first.id);
+    const firstFile = await readNote(firstRel);
+    await writeVaultFile(
+      root,
+      firstRel,
+      { ...firstFile.data, tags: ['Work', '企画'] },
+      firstFile.body,
+    );
+
+    await saveNoteContent(db, root, folder.id, 'two-updated');
+    await renameNote(db, root, folder.id, 'plan-renamed');
+    await deleteNote(db, root, trash.id);
+    await deleteNote(db, root, purged.id);
+    await purgeNote(db, root, purged.id);
+
+    // Wipe the derived index entirely and rebuild it from the files alone.
+    db.exec(
+      'DELETE FROM note_tags; DELETE FROM tags; DELETE FROM notes; DELETE FROM folders;',
+    );
+    const summary = await rebuildVaultIndex(db, root);
+
+    expect(summary.notes).toBe(3);
+    expect(summary.backfilledIds).toEqual([]);
+
+    const rows = db
+      .prepare(
+        'SELECT id, title, content, deleted_at FROM notes ORDER BY title',
+      )
+      .all() as unknown as {
+      id: string;
+      title: string;
+      content: string;
+      deleted_at: number | null;
+    }[];
+    expect(rows).toEqual([
+      { id: first.id, title: 'first', content: 'one', deleted_at: null },
+      {
+        id: folder.id,
+        title: 'plan-renamed',
+        content: 'two-updated',
+        deleted_at: null,
+      },
+      {
+        id: trash.id,
+        title: 'trash',
+        content: 'three',
+        deleted_at: expect.any(Number),
+      },
+    ]);
+
+    const tags = db
+      .prepare(
+        `SELECT t.name AS name
+         FROM tags t
+         JOIN note_tags nt ON nt.tag_id = t.id
+         WHERE nt.note_id = ?`,
+      )
+      .all(first.id) as unknown as { name: string }[];
+    expect(tags.map((tag) => tag.name).sort()).toEqual(['Work', '企画']);
+  });
+});
