@@ -61,7 +61,7 @@ export interface EditorTab {
   type: 'note';
   note: NoteMeta;
   content: string;
-  /** 同期 pull で内容が置き換えられた回数（Editor 再マウントと自動保存抑止に使う）。 */
+  /** 外部（vault）変更で内容が置き換えられた回数（Editor 再マウントと自動保存抑止に使う）。 */
   syncVersion?: number;
 }
 
@@ -105,21 +105,22 @@ export interface SettingsTrash {
   retentionDays: number;
 }
 
+export interface SettingsVault {
+  path: string | null;
+}
+
 export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
   fontSettings: SettingsFont;
   keymap: Record<string, string>;
   trash: SettingsTrash;
+  vault: SettingsVault;
 }
 
 // ---- sync (M2.3) ----
 
-import type {
-  AuthUser,
-  SyncState,
-  SyncStatus,
-} from '@note-app/sync-contract';
+import type { AuthUser, SyncState, SyncStatus } from '@note-app/sync-contract';
 
 export type { AuthUser, SyncState, SyncStatus };
 
@@ -137,12 +138,8 @@ export interface ElectronAuthBridges {
   requestAuth: (options?: { provider?: string }) => Promise<void>;
   signOut: () => Promise<void>;
   authenticate: (data: { token: string }) => Promise<void>;
-  onAuthenticated: (
-    callback: (user: AuthUser) => void,
-  ) => () => void;
-  onUserUpdated: (
-    callback: (user: AuthUser | null) => void,
-  ) => () => void;
+  onAuthenticated: (callback: (user: AuthUser) => void) => () => void;
+  onUserUpdated: (callback: (user: AuthUser | null) => void) => () => void;
   onAuthError: (callback: (error: unknown) => void) => () => void;
 }
 
@@ -189,6 +186,10 @@ declare global {
       importMarkdown: () => Promise<ImportSummary | null>;
       exportMarkdown: () => Promise<ExportSummary | null>;
       resizeWindow: (width: number, height: number) => Promise<void>;
+      // vault
+      getVault: () => Promise<{ path: string | null }>;
+      chooseVault: () => Promise<{ path: string } | null>;
+      onVaultChanged: (callback: (relPaths: string[]) => void) => () => void;
       // sync / auth
       getSyncStatus: () => Promise<SyncStatus>;
       pullNow: () => Promise<SyncStatus>;
@@ -197,15 +198,11 @@ declare global {
         password: string;
       }) => Promise<SignInResult>;
       notifyAuthChanged: (user: AuthUser | null) => Promise<void>;
-      onSyncStatus: (
-        callback: (status: SyncStatus) => void,
-      ) => () => void;
+      onSyncStatus: (callback: (status: SyncStatus) => void) => () => void;
       onSyncSettingsChanged: (
         callback: (settings: AppSettings) => void,
       ) => () => void;
-      onSyncNotesChanged: (
-        callback: (noteIds: string[]) => void,
-      ) => () => void;
+      onSyncNotesChanged: (callback: (noteIds: string[]) => void) => () => void;
       onSyncTagsChanged: (
         callback: (payload: SyncTagsChangedPayload) => void,
       ) => () => void;

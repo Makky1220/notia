@@ -45,6 +45,16 @@ const api = {
   resizeWindow: (width: number, height: number) =>
     ipcRenderer.invoke('resize-window', width, height),
 
+  // ---- vault (local .md store) ----
+  getVault: () => ipcRenderer.invoke('vault:get'),
+  chooseVault: () => ipcRenderer.invoke('vault:choose'),
+  onVaultChanged: (callback: (relPaths: string[]) => void) => {
+    const listener = (_event: unknown, relPaths: string[]): void =>
+      callback(relPaths);
+    ipcRenderer.on('vault:changed', listener);
+    return () => ipcRenderer.removeListener('vault:changed', listener);
+  },
+
   // ---- sync / auth (M2.3) ----
   getSyncStatus: () => ipcRenderer.invoke('sync:get-status'),
   pullNow: () => ipcRenderer.invoke('sync:pull'),

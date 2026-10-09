@@ -4,6 +4,7 @@ import { Header } from './components/layout/Header';
 import { MarkdownEditor } from './components/editor/MarkdownEditor';
 import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
+import { Button } from './components/ui/Button';
 import {
   applyFontSettings,
   DEFAULT_FONT_SETTINGS,
@@ -20,7 +21,6 @@ import {
   type EditorTab,
   type NoteMeta,
   type SearchResult,
-  type SyncTagsChangedPayload,
   type Tag,
   type TrashedNote,
   type TreeItem,
@@ -104,12 +104,15 @@ function App() {
   const [tagFilteredNotes, setTagFilteredNotes] = useState<NoteMeta[]>([]);
   const [noteTags, setNoteTags] = useState<Tag[]>([]);
   const [trashedNotes, setTrashedNotes] = useState<TrashedNote[]>([]);
+  const [vaultPath, setVaultPath] = useState<string | null>(null);
+  const [vaultReady, setVaultReady] = useState(false);
   const settingsReadyRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
   // タグフィルタの取得順が入れ替わっても古い結果を捨てるためのリクエスト番号
   const tagFilterRequestRef = useRef(0);
   // pull で適用された設定のエコーバック（同一内容の再 push）を防ぐフラグ
+  // （同期レイヤー削除に伴う名残。現在は true にならない）
   const syncedSettingsRef = useRef(false);
   const [keymapOverrides, setKeymapOverrides] = useState<
     Record<string, string>
@@ -191,6 +194,9 @@ function App() {
 
   const bootstrap = useCallback(async () => {
     const loaded = await window.api.readSettings();
+    const vault = await window.api.getVault();
+    setVaultPath(vault.path);
+    setVaultReady(true);
     hydrateDisabledPlugins(loaded.disabledPlugins);
     configurePluginPersistence((ids) => {
       void window.api.updateSettings({ disabledPlugins: ids });
@@ -211,28 +217,15 @@ function App() {
     });
   }, [refreshTree, refreshTags, refreshTrashedNotes]);
 
-  /** pull で他端末が変更した設定を UI に適用する（永続化はしない）。 */
-  const applySyncedSettings = useCallback((settings: unknown) => {
-    const partial =
-      typeof settings === 'object' && settings !== null
-        ? (settings as Record<string, unknown>)
-        : {};
-    syncedSettingsRef.current = true;
-    if (Array.isArray(partial.disabledPlugins)) {
-      hydrateDisabledPlugins(partial.disabledPlugins as string[]);
-    }
-    if (typeof partial.themeId === 'string') {
-      const nextId = partial.themeId;
-      const valid = nextId === DEFAULT_THEME_ID || isPluginEnabled(nextId);
-      setThemeId(valid ? nextId : DEFAULT_THEME_ID);
-    }
-    if (partial.fontSettings && typeof partial.fontSettings === 'object') {
-      setFontSettings(partial.fontSettings as FontSettings);
-    }
-    if (partial.keymap && typeof partial.keymap === 'object') {
-      setKeymapOverrides(partial.keymap as Record<string, string>);
-    }
-  }, []);
+  /** vault フォルダを選択する。選択後はツリー/タグ/ゴミ箱を取り直す。 */
+  const handleChooseVault = useCallback(async () => {
+    const res = await window.api.chooseVault();
+    if (!res) return;
+    setVaultPath(res.path);
+    await refreshTree();
+    await refreshTags().catch(() => {});
+    await refreshTrashedNotes().catch(() => {});
+  }, [refreshTree, refreshTags, refreshTrashedNotes]);
 
   useEffect(() => {
     let cancelled = false;
@@ -429,60 +422,68 @@ function App() {
     flashStatus(`Exported ${result.exported}, skipped ${result.skipped}`);
   }, [flashStatus]);
 
-  /** pull で他端末が変更したノートを開いているタブへ反映する。 */
-  const handleSyncNotesChanged = useCallback(
-    async (noteIds: unknown) => {
+  /**
+   * vault で外部変更（ウォッチ）が起きたときの再読込。
+   * ツリー / タグ / ゴミ箱 / 検索対象を取り直し、開いているタブの内容も更新する。
+   */
+  const handleVaultChanged = useCallback(
+    async (_relPaths: string[]) => {
       await refreshTree();
-      await refreshTrashedNotes().catch(() => {
-        // no-op; the trash tab simply stays empty
-      });
-      const ids = new Set((Array.isArray(noteIds) ? noteIds : []) as string[]);
-      if (ids.size === 0) return;
-      const targets = openTabs.filter(
-        (t) => t.type === 'note' && t.note && ids.has(t.note.id),
+      await refreshTrashedNotes().catch(() => {});
+      const nextTags = await refreshTags().catch(() => tags);
+      setSelectedTagIds((prev) =>
+        prev.filter((id) => nextTags.some((t) => t.id === id)),
       );
-      if (targets.length === 0) return;
+      await refreshTagFilteredNotes(selectedTagIds);
+      await refreshNoteTags(selectedNote?.id ?? null);
+      // Reload open note tabs that changed on disk, EXCEPT the active tab, to
+      // avoid clobbering in-flight edits in the focused editor.
+      const offActive = openTabs.filter(
+        (t) => t.type === 'note' && t.note && t.id !== activeTabId,
+      );
       const refreshed = await Promise.all(
-        targets.map(async (t) => {
+        offActive.map(async (t) => {
           if (t.type !== 'note' || !t.note) return null;
           const note = await window.api.readNote(t.note.id);
-          if (!note) return null;
-          return {
-            tabId: t.id,
-            note,
-            content: note.content,
-            syncVersion: (t.syncVersion ?? 0) + 1,
-          };
+          if (!note || note.content === t.content) return null;
+          return { tabId: t.id, note, content: note.content };
         }),
       );
-      setOpenTabs((prev) =>
-        prev.map((t) => {
-          const r = refreshed.find((x) => x && x.tabId === t.id);
-          if (!r || t.type !== 'note') return t;
-          return {
-            ...t,
-            note: r.note,
-            content: r.content,
-            syncVersion: r.syncVersion,
-          };
-        }),
-      );
+      if (refreshed.some(Boolean)) {
+        setOpenTabs((prev) =>
+          prev.map((t) => {
+            const r = refreshed.find((x) => x && x.tabId === t.id);
+            if (!r || t.type !== 'note') return t;
+            return {
+              ...t,
+              note: r.note,
+              content: r.content,
+              syncVersion: (t.syncVersion ?? 0) + 1,
+            };
+          }),
+        );
+      }
     },
-    [openTabs, refreshTree, refreshTrashedNotes],
+    [
+      activeTabId,
+      openTabs,
+      refreshNoteTags,
+      refreshTagFilteredNotes,
+      refreshTags,
+      refreshTrashedNotes,
+      refreshTree,
+      selectedNote?.id,
+      selectedTagIds,
+      tags,
+    ],
   );
 
   useEffect(() => {
-    const offSettings = window.api.onSyncSettingsChanged((settings) =>
-      applySyncedSettings(settings),
-    );
-    const offNotes = window.api.onSyncNotesChanged((noteIds) => {
-      void handleSyncNotesChanged(noteIds);
+    const off = window.api.onVaultChanged((relPaths) => {
+      void handleVaultChanged(relPaths);
     });
-    return () => {
-      offSettings();
-      offNotes();
-    };
-  }, [applySyncedSettings, handleSyncNotesChanged]);
+    return () => off();
+  }, [handleVaultChanged]);
 
   const handleToggleTag = useCallback((id: string) => {
     setSelectedTagIds((prev) =>
@@ -625,32 +626,6 @@ function App() {
     },
     [applyNoteTagIds, noteTags],
   );
-
-  /** pull で他端末がタグを変更したときの再読込。関連ノートはチップの更新に使う。 */
-  const handleSyncTagsChanged = useCallback(
-    async (payload: SyncTagsChangedPayload) => {
-      const next = await refreshTags();
-      // pull で消えた（tombstone された）タグは選択から外す
-      const alive = new Set(next.map((t) => t.id));
-      setSelectedTagIds((prev) => prev.filter((id) => alive.has(id)));
-      const noteId = selectedNote?.id;
-      if (noteId && payload.noteIds.includes(noteId)) {
-        await refreshNoteTags(noteId);
-      }
-    },
-    [refreshNoteTags, refreshTags, selectedNote?.id],
-  );
-
-  useEffect(() => {
-    const offTags = window.api.onSyncTagsChanged((payload) => {
-      void handleSyncTagsChanged(payload).catch(() => {
-        // no-op; the next sync will retry
-      });
-    });
-    return () => {
-      offTags();
-    };
-  }, [handleSyncTagsChanged]);
 
   useEffect(() => {
     void refreshNoteTags(selectedNote?.id ?? null);
@@ -866,7 +841,27 @@ function App() {
         keymapOverrides={keymapOverrides}
         onChangeKeymap={setKeymapOverrides}
         onKeymapCaptureChange={setIsKeymapCapturing}
+        vaultPath={vaultPath}
+        onChooseVault={handleChooseVault}
       />
+      {vaultReady && vaultPath === null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="w-[min(480px,92vw)] rounded-lg border border-app-border-strong bg-app-window p-6 shadow-xl">
+            <h2 className="text-base font-semibold text-app-text-primary">
+              Choose a vault folder
+            </h2>
+            <p className="mt-2 text-sm text-app-text-secondary">
+              Notes are stored as Markdown files in a folder you choose. Select
+              a folder to get started — this step is required.
+            </p>
+            <div className="mt-4 flex justify-end">
+              <Button variant="primary" size="lg" onClick={handleChooseVault}>
+                Choose folder…
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -19,6 +19,8 @@ interface Props {
   keymapOverrides?: Record<string, string>;
   onChangeKeymap?: (next: Record<string, string>) => void;
   onKeymapCaptureChange?: (capturing: boolean) => void;
+  vaultPath: string | null;
+  onChooseVault: () => void;
 }
 
 const inputClass =
@@ -34,6 +36,8 @@ export const SettingsModal = ({
   keymapOverrides = {},
   onChangeKeymap = () => {},
   onKeymapCaptureChange = () => {},
+  vaultPath,
+  onChooseVault,
 }: Props) => {
   const [themes, setThemes] = useState(getEnabledThemes);
   const uiMissingFamilies = useMemo(
@@ -72,6 +76,23 @@ export const SettingsModal = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
+          <p className="mb-3 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+            Vault
+          </p>
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
+            <span
+              className={`min-w-0 flex-1 truncate font-mono text-xs ${
+                vaultPath ? 'text-app-text-primary' : 'text-app-text-muted'
+              }`}
+              title={vaultPath ?? undefined}
+            >
+              {vaultPath ?? 'No folder selected'}
+            </span>
+            <Button variant="secondary" size="lg" onClick={onChooseVault}>
+              Choose folder…
+            </Button>
+          </div>
+
           <p className="mb-3 text-xs font-medium uppercase tracking-wider text-app-text-muted">
             Theme
           </p>
