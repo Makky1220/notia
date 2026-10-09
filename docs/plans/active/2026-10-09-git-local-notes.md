@@ -90,6 +90,11 @@ Critical forks（ユーザーとの対話で確定。すべて收敛的な選択
 - **自動移行**を初回起動時に行う（既存 SQLite のノート・タグ・ゴミ箱を vault へ書き出し）
 - **vault 選択 UI** は SettingsModal に追加（初回起動時は起動時モーダル）
 
+## Deviations from outline
+
+- **Slice 3（schema v5）**: `outbox` / `sync_meta` の DROP は M4（クラウド層削除）へ延期。`repositories.ts` の全 mutator が `enqueueChange` で outbox を書くため、M2 完了前に落とすと実行時エラーになる。v5 は `notes.rel_path`（UNIQUE 索引）の追加のみ。
+- **Slice 5（移行）**: `migrate.ts` は「既存 SQLite → vault 書き出し」に専念し、`vault.path` の設定保存は M2（設定 slice）、初回 `git init` は M3（git slice）に分離。移行は frontmatter `id` の存在で冪等化するため「移行済み」フラグを必要としない。
+
 ## Acceptance criteria
 
 - [ ] vault 選択後、ノートの作成・編集・リネーム・削除・復元・完全削除が `.md` ファイルの書き込み/rename/delete として vault に反映され、frontmatter に `id` / `tags` / `created` / `updated` / `deleted` が入る
