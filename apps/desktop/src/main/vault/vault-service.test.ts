@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -89,6 +90,33 @@ function countNotes(): number {
     n: number;
   };
   return row.n;
+}
+
+/** Run `git <args>` in `cwd` and resolve stdout (rejects with stderr). */
+function git(cwd: string, args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(
+      'git',
+      args,
+      { cwd, encoding: 'utf8' },
+      (error, stdout, stderr) => {
+        if (error !== null) {
+          reject(new Error(`git ${args.join(' ')} failed: ${stderr}`));
+          return;
+        }
+        resolve(stdout);
+      },
+    );
+  });
+}
+
+/** Commit count on HEAD, or 0 while the repository has no commit yet. */
+async function commitCount(cwd: string): Promise<number> {
+  try {
+    return Number((await git(cwd, ['rev-list', '--count', 'HEAD'])).trim());
+  } catch {
+    return 0;
+  }
 }
 
 describe('createVaultService', () => {
@@ -190,5 +218,68 @@ describe('createVaultService', () => {
     await putFile(root, '.git/objects/ab/cdef', 'x');
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(rec.calls.length).toBe(before);
+  });
+
+  it('auto-commits an external edit after the debounce', async () => {
+    service = createVaultService({ db, commitDebounceMs: 30 });
+    await service.open(root);
+
+    await putFile(root, 'auto.md', noteFile('auto-1', 'auto body'));
+
+    await vi.waitFor(
+      async () => {
+        const log = await git(root, [
+          'log',
+          '--format=%s',
+          '--stat',
+          '--',
+          'auto.md',
+        ]);
+        expect(log).toContain('chore: autosave');
+        expect(log).toContain('auto.md');
+      },
+      { timeout: 8000, interval: 50 },
+    );
+  });
+
+  it('adds a new commit for each debounced change', async () => {
+    service = createVaultService({ db, commitDebounceMs: 30 });
+    await service.open(root);
+
+    await putFile(root, 'first.md', noteFile('first-1', 'first body'));
+    await vi.waitFor(
+      async () => expect(await commitCount(root)).toBeGreaterThanOrEqual(1),
+      { timeout: 8000, interval: 50 },
+    );
+
+    const afterFirst = await commitCount(root);
+    await putFile(root, 'second.md', noteFile('second-1', 'second body'));
+    await vi.waitFor(
+      async () => expect(await commitCount(root)).toBeGreaterThan(afterFirst),
+      { timeout: 8000, interval: 50 },
+    );
+  });
+
+  it('does not commit a pending change after close', async () => {
+    const rec = recorder();
+    service = createVaultService({
+      db,
+      onChanged: rec.onChanged,
+      commitDebounceMs: 1000,
+    });
+    await service.open(root);
+
+    await putFile(root, 'closing.md', noteFile('closing-1', 'pending'));
+    // Close once the change is observed but well before the commit debounce,
+    // so a dangling timer would be the only way a commit could still land.
+    await vi.waitFor(
+      () => expect(rec.flat()).toContain('closing.md'),
+      waitOptions,
+    );
+    service.close();
+
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    const log = await git(root, ['log', '--format=%s']).catch(() => '');
+    expect(log).not.toContain('chore: autosave');
   });
 });
