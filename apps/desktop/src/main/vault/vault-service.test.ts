@@ -1,0 +1,194 @@
+import * as fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { migrate } from '../db/schema';
+import { scanVault } from './vault-store';
+import { createVaultService, type VaultService } from './vault-service';
+
+let root: string;
+let roots: string[];
+let db: DatabaseSync;
+let service: VaultService | null;
+
+const waitOptions = { timeout: 5000, interval: 25 };
+
+beforeEach(async () => {
+  root = await makeRoot();
+  roots = [root];
+  db = new DatabaseSync(':memory:');
+  migrate(db);
+  service = null;
+});
+
+afterEach(async () => {
+  service?.close();
+  service = null;
+  db.close();
+  for (const dir of roots) {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+async function makeRoot(): Promise<string> {
+  return fs.mkdtemp(path.join(os.tmpdir(), 'vault-service-'));
+}
+
+async function putFile(
+  rootDir: string,
+  rel: string,
+  content: string,
+): Promise<void> {
+  const abs = path.join(rootDir, rel);
+  await fs.mkdir(path.dirname(abs), { recursive: true });
+  await fs.writeFile(abs, content, 'utf-8');
+}
+
+/** A valid `.md` note file with the given frontmatter id and body. */
+function noteFile(id: string, body: string): string {
+  return `---\nid: ${id}\n---\n${body}`;
+}
+
+function seedNote(note: {
+  id: string;
+  title: string;
+  content?: string;
+  createdAt?: number;
+  updatedAt?: number;
+}): void {
+  db.prepare(
+    `INSERT INTO notes (id, folder_id, title, content, created_at, updated_at)
+     VALUES (?, NULL, ?, ?, ?, ?)`,
+  ).run(
+    note.id,
+    note.title,
+    note.content ?? '',
+    note.createdAt ?? 1000,
+    note.updatedAt ?? 2000,
+  );
+}
+
+function recorder(): {
+  calls: string[][];
+  onChanged: (relPaths: string[]) => void;
+  flat: () => string[];
+} {
+  const calls: string[][] = [];
+  return {
+    calls,
+    onChanged: (relPaths) => calls.push(relPaths),
+    flat: () => calls.flat(),
+  };
+}
+
+function countNotes(): number {
+  const row = db.prepare('SELECT COUNT(*) AS n FROM notes').get() as {
+    n: number;
+  };
+  return row.n;
+}
+
+describe('createVaultService', () => {
+  it('opens an empty vault and reports an empty index', async () => {
+    service = createVaultService({ db });
+
+    expect(service.isOpen()).toBe(false);
+    expect(service.getRoot()).toBeNull();
+
+    await service.open(root);
+
+    expect(service.isOpen()).toBe(true);
+    expect(service.getRoot()).toBe(root);
+    expect(countNotes()).toBe(0);
+  });
+
+  it('migrates a seeded DB note into the vault and indexes it', async () => {
+    seedNote({ id: 'n1', title: 'Seeded', content: 'hello body' });
+    service = createVaultService({ db });
+
+    await service.open(root);
+
+    expect(await scanVault(root)).toContain('Seeded.md');
+    const row = db
+      .prepare('SELECT id, title, content FROM notes WHERE id = ?')
+      .get('n1') as { id: string; title: string; content: string };
+    expect(row).toEqual({ id: 'n1', title: 'Seeded', content: 'hello body' });
+  });
+
+  it('reindexes an external .md write and notifies onChanged', async () => {
+    const rec = recorder();
+    service = createVaultService({ db, onChanged: rec.onChanged });
+    await service.open(root);
+
+    await putFile(root, 'external.md', noteFile('ext-1', 'external body'));
+
+    await vi.waitFor(
+      () => expect(rec.flat()).toContain('external.md'),
+      waitOptions,
+    );
+    await vi.waitFor(() => {
+      const row = db
+        .prepare('SELECT content FROM notes WHERE id = ?')
+        .get('ext-1');
+      expect(row).toEqual({ content: 'external body' });
+    }, waitOptions);
+  });
+
+  it('stops delivery on close and switches root on reopen', async () => {
+    const rec = recorder();
+    service = createVaultService({ db, onChanged: rec.onChanged });
+    await service.open(root);
+
+    await putFile(root, 'first.md', noteFile('first-1', 'first body'));
+    await vi.waitFor(
+      () => expect(rec.flat()).toContain('first.md'),
+      waitOptions,
+    );
+
+    service.close();
+    expect(service.getRoot()).toBeNull();
+    expect(service.isOpen()).toBe(false);
+
+    const afterClose = rec.calls.length;
+    await putFile(root, 'ignored.md', noteFile('ignored-1', 'ignored body'));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(rec.calls.length).toBe(afterClose);
+
+    // Reopen with a second vault: the root switches and the index is rebuilt
+    // from that vault. (The one-time migration also exports the current index
+    // rows into the new vault, so both notes are present.)
+    const second = await makeRoot();
+    roots.push(second);
+    await putFile(second, 'second.md', noteFile('second-1', 'second body'));
+
+    await service.open(second);
+
+    expect(service.getRoot()).toBe(second);
+    const rows = db
+      .prepare('SELECT id, rel_path FROM notes ORDER BY id')
+      .all() as unknown as { id: string; rel_path: string | null }[];
+    expect(rows).toContainEqual({ id: 'second-1', rel_path: 'second.md' });
+    expect(await scanVault(second)).toContain('second.md');
+  });
+
+  it('ignores .git writes', async () => {
+    const rec = recorder();
+    service = createVaultService({ db, onChanged: rec.onChanged });
+    await service.open(root);
+
+    await putFile(root, 'real.md', noteFile('real-1', 'real body'));
+    await vi.waitFor(
+      () => expect(rec.flat()).toContain('real.md'),
+      waitOptions,
+    );
+
+    const before = rec.calls.length;
+    await putFile(root, '.git/config', 'x');
+    await putFile(root, '.git/objects/ab/cdef', 'x');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(rec.calls.length).toBe(before);
+  });
+});
