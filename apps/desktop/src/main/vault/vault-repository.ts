@@ -35,7 +35,12 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 
-import type { Folder, Note } from '../db/repositories';
+import {
+  getNoteTags,
+  type Folder,
+  type Note,
+  type Tag,
+} from '../db/repositories';
 import { DEFAULT_TRASH_RETENTION_DAYS } from '../db/settings-model';
 import type { FrontmatterData } from './frontmatter';
 import {
@@ -612,4 +617,432 @@ export async function deleteFolder(
   }
 
   return trashed;
+}
+
+// ---------------------------------------------------------------------------
+// Tags
+//
+// A tag owns no file: it lives in the `tags:` array of each note's
+// frontmatter, so the `tags` / `note_tags` tables are a derived index exactly
+// like `notes` / `folders`. The id convention matches `vault-index`
+// (`tag:<lowercased name>`) and the first-seen spelling is kept as `tags.name`.
+// Every mutator writes the affected files first and only then rebuilds the
+// index rows for the touched note(s).
+// ---------------------------------------------------------------------------
+
+const TAG_PREFIX = 'tag:';
+
+interface TagRow {
+  id: string;
+  name: string;
+  created_at: number;
+  updated_at: number;
+}
+
+const TAG_COLUMNS = 'id, name, created_at, updated_at';
+
+function toTag(row: TagRow): Tag {
+  return {
+    id: row.id,
+    name: row.name,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function toNote(row: NoteRow): Note {
+  return {
+    id: row.id,
+    folderId: row.folder_id,
+    title: row.title,
+    content: row.content,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/** Trim a tag name/id and drop a leading `tag:`; `''` is not a tag. */
+function normalizeTagName(raw: string): string {
+  const trimmed = raw.trim();
+  const decoded = trimmed.toLowerCase().startsWith(TAG_PREFIX)
+    ? trimmed.slice(TAG_PREFIX.length)
+    : trimmed;
+  return decoded.trim();
+}
+
+/** Canonical index id for a tag name (the `vault-index` convention). */
+function tagIdFor(name: string): string {
+  return `${TAG_PREFIX}${name.toLowerCase()}`;
+}
+
+function findTagRow(db: DatabaseSync, id: string): TagRow | null {
+  const row = db
+    .prepare(`SELECT ${TAG_COLUMNS} FROM tags WHERE id = ?`)
+    .get(id) as unknown as TagRow | undefined;
+  return row ?? null;
+}
+
+/** Any note row (live or trashed); the caller decides what to do with it. */
+function findNoteRow(db: DatabaseSync, id: string): NoteRow | null {
+  const row = db
+    .prepare(`SELECT ${NOTE_COLUMNS} FROM notes WHERE id = ?`)
+    .get(id) as unknown as NoteRow | undefined;
+  return row ?? null;
+}
+
+/** Dedupe tag names case-insensitively, preserving first-seen order. */
+function dedupeTagNames(names: Iterable<string>): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const name of names) {
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(name);
+  }
+  return result;
+}
+
+/** A note's frontmatter `tags` as a string array (missing/non-array ⇒ `[]`). */
+function readTagNames(data: FrontmatterData): string[] {
+  const raw = data.tags;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((value): value is string => typeof value === 'string');
+}
+
+/**
+ * Replace every entry matching `oldName` (case-insensitive) with `newName`,
+ * deduping the result. When the old name is absent the new name is appended so
+ * the link being re-pointed stays reflected in the file.
+ */
+function replaceTagName(
+  names: string[],
+  oldName: string,
+  newName: string,
+): string[] {
+  const oldKey = oldName.toLowerCase();
+  const hasOld = names.some((name) => name.toLowerCase() === oldKey);
+  const replaced = names.map((name) =>
+    name.toLowerCase() === oldKey ? newName : name,
+  );
+  if (!hasOld) replaced.push(newName);
+  return dedupeTagNames(replaced);
+}
+
+/**
+ * Rebuild one note's `note_tags` links in a transaction: drop its old rows,
+ * upsert the `tags` rows for `links` and insert a fresh `note_tags` row per
+ * link. Tags that this note used to carry and that now have no links anywhere
+ * are removed (their name is gone from every frontmatter). A tag that merely
+ * lost this note but is still linked elsewhere survives; an index-only
+ * `createTag` row is left for `rebuildVaultIndex` to prune (see `createTag`).
+ */
+function rebuildNoteTagLinks(
+  db: DatabaseSync,
+  noteId: string,
+  links: { id: string; name: string }[],
+  timestamp: number,
+): void {
+  const previous = db
+    .prepare('SELECT DISTINCT tag_id FROM note_tags WHERE note_id = ?')
+    .all(noteId) as unknown as { tag_id: string }[];
+
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM note_tags WHERE note_id = ?').run(noteId);
+
+    const upsertTag = db.prepare(
+      `INSERT INTO tags (id, name, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, NULL)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name, deleted_at = NULL, updated_at = excluded.updated_at`,
+    );
+    const insertLink = db.prepare(
+      `INSERT INTO note_tags
+         (id, note_id, tag_id, created_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, NULL)`,
+    );
+    for (const link of links) {
+      upsertTag.run(link.id, link.name, timestamp, timestamp);
+      insertLink.run(
+        `${noteId}:${link.id}`,
+        noteId,
+        link.id,
+        timestamp,
+        timestamp,
+      );
+    }
+
+    const countLinks = db.prepare(
+      'SELECT COUNT(*) AS n FROM note_tags WHERE tag_id = ?',
+    );
+    const deleteTag = db.prepare('DELETE FROM tags WHERE id = ?');
+    for (const prev of previous) {
+      const count = countLinks.get(prev.tag_id) as unknown as { n: number };
+      if (count.n === 0) deleteTag.run(prev.tag_id);
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+/**
+ * Replace a note's tag set. The canonical names (reusing an existing tag row's
+ * spelling, otherwise the decoded input) are written into the note's
+ * frontmatter `tags` array; then the note's `note_tags` links are rebuilt.
+ * Returns `[]` for a missing note or an unreadable/malformed file (never
+ * clobbered).
+ */
+export async function setNoteTags(
+  db: DatabaseSync,
+  root: string,
+  noteId: string,
+  tagIds: string[],
+): Promise<Tag[]> {
+  const note = findLiveRow(db, noteId);
+  if (note === null || note.rel_path === null) return [];
+
+  const read = await readVaultFile(root, note.rel_path);
+  if (!read.ok) return [];
+
+  const links = dedupeTagNames(
+    tagIds.map(normalizeTagName).filter((name) => name !== ''),
+  ).map((name) => {
+    const id = tagIdFor(name);
+    const existing = findTagRow(db, id);
+    return { id, name: existing?.name ?? name };
+  });
+
+  const timestamp = now();
+  await writeVaultFile(
+    root,
+    note.rel_path,
+    { ...read.data, tags: links.map((link) => link.name) },
+    read.body,
+  );
+  rebuildNoteTagLinks(db, noteId, links, timestamp);
+
+  return getNoteTags(db, noteId);
+}
+
+/**
+ * Create a tag, or return the existing one with the same
+ * `tag:<lowercased name>` id (never a duplicate).
+ *
+ * Documented deviation: a tag lives in note frontmatter, so a tag attached to
+ * no note has no file to persist it. The index-only row is therefore ephemeral
+ * — it survives until the next `rebuildVaultIndex` re-derives the tags from the
+ * vault, unless a note is attached to it in the meantime.
+ */
+export async function createTag(
+  db: DatabaseSync,
+  _root: string,
+  name: string,
+): Promise<Tag> {
+  const normalized = normalizeTagName(name);
+  if (normalized === '') throw new Error('tag name must not be empty');
+
+  const id = tagIdFor(normalized);
+  const existing = findTagRow(db, id);
+  if (existing !== null) return toTag(existing);
+
+  const timestamp = now();
+  db.prepare(
+    `INSERT INTO tags (id, name, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, NULL)`,
+  ).run(id, normalized, timestamp, timestamp);
+  return { id, name: normalized, createdAt: timestamp, updatedAt: timestamp };
+}
+
+/**
+ * Rename a tag: rewrite the OLD name (case-insensitive) to the new trimmed
+ * name in every linked note's frontmatter, then re-point the index. Returns
+ * `null` for a missing tag. When the new name already exists the links are
+ * merged into the existing tag and the old row is dropped (the existing row's
+ * stored spelling wins, so a rebuild stays stable).
+ */
+export async function renameTag(
+  db: DatabaseSync,
+  root: string,
+  id: string,
+  name: string,
+): Promise<Tag | null> {
+  const row = findTagRow(db, id);
+  if (row === null) return null;
+
+  const normalized = normalizeTagName(name);
+  if (normalized === '') throw new Error('tag name must not be empty');
+
+  const newId = tagIdFor(normalized);
+  const timestamp = now();
+
+  const linked = db
+    .prepare('SELECT DISTINCT note_id FROM note_tags WHERE tag_id = ?')
+    .all(id) as unknown as { note_id: string }[];
+
+  for (const link of linked) {
+    const note = findNoteRow(db, link.note_id);
+    if (note === null || note.rel_path === null) continue;
+    const read = await readVaultFile(root, note.rel_path);
+    if (!read.ok) continue;
+    await writeVaultFile(
+      root,
+      note.rel_path,
+      {
+        ...read.data,
+        tags: replaceTagName(readTagNames(read.data), row.name, normalized),
+      },
+      read.body,
+    );
+  }
+
+  if (newId === id) {
+    db.prepare('UPDATE tags SET name = ?, updated_at = ? WHERE id = ?').run(
+      normalized,
+      timestamp,
+      id,
+    );
+    const updated = findTagRow(db, id);
+    return updated === null ? null : toTag(updated);
+  }
+
+  const target = findTagRow(db, newId);
+  db.exec('BEGIN');
+  try {
+    if (target !== null) {
+      // Merge: a note carrying both tags keeps a single link to the survivor.
+      db.prepare(
+        `DELETE FROM note_tags
+         WHERE tag_id = ?
+           AND note_id IN (SELECT note_id FROM note_tags WHERE tag_id = ?)`,
+      ).run(id, newId);
+      db.prepare(
+        'UPDATE note_tags SET tag_id = ?, id = note_id || ? WHERE tag_id = ?',
+      ).run(newId, `:${newId}`, id);
+      db.prepare('DELETE FROM tags WHERE id = ?').run(id);
+      db.prepare('UPDATE tags SET updated_at = ? WHERE id = ?').run(
+        timestamp,
+        newId,
+      );
+    } else {
+      db.prepare(
+        'UPDATE note_tags SET tag_id = ?, id = note_id || ? WHERE tag_id = ?',
+      ).run(newId, `:${newId}`, id);
+      db.prepare('DELETE FROM tags WHERE id = ?').run(id);
+      db.prepare(
+        `INSERT INTO tags (id, name, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, NULL)`,
+      ).run(newId, normalized, row.created_at, timestamp);
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+
+  const result = findTagRow(db, newId);
+  return result === null ? null : toTag(result);
+}
+
+/**
+ * Delete a tag: strip its name (case-insensitive) from every linked note's
+ * frontmatter, then drop its `note_tags` and `tags` rows. A missing id is a
+ * no-op.
+ */
+export async function deleteTag(
+  db: DatabaseSync,
+  root: string,
+  id: string,
+): Promise<void> {
+  const row = findTagRow(db, id);
+  if (row === null) return;
+
+  const oldKey = row.name.toLowerCase();
+  const linked = db
+    .prepare('SELECT DISTINCT note_id FROM note_tags WHERE tag_id = ?')
+    .all(id) as unknown as { note_id: string }[];
+
+  for (const link of linked) {
+    const note = findNoteRow(db, link.note_id);
+    if (note === null || note.rel_path === null) continue;
+    const read = await readVaultFile(root, note.rel_path);
+    if (!read.ok) continue;
+    const tags = readTagNames(read.data).filter(
+      (name) => name.toLowerCase() !== oldKey,
+    );
+    await writeVaultFile(
+      root,
+      note.rel_path,
+      { ...read.data, tags },
+      read.body,
+    );
+  }
+
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM note_tags WHERE tag_id = ?').run(id);
+    db.prepare('DELETE FROM tags WHERE id = ?').run(id);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Daily notes
+//
+// The daily note for a date is the file `daily/<date>.md`; its identity is the
+// path, so repeated calls and rescans return the same note. The `daily` folder
+// is kept alive by an empty `.gitkeep`, matching `createFolder`.
+// ---------------------------------------------------------------------------
+
+const DAILY_FOLDER_ID = 'daily';
+
+/** Create the `daily` directory, `.gitkeep` marker and index row if absent. */
+async function ensureDailyFolder(
+  db: DatabaseSync,
+  root: string,
+): Promise<void> {
+  if (findFolderRow(db, DAILY_FOLDER_ID) !== null) return;
+
+  const timestamp = now();
+  await fs.mkdir(resolveWithinVault(root, DAILY_FOLDER_ID), {
+    recursive: true,
+  });
+  await fs.writeFile(
+    resolveWithinVault(root, `${DAILY_FOLDER_ID}/.gitkeep`),
+    '',
+    'utf-8',
+  );
+  db.prepare(
+    `INSERT INTO folders (id, name, parent_id, created_at, updated_at, deleted_at)
+     VALUES (?, ?, NULL, ?, ?, NULL)`,
+  ).run(DAILY_FOLDER_ID, DAILY_FOLDER_ID, timestamp, timestamp);
+}
+
+/**
+ * Return the non-trashed daily note at `daily/<date>.md`, creating the folder
+ * and note when needed. `date` is used verbatim (the caller passes
+ * `YYYY-MM-DD`). Idempotent across calls and stable across rescans.
+ */
+export async function getOrCreateDailyNote(
+  db: DatabaseSync,
+  root: string,
+  date: string,
+): Promise<Note> {
+  await ensureDailyFolder(db, root);
+
+  const relPath = `${DAILY_FOLDER_ID}/${date}.md`;
+  const existing = db
+    .prepare(
+      `SELECT ${NOTE_COLUMNS} FROM notes
+       WHERE rel_path = ? AND deleted_at IS NULL`,
+    )
+    .get(relPath) as unknown as NoteRow | undefined;
+  if (existing !== undefined) return toNote(existing);
+
+  return createNote(db, root, { title: date, folderId: DAILY_FOLDER_ID });
 }

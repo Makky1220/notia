@@ -11,14 +11,19 @@ import { rebuildVaultIndex } from './vault-index';
 import {
   createFolder,
   createNote,
+  createTag,
   deleteFolder,
   deleteNote,
+  deleteTag,
+  getOrCreateDailyNote,
   purgeAllTrashed,
   purgeNote,
   renameFolder,
   renameNote,
+  renameTag,
   restoreNote,
   saveNoteContent,
+  setNoteTags,
   sweepExpiredTrash,
 } from './vault-repository';
 import {
@@ -115,6 +120,43 @@ async function exists(rel: string): Promise<boolean> {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+interface IndexTagRow {
+  id: string;
+  name: string;
+  created_at: number;
+  updated_at: number;
+}
+
+function tagRow(id: string): IndexTagRow | undefined {
+  return db
+    .prepare('SELECT id, name, created_at, updated_at FROM tags WHERE id = ?')
+    .get(id) as unknown as IndexTagRow | undefined;
+}
+
+function tagIds(): string[] {
+  return (
+    db.prepare('SELECT id FROM tags ORDER BY id').all() as unknown as {
+      id: string;
+    }[]
+  ).map((row) => row.id);
+}
+
+function linkedTagIds(noteId: string): string[] {
+  return (
+    db
+      .prepare('SELECT tag_id FROM note_tags WHERE note_id = ? ORDER BY tag_id')
+      .all(noteId) as unknown as { tag_id: string }[]
+  ).map((row) => row.tag_id);
+}
+
+function noteTagIds(noteId: string): string[] {
+  return (
+    db
+      .prepare('SELECT id FROM note_tags WHERE note_id = ? ORDER BY id')
+      .all(noteId) as unknown as { id: string }[]
+  ).map((row) => row.id);
 }
 
 describe('createNote', () => {
@@ -673,5 +715,240 @@ describe('folder lifecycle survives a rescan', () => {
     const row = noteRow(note.id);
     expect(row?.deleted_at).not.toBeNull();
     expect(row?.folder_id).toBe('gone');
+  });
+});
+
+describe('setNoteTags', () => {
+  it('writes frontmatter tags and rebuilds the note_tags index', async () => {
+    const note = await createNote(db, root, {
+      title: 'tagged',
+      content: 'body',
+    });
+
+    const tags = await setNoteTags(db, root, note.id, ['tag:Work', 'Personal']);
+
+    // Same ordering/shape as repositories.setNoteTags (name COLLATE NOCASE).
+    expect(tags.map((tag) => tag.name)).toEqual(['Personal', 'Work']);
+
+    const file = await readNote('tagged.md');
+    expect(file.data.tags).toEqual(['Work', 'Personal']);
+    expect(file.body).toBe('body');
+    expect(tagIds()).toEqual(['tag:personal', 'tag:work']);
+    expect(tagRow('tag:work')?.name).toBe('Work');
+    expect(linkedTagIds(note.id)).toEqual(['tag:personal', 'tag:work']);
+    expect(noteTagIds(note.id)).toEqual([
+      `${note.id}:tag:personal`,
+      `${note.id}:tag:work`,
+    ]);
+  });
+
+  it('returns [] for an unknown note and creates no tag rows', async () => {
+    expect(await setNoteTags(db, root, 'missing', ['x'])).toEqual([]);
+    expect(tagIds()).toEqual([]);
+  });
+
+  it('replacing tags removes the old links and orphan tag rows', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+    await setNoteTags(db, root, note.id, ['alpha', 'beta']);
+
+    await setNoteTags(db, root, note.id, ['gamma']);
+
+    expect((await readNote('n.md')).data.tags).toEqual(['gamma']);
+    expect(tagIds()).toEqual(['tag:gamma']);
+    expect(linkedTagIds(note.id)).toEqual(['tag:gamma']);
+  });
+
+  it('keeps a tag that another note still links', async () => {
+    const a = await createNote(db, root, { title: 'a' });
+    const b = await createNote(db, root, { title: 'b' });
+    await setNoteTags(db, root, a.id, ['shared']);
+    await setNoteTags(db, root, b.id, ['shared']);
+
+    await setNoteTags(db, root, a.id, []);
+
+    expect(tagRow('tag:shared')).toBeDefined();
+    expect(linkedTagIds(b.id)).toEqual(['tag:shared']);
+    expect(linkedTagIds(a.id)).toEqual([]);
+    expect((await readNote('a.md')).data.tags).toEqual([]);
+  });
+
+  it("reuses an existing tag row's stored spelling", async () => {
+    const note = await createNote(db, root, { title: 'n' });
+    await setNoteTags(db, root, note.id, ['Work']);
+
+    await setNoteTags(db, root, note.id, ['work']);
+
+    expect((await readNote('n.md')).data.tags).toEqual(['Work']);
+    expect(tagRow('tag:work')?.name).toBe('Work');
+  });
+});
+
+describe('createTag', () => {
+  it('returns the existing tag for a case-insensitive duplicate', async () => {
+    const first = await createTag(db, root, 'Work');
+    const second = await createTag(db, root, 'work');
+
+    expect(first.id).toBe('tag:work');
+    expect(second).toEqual(first);
+    expect(tagIds()).toEqual(['tag:work']);
+  });
+
+  it('drops an index-only tag on rebuild while an attached tag survives', async () => {
+    const attached = await createTag(db, root, 'kept');
+    await createTag(db, root, 'solo');
+    expect(tagRow('tag:kept')).toBeDefined();
+    expect(tagRow('tag:solo')).toBeDefined();
+
+    const note = await createNote(db, root, { title: 'n' });
+    await setNoteTags(db, root, note.id, [attached.id]);
+    // An unrelated setNoteTags leaves the unattached index-only row alone.
+    expect(tagRow('tag:solo')).toBeDefined();
+
+    db.exec(
+      'DELETE FROM note_tags; DELETE FROM tags; DELETE FROM notes; DELETE FROM folders;',
+    );
+    await rebuildVaultIndex(db, root);
+
+    expect(tagRow('tag:kept')).toBeDefined();
+    expect(tagRow('tag:solo')).toBeUndefined();
+  });
+
+  it('rejects an empty name', async () => {
+    await expect(createTag(db, root, '   ')).rejects.toThrow();
+  });
+});
+
+describe('renameTag', () => {
+  it('rewrites every linked note and re-points the index', async () => {
+    const a = await createNote(db, root, { title: 'a', content: 'A' });
+    const b = await createNote(db, root, { title: 'b', content: 'B' });
+    await setNoteTags(db, root, a.id, ['old']);
+    await setNoteTags(db, root, b.id, ['old']);
+
+    const renamed = await renameTag(db, root, 'tag:old', 'New');
+
+    expect(renamed).toMatchObject({ id: 'tag:new', name: 'New' });
+    expect((await readNote('a.md')).data.tags).toEqual(['New']);
+    expect((await readNote('b.md')).data.tags).toEqual(['New']);
+    expect((await readNote('a.md')).body).toBe('A');
+    expect(tagRow('tag:old')).toBeUndefined();
+    expect(tagRow('tag:new')?.name).toBe('New');
+    expect(linkedTagIds(a.id)).toEqual(['tag:new']);
+    expect(noteTagIds(b.id)).toEqual([`${b.id}:tag:new`]);
+  });
+
+  it('returns null for a missing tag', async () => {
+    expect(await renameTag(db, root, 'tag:missing', 'x')).toBeNull();
+  });
+
+  it('merges into an existing tag when the new name collides', async () => {
+    const n1 = await createNote(db, root, { title: 'n1' });
+    const n2 = await createNote(db, root, { title: 'n2' });
+    await setNoteTags(db, root, n1.id, ['keep']);
+    await setNoteTags(db, root, n2.id, ['dup']);
+
+    const merged = await renameTag(db, root, 'tag:dup', 'Keep');
+
+    // The existing row's stored spelling wins so a rescan stays stable.
+    expect(merged).toMatchObject({ id: 'tag:keep', name: 'keep' });
+    expect((await readNote('n2.md')).data.tags).toEqual(['Keep']);
+    expect(tagRow('tag:dup')).toBeUndefined();
+    expect(linkedTagIds(n1.id)).toEqual(['tag:keep']);
+    expect(linkedTagIds(n2.id)).toEqual(['tag:keep']);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM tags').get()).toEqual({
+      n: 1,
+    });
+  });
+
+  it('merges two tags on one note without duplicating links', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+    await setNoteTags(db, root, note.id, ['one', 'two']);
+
+    const merged = await renameTag(db, root, 'tag:two', 'One');
+
+    expect(merged).toMatchObject({ id: 'tag:one', name: 'one' });
+    expect((await readNote('n.md')).data.tags).toEqual(['one']);
+    expect(linkedTagIds(note.id)).toEqual(['tag:one']);
+    expect(noteTagIds(note.id)).toEqual([`${note.id}:tag:one`]);
+  });
+});
+
+describe('deleteTag', () => {
+  it('strips the name from every linked note and removes its rows', async () => {
+    const a = await createNote(db, root, { title: 'a' });
+    const b = await createNote(db, root, { title: 'b' });
+    await setNoteTags(db, root, a.id, ['one', 'two']);
+    await setNoteTags(db, root, b.id, ['two']);
+
+    await deleteTag(db, root, 'tag:two');
+
+    expect((await readNote('a.md')).data.tags).toEqual(['one']);
+    expect((await readNote('b.md')).data.tags).toEqual([]);
+    expect(tagIds()).toEqual(['tag:one']);
+    expect(linkedTagIds(a.id)).toEqual(['tag:one']);
+    expect(linkedTagIds(b.id)).toEqual([]);
+  });
+
+  it('is a no-op for a missing tag', async () => {
+    await expect(deleteTag(db, root, 'tag:missing')).resolves.toBeUndefined();
+    expect(tagIds()).toEqual([]);
+  });
+});
+
+describe('getOrCreateDailyNote', () => {
+  it('creates the daily folder, marker and note, and is idempotent', async () => {
+    const first = await getOrCreateDailyNote(db, root, '2026-10-09');
+
+    expect(first.title).toBe('2026-10-09');
+    expect(relPathOf(first.id)).toBe('daily/2026-10-09.md');
+    expect(folderRow('daily')).toMatchObject({
+      name: 'daily',
+      parent_id: null,
+    });
+    expect(await exists('daily/.gitkeep')).toBe(true);
+    expect((await readNote('daily/2026-10-09.md')).body).toBe('');
+
+    const second = await getOrCreateDailyNote(db, root, '2026-10-09');
+
+    expect(second.id).toBe(first.id);
+    expect(
+      db
+        .prepare('SELECT COUNT(*) AS n FROM notes WHERE rel_path = ?')
+        .get('daily/2026-10-09.md'),
+    ).toEqual({ n: 1 });
+  });
+});
+
+describe('tags and daily notes survive a rescan', () => {
+  it('reproduces tags, links and the daily note from the vault alone', async () => {
+    const note = await createNote(db, root, {
+      title: 'truth',
+      content: 'body',
+    });
+    await setNoteTags(db, root, note.id, ['Alpha', 'beta']);
+    const daily = await getOrCreateDailyNote(db, root, '2026-10-09');
+
+    db.exec(
+      'DELETE FROM note_tags; DELETE FROM tags; DELETE FROM notes; DELETE FROM folders;',
+    );
+    const summary = await rebuildVaultIndex(db, root);
+
+    expect(summary.notes).toBe(2);
+
+    const tags = db
+      .prepare(
+        `SELECT t.name AS name FROM tags t
+         JOIN note_tags nt ON nt.tag_id = t.id
+         WHERE nt.note_id = ? ORDER BY t.name COLLATE NOCASE`,
+      )
+      .all(note.id) as unknown as { name: string }[];
+    expect(tags.map((tag) => tag.name)).toEqual(['Alpha', 'beta']);
+    expect(tagIds()).toEqual(['tag:alpha', 'tag:beta']);
+
+    expect(folderRow('daily')).toMatchObject({ name: 'daily' });
+    const dailyRow = db
+      .prepare('SELECT id FROM notes WHERE rel_path = ?')
+      .get('daily/2026-10-09.md') as unknown as { id: string };
+    expect(dailyRow.id).toBe(daily.id);
   });
 });
