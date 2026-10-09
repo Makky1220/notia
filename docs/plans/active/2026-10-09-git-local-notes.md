@@ -178,7 +178,7 @@ Critical forks（ユーザーとの対話で確定。すべて收敛的な選択
 
 - [x] Plan reviewed（critical forks 6 件をユーザー確認済み）
 - [x] Branch created（`feat/migrate-local` / worktree: `/Users/masaki/orca/workspaces/note-app-desktop/feat-migrate-local`）
-- [ ] Implementation started
+- [x] Implementation started（M1: slice 1 `vault/frontmatter.ts` = `0e6353c`）
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
