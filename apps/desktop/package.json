@@ -16,8 +16,6 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
-    "@better-auth/electron": "^1.7.5",
-    "@better-auth/utils": "0.4.2",
     "@codemirror/autocomplete": "^6.20.3",
     "@codemirror/commands": "^6.10.4",
     "@codemirror/lang-markdown": "^6.5.1",
@@ -27,9 +25,7 @@
     "@codemirror/view": "^6.43.6",
     "@lezer/highlight": "^1.2.3",
     "@note-app/keymap": "workspace:*",
-    "@note-app/sync-contract": "workspace:*",
     "@tailwindcss/vite": "^4.3.3",
-    "better-auth": "^1.7.5",
     "conf": "^15.1.0",
     "gemoji": "^8.1.0",
     "katex": "^0.16.47",

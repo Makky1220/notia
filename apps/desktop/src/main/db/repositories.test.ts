@@ -442,7 +442,7 @@ describe('trash repositories', () => {
     expect(listTrashedNotes(db).map((n) => n.id)).not.toContain(live.id);
   });
 
-  it('restore clears deleted_at and enqueues the change', () => {
+  it('restore clears deleted_at', () => {
     const db = openDb();
     const note = createNote(db, { title: 'back' });
     deleteNote(db, note.id);
@@ -453,14 +453,6 @@ describe('trash repositories', () => {
     expect(restored!.title).toBe('back');
     expect(getNote(db, note.id)).not.toBeNull();
     expect(listTrashedNotes(db)).toHaveLength(0);
-
-    const pending = db
-      .prepare(
-        `SELECT COUNT(*) AS count FROM outbox
-         WHERE entity = 'note' AND entity_id = ?`,
-      )
-      .get(note.id) as { count: number };
-    expect(pending.count).toBe(1);
   });
 
   it('restore refuses purged and unknown notes', () => {

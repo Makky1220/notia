@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 /** Current schema version stored in `PRAGMA user_version`. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 const MIGRATIONS: string[] = [
   // v1: notes / folders / settings / sync_meta + FTS5 (trigram) on notes.
@@ -116,6 +116,12 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE notes ADD COLUMN rel_path TEXT;
   CREATE UNIQUE INDEX idx_notes_rel_path ON notes(rel_path);
+  `,
+  // v6: Turso 同期の廃止に伴い、同期専用だったテーブルを削除する。
+  // 履歴の v1/v2 定義は既存 DB の移行連鎖のためにそのまま残す。
+  `
+  DROP TABLE IF EXISTS outbox;
+  DROP TABLE IF EXISTS sync_meta;
   `,
 ];
 

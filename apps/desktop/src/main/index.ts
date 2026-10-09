@@ -5,22 +5,9 @@ import icon from '../../resources/icon.png?asset';
 import { getDatabase } from './db/database';
 import * as repo from './db/repositories';
 import { exportMarkdownDirectory } from './import-export';
-import { authClient } from './auth/auth-client';
-import type { AuthUser } from '@note-app/sync-contract';
 import * as vault from './vault/vault-repository';
 import { createVaultService } from './vault/vault-service';
 import { importMarkdownIntoVault } from './vault/vault-import';
-
-// ---- auth (Better Auth + Electron) ----
-// setupMain は protocol.registerSchemesAsPrivileged (user-image://) を登録するため、
-// app ready の前に呼ぶ必要がある（公式ガイド: "must be called before the app is ready"）。
-// OAuth・ディープリンクは廃止のためカスタムスキームの OS 登録 (scheme) は行わず、
-// IPC ブリッジ (bridges) のみ有効化する。getWindow はコールバックのため遅延評価される。
-authClient.setupMain({
-  bridges: true,
-  scheme: false,
-  getWindow: () => BrowserWindow.getAllWindows()[0],
-});
 
 const db = getDatabase();
 const vaultService = createVaultService({
@@ -180,60 +167,6 @@ function createWindow(): void {
     const note = await vault.getOrCreateDailyNote(db, vaultRoot(), day);
     return { note, created: !existed };
   });
-
-  // ---- sync / auth (M2.3) ----
-  // クラウド同期エンジンは廃止。auth ハンドラは M4 で削除するまで残す。
-  ipcMain.handle('sync:get-status', async () => null);
-
-  ipcMain.handle('sync:pull', async () => null);
-
-  ipcMain.handle('auth:user-changed', async () => {
-    // 同期エンジンが無くなったため no-op。
-  });
-
-  // Email+Password ログイン（アプリ内フォーム → main プロセスで直接サインイン）。
-  // better-auth electron プラグインの fetch フックが set-cookie を暗号化ストレージに
-  // 永続化するため、システムブラウザやディープリンクは不要。
-  ipcMain.handle(
-    'auth:sign-in',
-    async (
-      _event,
-      input: { email?: string; password?: string } | null,
-    ): Promise<{ ok: true; user: unknown } | { ok: false; error: string }> => {
-      const email = input?.email?.trim() ?? '';
-      const password = input?.password ?? '';
-      if (!email || !password) {
-        return {
-          ok: false,
-          error: 'メールアドレスとパスワードを入力してください',
-        };
-      }
-      try {
-        const res = await authClient.signIn.email({ email, password });
-        if (res.error) {
-          return {
-            ok: false,
-            error:
-              res.error.message ??
-              'メールアドレスまたはパスワードが正しくありません',
-          };
-        }
-        // better-auth クライアントの推論型は sign-in 応答の `user` を含まないため、
-        // サーバー応答形状 ({ redirect, token, url, user }) に合わせて明示型で受ける。
-        const user = (res as unknown as { user?: AuthUser }).user;
-        if (!user) {
-          return { ok: false, error: 'サインインに失敗しました' };
-        }
-        return { ok: true, user };
-      } catch (error) {
-        return {
-          ok: false,
-          error:
-            error instanceof Error ? error.message : 'サインインに失敗しました',
-        };
-      }
-    },
-  );
 
   // ---- vault ----
   ipcMain.handle('vault:get', async () => {

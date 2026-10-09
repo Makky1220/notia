@@ -55,28 +55,8 @@ export interface TrashedNote {
   deletedAt: number;
 }
 
-/** Local (device-only) settings row key; per-user key is used once synced. */
+/** Local (device-only) settings row key. */
 export const LOCAL_USER_ID = 'local';
-
-/** 同期エンティティ種別（サーバーの changes テーブルと対応）。 */
-export type SyncEntity = 'note' | 'folder' | 'settings' | 'tag' | 'note_tag';
-
-/**
- * 変更を同期 outbox に登録する（dirty フラグ）。
- * push 成功 or サーバー勝ちの引き戻し適用時に除去される。
- * 冪等: 既に未同期なら何もしない。
- */
-export function enqueueChange(
-  db: DatabaseSync,
-  entity: SyncEntity,
-  id: string,
-): void {
-  db.prepare(
-    `INSERT INTO outbox (entity, entity_id, created_at)
-     VALUES (?, ?, ?)
-     ON CONFLICT(entity, entity_id) DO NOTHING`,
-  ).run(entity, id, now());
-}
 
 interface NoteRow {
   id: string;
@@ -178,7 +158,6 @@ export function createFolder(
     `INSERT INTO folders (id, name, parent_id, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?)`,
   ).run(id, input.name, input.parentId ?? null, timestamp, timestamp);
-  enqueueChange(db, 'folder', id);
   return {
     id,
     parentId: input.parentId ?? null,
@@ -201,7 +180,6 @@ export function renameFolder(
     )
     .run(name, timestamp, id);
   if (result.changes === 0) return null;
-  enqueueChange(db, 'folder', id);
   return getFolder(db, id);
 }
 
@@ -227,7 +205,6 @@ export function deleteFolder(db: DatabaseSync, id: string): string[] {
       `UPDATE folders SET deleted_at = ?, updated_at = ?
        WHERE id = ? AND deleted_at IS NULL`,
     ).run(timestamp, timestamp, folderId);
-    enqueueChange(db, 'folder', folderId);
   }
   const deletedNoteIds: string[] = [];
   for (const n of allNotes) {
@@ -236,7 +213,6 @@ export function deleteFolder(db: DatabaseSync, id: string): string[] {
         `UPDATE notes SET deleted_at = ?, updated_at = ?
          WHERE id = ? AND deleted_at IS NULL`,
       ).run(timestamp, timestamp, n.id);
-      enqueueChange(db, 'note', n.id);
       deletedNoteIds.push(n.id);
     }
   }
@@ -293,7 +269,6 @@ export function createNote(
     timestamp,
     timestamp,
   );
-  enqueueChange(db, 'note', id);
   return {
     id,
     folderId: input.folderId ?? null,
@@ -317,7 +292,6 @@ export function saveNoteContent(
     )
     .run(content, timestamp, id);
   if (result.changes === 0) return null;
-  enqueueChange(db, 'note', id);
   return getNote(db, id);
 }
 
@@ -334,7 +308,6 @@ export function renameNote(
     )
     .run(title, timestamp, id);
   if (result.changes === 0) return null;
-  enqueueChange(db, 'note', id);
   return getNote(db, id);
 }
 
@@ -344,7 +317,6 @@ export function deleteNote(db: DatabaseSync, id: string): void {
     `UPDATE notes SET deleted_at = ?, updated_at = ?
      WHERE id = ? AND deleted_at IS NULL`,
   ).run(timestamp, timestamp, id);
-  enqueueChange(db, 'note', id);
 }
 
 // ---------------------------------------------------------------------------
@@ -374,7 +346,7 @@ export function listTrashedNotes(db: DatabaseSync): TrashedNote[] {
   }));
 }
 
-/** ゴミ箱から復元: `deleted_at` を NULL に戻し、同期 outbox に登録する。
+/** ゴミ箱から復元: `deleted_at` を NULL に戻す。
  *  すでに purged 済み、または存在しない場合は null。 */
 export function restoreNote(db: DatabaseSync, id: string): Note | null {
   const timestamp = now();
@@ -385,13 +357,12 @@ export function restoreNote(db: DatabaseSync, id: string): Note | null {
     )
     .run(timestamp, id);
   if (result.changes === 0) return null;
-  enqueueChange(db, 'note', id);
   return getNote(db, id);
 }
 
 /**
- * 完全削除（purge）: `purged_at = now` を立て、一覧・同期対象から即座に除外する。
- * ローカルには行を残し、同期で「消えた」を伝搬させる。紐づく note_tags も
+ * 完全削除（purge）: `purged_at = now` を立て、一覧から即座に除外する。
+ * ローカルには行を残し（物理削除はしない）、紐づく note_tags も
  * まとめて purged にする（孤児化防止）。
  * 対象外（存在しない / ゴミ箱にない / すでに purged）なら false。
  */
@@ -404,7 +375,6 @@ export function purgeNote(db: DatabaseSync, id: string): boolean {
     )
     .run(timestamp, timestamp, id);
   if (result.changes === 0) return false;
-  enqueueChange(db, 'note', id);
 
   const links = db
     .prepare(
@@ -416,7 +386,6 @@ export function purgeNote(db: DatabaseSync, id: string): boolean {
     db.prepare(
       `UPDATE note_tags SET purged_at = ?, updated_at = ? WHERE id = ?`,
     ).run(timestamp, timestamp, link.id);
-    enqueueChange(db, 'note_tag', link.id);
   }
   return true;
 }
@@ -655,7 +624,6 @@ export function storeSettings(
      VALUES (?, ?, ?)
      ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
   ).run(LOCAL_USER_ID, JSON.stringify(next), timestamp);
-  enqueueChange(db, 'settings', LOCAL_USER_ID);
   return next;
 }
 
@@ -730,7 +698,6 @@ export function createTag(db: DatabaseSync, name: string): Tag {
   db.prepare(
     `INSERT INTO tags (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`,
   ).run(id, normalized, timestamp, timestamp);
-  enqueueChange(db, 'tag', id);
   return { id, name: normalized, createdAt: timestamp, updatedAt: timestamp };
 }
 
@@ -764,7 +731,6 @@ export function renameTag(
     )
     .run(normalized, timestamp, id);
   if (result.changes === 0) return null;
-  enqueueChange(db, 'tag', id);
   return getTag(db, id);
 }
 
@@ -781,7 +747,6 @@ export function deleteTag(db: DatabaseSync, id: string): void {
     )
     .run(timestamp, timestamp, id);
   if (result.changes === 0) return;
-  enqueueChange(db, 'tag', id);
 
   const links = db
     .prepare(`SELECT id FROM note_tags WHERE tag_id = ? AND deleted_at IS NULL`)
@@ -790,7 +755,6 @@ export function deleteTag(db: DatabaseSync, id: string): void {
     db.prepare(
       `UPDATE note_tags SET deleted_at = ?, updated_at = ? WHERE id = ?`,
     ).run(timestamp, timestamp, link.id);
-    enqueueChange(db, 'note_tag', link.id);
   }
 }
 
@@ -836,7 +800,6 @@ export function setNoteTags(
     db.prepare(
       `UPDATE note_tags SET deleted_at = ?, updated_at = ? WHERE id = ?`,
     ).run(timestamp, timestamp, row.id);
-    enqueueChange(db, 'note_tag', row.id);
   }
 
   const active = new Set(current.map((row) => row.tag_id));
@@ -849,7 +812,6 @@ export function setNoteTags(
        ON CONFLICT(id) DO UPDATE SET
          deleted_at = NULL, updated_at = excluded.updated_at`,
     ).run(id, noteId, tagId, timestamp, timestamp);
-    enqueueChange(db, 'note_tag', id);
   }
 
   return getNoteTags(db, noteId);
