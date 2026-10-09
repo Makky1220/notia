@@ -9,10 +9,13 @@ import { getNote } from '../db/repositories';
 import { migrate } from '../db/schema';
 import { rebuildVaultIndex } from './vault-index';
 import {
+  createFolder,
   createNote,
+  deleteFolder,
   deleteNote,
   purgeAllTrashed,
   purgeNote,
+  renameFolder,
   renameNote,
   restoreNote,
   saveNoteContent,
@@ -65,6 +68,32 @@ function relPathOf(id: string): string {
     throw new Error(`note ${id} has no rel_path`);
   }
   return relPath;
+}
+
+interface IndexFolderRow {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+}
+
+function folderRow(id: string): IndexFolderRow | undefined {
+  return db
+    .prepare(
+      `SELECT id, parent_id, name, created_at, updated_at, deleted_at
+       FROM folders WHERE id = ?`,
+    )
+    .get(id) as unknown as IndexFolderRow | undefined;
+}
+
+function folderIds(): string[] {
+  return (
+    db.prepare('SELECT id FROM folders ORDER BY id').all() as unknown as {
+      id: string;
+    }[]
+  ).map((row) => row.id);
 }
 
 async function readNote(rel: string): Promise<VaultFileRead> {
@@ -460,5 +489,189 @@ describe('vault as source of truth', () => {
       )
       .all(first.id) as unknown as { name: string }[];
     expect(tags.map((tag) => tag.name).sort()).toEqual(['Work', '企画']);
+  });
+});
+
+describe('createFolder', () => {
+  it('creates the directory, a .gitkeep marker and a path-id index row', async () => {
+    const folder = await createFolder(db, root, { name: 'Projects' });
+
+    expect(folder).toMatchObject({
+      id: 'Projects',
+      parentId: null,
+      name: 'Projects',
+    });
+    expect(folder.createdAt).toBe(folder.updatedAt);
+    expect(await exists('Projects')).toBe(true);
+    expect(await exists('Projects/.gitkeep')).toBe(true);
+    expect(
+      await fs.readFile(path.join(root, 'Projects/.gitkeep'), 'utf-8'),
+    ).toBe('');
+    expect(folderRow('Projects')).toMatchObject({
+      id: 'Projects',
+      name: 'Projects',
+      parent_id: null,
+      deleted_at: null,
+    });
+  });
+
+  it('nests a folder under a parent path id', async () => {
+    const parent = await createFolder(db, root, { name: 'projects' });
+    const child = await createFolder(db, root, {
+      name: 'work',
+      parentId: parent.id,
+    });
+
+    expect(child.id).toBe('projects/work');
+    expect(child.parentId).toBe('projects');
+    expect(child.name).toBe('work');
+    expect(await exists('projects/work/.gitkeep')).toBe(true);
+  });
+
+  it('disambiguates a duplicate name with a numeric suffix', async () => {
+    const first = await createFolder(db, root, { name: 'Dup' });
+    const second = await createFolder(db, root, { name: 'Dup' });
+    const third = await createFolder(db, root, { name: 'Dup' });
+
+    expect(first.id).toBe('Dup');
+    expect(second.id).toBe('Dup (2)');
+    expect(third.id).toBe('Dup (3)');
+    expect(await exists('Dup (2)/.gitkeep')).toBe(true);
+  });
+});
+
+describe('renameFolder', () => {
+  it('moves the directory and rewrites descendant folders and notes', async () => {
+    const parent = await createFolder(db, root, { name: 'projects' });
+    const child = await createFolder(db, root, {
+      name: 'work',
+      parentId: parent.id,
+    });
+    const note = await createNote(db, root, {
+      title: 'plan',
+      folderId: child.id,
+      content: 'body',
+    });
+
+    const renamed = await renameFolder(db, root, child.id, 'roadmap');
+
+    expect(renamed).toMatchObject({
+      id: 'projects/roadmap',
+      parentId: 'projects',
+      name: 'roadmap',
+    });
+    expect(await exists('projects/work')).toBe(false);
+    expect(await exists('projects/roadmap/.gitkeep')).toBe(true);
+    expect((await readNote('projects/roadmap/plan.md')).body).toBe('body');
+    expect(relPathOf(note.id)).toBe('projects/roadmap/plan.md');
+    expect(noteRow(note.id)?.folder_id).toBe('projects/roadmap');
+    expect(folderRow('projects/work')).toBeUndefined();
+    expect(folderRow('projects/roadmap')?.name).toBe('roadmap');
+  });
+
+  it('rewrites deeper descendant folders and notes in one pass', async () => {
+    const top = await createFolder(db, root, { name: 'a' });
+    const mid = await createFolder(db, root, { name: 'b', parentId: top.id });
+    const leaf = await createFolder(db, root, { name: 'c', parentId: mid.id });
+    const note = await createNote(db, root, {
+      title: 'n',
+      folderId: leaf.id,
+    });
+
+    const renamed = await renameFolder(db, root, mid.id, 'bee');
+
+    expect(renamed?.id).toBe('a/bee');
+    expect(folderIds()).toEqual(['a', 'a/bee', 'a/bee/c']);
+    expect(folderRow('a/bee/c')?.parent_id).toBe('a/bee');
+    expect(relPathOf(note.id)).toBe('a/bee/c/n.md');
+    expect(noteRow(note.id)?.folder_id).toBe('a/bee/c');
+  });
+
+  it('returns null for an unknown folder', async () => {
+    expect(await renameFolder(db, root, 'missing', 'x')).toBeNull();
+  });
+});
+
+describe('deleteFolder', () => {
+  it('trashes descendant notes on disk and removes their folder rows', async () => {
+    const top = await createFolder(db, root, { name: 'top' });
+    const child = await createFolder(db, root, {
+      name: 'child',
+      parentId: top.id,
+    });
+    const inTop = await createNote(db, root, {
+      title: 'a',
+      folderId: top.id,
+      content: 'A',
+    });
+    const inChild = await createNote(db, root, {
+      title: 'b',
+      folderId: child.id,
+      content: 'B',
+    });
+    const outside = await createNote(db, root, { title: 'keep', content: 'K' });
+
+    const deleted = await deleteFolder(db, root, top.id);
+
+    expect([...deleted].sort()).toEqual([inTop.id, inChild.id].sort());
+    // The `.md` files stay on disk as trash, with the marker in frontmatter.
+    expect(await exists('top/a.md')).toBe(true);
+    expect(await exists('top/child/b.md')).toBe(true);
+    const fileA = await readNote('top/a.md');
+    expect(typeof fileA.data.deleted).toBe('number');
+    expect(fileA.data.updated).toBe(fileA.data.deleted);
+    expect(fileA.body).toBe('A');
+    const fileB = await readNote('top/child/b.md');
+    expect(typeof fileB.data.deleted).toBe('number');
+    // Index rows are trashed; the folder rows are gone.
+    expect(noteRow(inTop.id)?.deleted_at).toBe(fileA.data.deleted);
+    expect(noteRow(inChild.id)?.deleted_at).toBe(fileB.data.deleted);
+    expect(getNote(db, inTop.id)).toBeNull();
+    expect(folderRow(top.id)).toBeUndefined();
+    expect(folderRow(child.id)).toBeUndefined();
+    // The marker is removed so a rescan will not resurrect the folder.
+    expect(await exists('top/.gitkeep')).toBe(false);
+    expect(await exists('top/child/.gitkeep')).toBe(false);
+    // A note outside the folder is untouched.
+    expect(getNote(db, outside.id)?.content).toBe('K');
+  });
+
+  it('returns an empty list for an unknown folder', async () => {
+    expect(await deleteFolder(db, root, 'missing')).toEqual([]);
+  });
+});
+
+describe('folder lifecycle survives a rescan', () => {
+  it('keeps an empty created folder because of its .gitkeep', async () => {
+    await createFolder(db, root, { name: 'empty' });
+
+    db.exec(
+      'DELETE FROM note_tags; DELETE FROM tags; DELETE FROM notes; DELETE FROM folders;',
+    );
+    const summary = await rebuildVaultIndex(db, root);
+
+    expect(summary.folders).toBe(1);
+    expect(folderIds()).toEqual(['empty']);
+  });
+
+  it('does not resurrect a deleted folder but keeps its trashed notes indexed', async () => {
+    const folder = await createFolder(db, root, { name: 'gone' });
+    const note = await createNote(db, root, {
+      title: 'n',
+      folderId: folder.id,
+      content: 'body',
+    });
+
+    await deleteFolder(db, root, folder.id);
+    db.exec(
+      'DELETE FROM note_tags; DELETE FROM tags; DELETE FROM notes; DELETE FROM folders;',
+    );
+    const summary = await rebuildVaultIndex(db, root);
+
+    expect(summary.folders).toBe(0);
+    expect(folderIds()).toEqual([]);
+    const row = noteRow(note.id);
+    expect(row?.deleted_at).not.toBeNull();
+    expect(row?.folder_id).toBe('gone');
   });
 });

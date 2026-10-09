@@ -133,6 +133,58 @@ describe('rebuildVaultIndex', () => {
     }
   });
 
+  it('omits a folder whose notes are all trashed', async () => {
+    await putFile(
+      'projects/old.md',
+      '---\nid: n1\ndeleted: 1728000000000\n---\nbody\n',
+    );
+
+    const summary = await rebuildVaultIndex(db, root);
+
+    expect(summary.notes).toBe(1);
+    expect(summary.folders).toBe(0);
+    expect(folderRows()).toEqual([]);
+  });
+
+  it('keeps a folder that holds only a .gitkeep marker', async () => {
+    await putFile('empty/.gitkeep', '');
+
+    const summary = await rebuildVaultIndex(db, root);
+
+    expect(summary.notes).toBe(0);
+    expect(summary.folders).toBe(1);
+    expect(folderRows()).toEqual([
+      {
+        id: 'empty',
+        name: 'empty',
+        parent_id: null,
+        created_at: expect.any(Number),
+        updated_at: expect.any(Number),
+      },
+    ]);
+  });
+
+  it('adds ancestors for .gitkeep folders and for folders with live notes', async () => {
+    await putFile('a/b/.gitkeep', '');
+    await putFile('c/d/live.md', '---\nid: n1\n---\nbody\n');
+    await putFile(
+      'c/d/old.md',
+      '---\nid: n2\ndeleted: 1728000000000\n---\nbody\n',
+    );
+
+    const summary = await rebuildVaultIndex(db, root);
+
+    expect(summary.notes).toBe(2);
+    // a, a/b (from the marker) + c, c/d (from the live note).
+    expect(summary.folders).toBe(4);
+    expect(folderRows().map((folder) => folder.id)).toEqual([
+      'a',
+      'a/b',
+      'c',
+      'c/d',
+    ]);
+  });
+
   it('indexes tags as tag:<lowercase> ids and links note_tags', async () => {
     await putFile('note.md', '---\nid: n1\ntags: [Work, 企画]\n---\nbody\n');
 

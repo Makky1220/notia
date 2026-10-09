@@ -31,16 +31,19 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 
-import type { Note } from '../db/repositories';
+import type { Folder, Note } from '../db/repositories';
 import { DEFAULT_TRASH_RETENTION_DAYS } from '../db/settings-model';
 import type { FrontmatterData } from './frontmatter';
 import {
   deleteVaultFile,
   moveVaultFile,
   readVaultFile,
+  resolveWithinVault,
+  sanitizeFileName,
   uniqueRelPath,
   writeVaultFile,
 } from './vault-store';
@@ -330,4 +333,283 @@ export async function sweepExpiredTrash(
     if (await purgeNote(db, root, row.id)) purged += 1;
   }
   return purged;
+}
+
+// ---------------------------------------------------------------------------
+// Folders
+//
+// A folder's id is its vault-root-relative POSIX directory path (`''` is never
+// a row; a top-level folder has `parent_id = null`). The directory is the
+// source of truth; `folders` is a derived index. Empty folders are persisted
+// with an empty `.gitkeep` marker so a rescan keeps the row.
+// ---------------------------------------------------------------------------
+
+interface FolderRow {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  created_at: number;
+  updated_at: number;
+}
+
+const FOLDER_COLUMNS = 'id, parent_id, name, created_at, updated_at';
+
+function findFolderRow(db: DatabaseSync, id: string): FolderRow | null {
+  const row = db
+    .prepare(
+      `SELECT ${FOLDER_COLUMNS} FROM folders WHERE id = ? AND deleted_at IS NULL`,
+    )
+    .get(id) as unknown as FolderRow | undefined;
+  return row ?? null;
+}
+
+function toFolder(row: FolderRow): Folder {
+  return {
+    id: row.id,
+    parentId: row.parent_id,
+    name: row.name,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/** Folder ids already claimed by an index row (including deleted ones). */
+function collectFolderIds(db: DatabaseSync): string[] {
+  const rows = db.prepare('SELECT id FROM folders').all() as unknown as {
+    id: string;
+  }[];
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Pick a free folder id under `parentId` for `name`, using the same
+ * case-insensitive ` (2)`, ` (3)`, … convention as `uniqueRelPath`.
+ */
+function uniqueFolderId(
+  parentId: string | null,
+  name: string,
+  taken: Iterable<string>,
+): string {
+  const parent = parentId ?? '';
+  const takenSet = new Set(Array.from(taken, (id) => id.toLowerCase()));
+  const join = (segment: string): string =>
+    parent === '' ? segment : `${parent}/${segment}`;
+
+  const stem = sanitizeFileName(name);
+  let candidate = stem;
+  let counter = 2;
+  while (takenSet.has(join(candidate).toLowerCase())) {
+    candidate = `${stem} (${counter})`;
+    counter += 1;
+  }
+  return join(candidate);
+}
+
+/** Rewrite a path that is, or lives under, `oldId` onto `newId`. */
+function rewritePath(value: string, oldId: string, newId: string): string {
+  if (value === oldId) return newId;
+  if (value.startsWith(`${oldId}/`)) {
+    return `${newId}${value.slice(oldId.length)}`;
+  }
+  return value;
+}
+
+/**
+ * Create a folder directory plus its index row. The id is the directory's
+ * vault-relative POSIX path; an empty `.gitkeep` file keeps the folder alive
+ * through rescans. A name collision gets a numeric suffix.
+ */
+export async function createFolder(
+  db: DatabaseSync,
+  root: string,
+  input: { name: string; parentId?: string | null },
+): Promise<Folder> {
+  const parentId = input.parentId ?? null;
+  const relDir = uniqueFolderId(parentId, input.name, collectFolderIds(db));
+  const name = path.posix.basename(relDir);
+  const timestamp = now();
+
+  await fs.mkdir(resolveWithinVault(root, relDir), { recursive: true });
+  await fs.writeFile(
+    resolveWithinVault(root, `${relDir}/.gitkeep`),
+    '',
+    'utf-8',
+  );
+
+  db.prepare(
+    `INSERT INTO folders (id, name, parent_id, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, NULL)`,
+  ).run(relDir, name, parentId, timestamp, timestamp);
+
+  return {
+    id: relDir,
+    parentId,
+    name,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+}
+
+/**
+ * Rename a folder: move the directory and rewrite every descendant folder id
+ * and note `folder_id` / `rel_path` that carries the old prefix. The folder
+ * `name` / `updated_at` move too. Returns `null` for a missing/deleted folder.
+ */
+export async function renameFolder(
+  db: DatabaseSync,
+  root: string,
+  id: string,
+  name: string,
+): Promise<Folder | null> {
+  const row = findFolderRow(db, id);
+  if (row === null) return null;
+
+  const taken = collectFolderIds(db).filter((folderId) => folderId !== id);
+  const newId = uniqueFolderId(row.parent_id, name, taken);
+  const newName = path.posix.basename(newId);
+  const timestamp = now();
+
+  if (newId !== id) {
+    const from = resolveWithinVault(root, id);
+    const to = resolveWithinVault(root, newId);
+    await fs.mkdir(path.dirname(to), { recursive: true });
+    await fs.rename(from, to);
+  }
+
+  const folders = db
+    .prepare('SELECT id, name, parent_id FROM folders')
+    .all() as unknown as {
+    id: string;
+    name: string;
+    parent_id: string | null;
+  }[];
+  const affectedFolders = folders.filter(
+    (folder) => folder.id === id || folder.id.startsWith(`${id}/`),
+  );
+  const notes = db
+    .prepare('SELECT id, folder_id, rel_path FROM notes')
+    .all() as unknown as {
+    id: string;
+    folder_id: string | null;
+    rel_path: string | null;
+  }[];
+  const affectedNotes = notes.filter(
+    (note) => note.rel_path !== null && note.rel_path.startsWith(`${id}/`),
+  );
+
+  db.exec('BEGIN');
+  try {
+    const updateFolderId = db.prepare(
+      'UPDATE folders SET id = ?, parent_id = ? WHERE id = ?',
+    );
+    for (const folder of affectedFolders) {
+      updateFolderId.run(
+        rewritePath(folder.id, id, newId),
+        folder.parent_id === null
+          ? null
+          : rewritePath(folder.parent_id, id, newId),
+        folder.id,
+      );
+    }
+
+    const updateNotePath = db.prepare(
+      'UPDATE notes SET folder_id = ?, rel_path = ? WHERE id = ?',
+    );
+    for (const note of affectedNotes) {
+      updateNotePath.run(
+        note.folder_id === null ? null : rewritePath(note.folder_id, id, newId),
+        note.rel_path === null ? null : rewritePath(note.rel_path, id, newId),
+        note.id,
+      );
+    }
+
+    db.prepare('UPDATE folders SET name = ?, updated_at = ? WHERE id = ?').run(
+      newName,
+      timestamp,
+      newId,
+    );
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+
+  const updated = findFolderRow(db, newId);
+  return updated === null ? null : toFolder(updated);
+}
+
+/**
+ * Soft-delete a folder and every descendant: trash each live note via
+ * frontmatter `deleted` / `updated` (the `.md` files stay on disk as trash),
+ * drop the descendant `.gitkeep` markers and `folders` index rows. Returns the
+ * ids of the notes that were trashed. A rescan does not resurrect the folder
+ * because the directory now holds only trashed notes.
+ */
+export async function deleteFolder(
+  db: DatabaseSync,
+  root: string,
+  id: string,
+): Promise<string[]> {
+  const folderIds = new Set(
+    collectFolderIds(db).filter(
+      (folderId) => folderId === id || folderId.startsWith(`${id}/`),
+    ),
+  );
+
+  const liveNotes = db
+    .prepare(
+      'SELECT id, folder_id, rel_path FROM notes WHERE deleted_at IS NULL',
+    )
+    .all() as unknown as {
+    id: string;
+    folder_id: string | null;
+    rel_path: string | null;
+  }[];
+  const targets = liveNotes.filter(
+    (note) =>
+      note.rel_path !== null &&
+      note.folder_id !== null &&
+      (note.folder_id === id || note.folder_id.startsWith(`${id}/`)),
+  );
+
+  const timestamp = now();
+  const trashed: string[] = [];
+  for (const note of targets) {
+    const relPath = note.rel_path;
+    if (relPath === null) continue;
+    const read = await readVaultFile(root, relPath);
+    if (!read.ok) continue;
+    await writeVaultFile(
+      root,
+      relPath,
+      { ...read.data, deleted: timestamp, updated: timestamp },
+      read.body,
+    );
+    trashed.push(note.id);
+  }
+
+  for (const folderId of folderIds) {
+    await fs
+      .rm(resolveWithinVault(root, `${folderId}/.gitkeep`), { force: true })
+      .catch(() => undefined);
+  }
+
+  db.exec('BEGIN');
+  try {
+    const markDeleted = db.prepare(
+      'UPDATE notes SET deleted_at = ?, updated_at = ? WHERE id = ?',
+    );
+    for (const noteId of trashed) {
+      markDeleted.run(timestamp, timestamp, noteId);
+    }
+
+    const removeFolder = db.prepare('DELETE FROM folders WHERE id = ?');
+    for (const folderId of folderIds) removeFolder.run(folderId);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+
+  return trashed;
 }
