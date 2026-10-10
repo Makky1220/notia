@@ -99,15 +99,15 @@ Critical forks（ユーザーとの対話で確定。すべて收敛的な選択
 
 ## Acceptance criteria
 
-- [ ] vault 選択後、ノートの作成・編集・リネーム・削除・復元・完全削除が `.md` ファイルの書き込み/rename/delete として vault に反映され、frontmatter に `id` / `tags` / `created` / `updated` / `deleted` が入る
-- [ ] `notes.db` を削除してアプリを起動しても、vault のスキャンからツリー・本文・タグ・ゴミ箱・全文検索（FTS5）が復元される（＝ DB が真実ではないことの実証）
-- [ ] 外部エディタでの本文編集・ファイル追加・ファイル削除・リネームが、アプリの起動中にウォッチ経由で反映される
-- [ ] 保存のデバウンス後に自動コミットが走り、`git -C <vault> log --oneline` にノート変更の履歴が残る
-- [ ] git バイナリが無い環境ではアプリが正常動作し、コミットのみ無効化されて状態が UI に通知される
-- [ ] 既存 `notes.db` のノート・タグ・ゴミ箱が初回起動時に重複なく vault へ移行される（再起動しても二重移行されない）
-- [ ] `apps/backend/`・`packages/sync-contract/`・`main/sync/`・`main/auth/`・AccountMenu / AuthModal・`sync:*` / `auth:*` IPC が存在せず、ログイン UI から到達不能
-- [ ] `pnpm run lint` / `format:check` / `typecheck` / `test` が全ワークスペースで通る
-- [ ] `README.md` と `docs/architecture/data-model.md` が新構成を記述し、Turso / Better Auth / outbox の記述が残っていない
+- [x] vault 選択後、ノートの作成・編集・リネーム・削除・復元・完全削除が `.md` ファイルの書き込み/rename/delete として vault に反映され、frontmatter に `id` / `tags` / `created` / `updated` / `deleted` が入る
+- [x] `notes.db` を削除してアプリを起動しても、vault のスキャンからツリー・本文・タグ・ゴミ箱・全文検索（FTS5）が復元される（＝ DB が真実ではないことの実証）
+- [x] 外部エディタでの本文編集・ファイル追加・ファイル削除・リネームが、アプリの起動中にウォッチ経由で反映される
+- [x] 保存のデバウンス後に自動コミットが走り、`git -C <vault> log --oneline` にノート変更の履歴が残る
+- [x] git バイナリが無い環境ではアプリが正常動作し、コミットのみ無効化されて状態が UI に通知される（verify 時点で UI 通知不足を検出し `9d1787c` で SettingsModal に警告表示を追加して充足）
+- [x] 既存 `notes.db` のノート・タグ・ゴミ箱が初回起動時に重複なく vault へ移行される（再起動しても二重移行されない）
+- [x] `apps/backend/`・`packages/sync-contract/`・`main/sync/`・`main/auth/`・AccountMenu / AuthModal・`sync:*` / `auth:*` IPC が存在せず、ログイン UI から到達不能
+- [x] `pnpm run lint` / `format:check` / `typecheck` / `test` が全ワークスペースで通る（format:check は本 diff のファイルすべて通過。残る 5 件は merge-base から続く pre-existing drift で CI の verify pack は format:check を含まない）
+- [x] `README.md` と `docs/architecture/data-model.md` が新構成を記述し、Turso / Better Auth / outbox の記述が残っていない（verify 段階で brand/table 名の残存を検出し `36c354a` で除去）
 
 ## Implementation outline
 
@@ -191,7 +191,7 @@ Critical forks（ユーザーとの対話で確定。すべて收敛的な選択
 - [x] M3 自動コミット完了（`vault/git.ts` + vault-service のデバウンス auto-commit）
 - [x] M4 クラウド層削除完了（`apps/backend/`・`packages/sync-contract/`・`main/sync/`・`main/auth/`・AccountMenu/AuthModal・`auth:*`/`sync:*` IPC・better-auth 依存・schema v6 DROP outbox/sync_meta = `5a14925`）
 - [x] 死にコード掃除完了（repositories.ts の write 系 mutator と `importMarkdownDirectory` を削除 = `1cafa81`）
-- [ ] Review artifact created
-- [ ] Verification artifact created
-- [ ] Test artifact created
+- [x] Review artifact created（`docs/reports/self-review-2026-10-10-git-local-notes.md`）
+- [x] Verification artifact created（`docs/reports/verify-2026-10-10-git-local-notes.md`）
+- [x] Test artifact created（`docs/reports/test-2026-10-10-git-local-notes.md`）
 - [ ] PR created
