@@ -16,10 +16,10 @@
 
 ## Findings
 
-| Severity | Area | Finding | Evidence | Recommendation |
-| -------- | ---- | ------- | -------- | -------------- |
-| LOW | null-safety | `daily:get-or-create` accepts an unvalidated `date` string from the renderer and interpolates it into `daily/<date>.md`. It cannot escape the vault (`resolveWithinVault` rejects `..` and absolute paths) and `listDailyNotes` filters by `^\d{4}-\d{2}-\d{2}$`, so impact is bounded — but a date containing `/` would create nested paths. | `index.ts:157-168`; `vault-repository.ts:1031` | Validate `day` with `/^\d{4}-\d{2}-\d{2}$/` in the IPC handler and reject otherwise. |
-| LOW | exception-handling | `vault:choose` persists the new `vault.path` to settings **before** `vaultService.open()` succeeds. If `open()` rejects (e.g. unwritable/missing root), the bad path is saved and retried on every launch. | `index.ts:185-186` | Reorder: `open(path)` first, then `storeSettings` only on success (or clear setting on failure). |
+| Severity | Area               | Finding                                                                                                                                                                                                                                                                                                                                       | Evidence                                       | Recommendation                                                                                   |
+| -------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| LOW      | null-safety        | `daily:get-or-create` accepts an unvalidated `date` string from the renderer and interpolates it into `daily/<date>.md`. It cannot escape the vault (`resolveWithinVault` rejects `..` and absolute paths) and `listDailyNotes` filters by `^\d{4}-\d{2}-\d{2}$`, so impact is bounded — but a date containing `/` would create nested paths. | `index.ts:157-168`; `vault-repository.ts:1031` | Validate `day` with `/^\d{4}-\d{2}-\d{2}$/` in the IPC handler and reject otherwise.             |
+| LOW      | exception-handling | `vault:choose` persists the new `vault.path` to settings **before** `vaultService.open()` succeeds. If `open()` rejects (e.g. unwritable/missing root), the bad path is saved and retried on every launch.                                                                                                                                    | `index.ts:185-186`                             | Reorder: `open(path)` first, then `storeSettings` only on success (or clear setting on failure). |
 
 No CRITICAL / HIGH / MEDIUM findings.
 
@@ -35,10 +35,10 @@ No CRITICAL / HIGH / MEDIUM findings.
 
 ## Tech debt identified
 
-| Debt item | Impact | Why deferred | Trigger to pay down | Related plan/report |
-| --------- | ------ | ------------ | ------------------- | ------------------- |
-| Incremental (mtime-based) indexing is future work; every watcher event triggers a full `rebuildVaultIndex` scan | Slower index refresh on very large vaults | v1 simplicity, full scan is correct and tests pass | Larger vaults measured to be slow; plan comment `vault-service.ts:13` | `2026-10-09-git-local-notes.md` |
-| `daily:get-or-create` IPC lacks date-format validation | Malformed renderer input could create nested files under `daily/` | Low impact; path is vault-bounded and daily list filters strictly | When daily UI adds arbitrary date entry paths | see finding above |
+| Debt item                                                                                                       | Impact                                                            | Why deferred                                                      | Trigger to pay down                                                   | Related plan/report             |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------- |
+| Incremental (mtime-based) indexing is future work; every watcher event triggers a full `rebuildVaultIndex` scan | Slower index refresh on very large vaults                         | v1 simplicity, full scan is correct and tests pass                | Larger vaults measured to be slow; plan comment `vault-service.ts:13` | `2026-10-09-git-local-notes.md` |
+| `daily:get-or-create` IPC lacks date-format validation                                                          | Malformed renderer input could create nested files under `daily/` | Low impact; path is vault-bounded and daily list filters strictly | When daily UI adds arbitrary date entry paths                         | see finding above               |
 
 _(No rows above are new debts beyond the already-recorded plan scope; appended to report for traceability.)_
 
