@@ -38,27 +38,27 @@ body text
 
 SQLite の FK はどのテーブルにも宣言しません（整合性は repository / vault-repository 層で担保）。
 
-| エンティティ | vault での表現                                        | `id` 規則                                                     |
-| ------------ | ----------------------------------------------------- | ------------------------------------------------------------- |
-| note         | `<相対パス>/<filename>.md`                            | frontmatter の UUID（ファイル名変更で不変）                   |
-| folder       | ディレクトリ                                           | **vault ルートからの POSIX 相対パス**（ルートは `null`）      |
-| tag          | frontmatter `tags` の名前（大文字小文字は無視）         | `tag:<名前の小文字化>`（初見の表記を `tags.name` に保持）      |
-| note_tag     | ノートの frontmatter に載る（DB はインデックスのみ）     | `${noteId}:${tagId}`                                          |
-| settings     | 非対応（SQLite のみ）                                   | `user_id = 'local'` の 1 行                                   |
+| エンティティ | vault での表現                                       | `id` 規則                                                 |
+| ------------ | ---------------------------------------------------- | --------------------------------------------------------- |
+| note         | `<相対パス>/<filename>.md`                           | frontmatter の UUID（ファイル名変更で不変）               |
+| folder       | ディレクトリ                                         | **vault ルートからの POSIX 相対パス**（ルートは `null`）  |
+| tag          | frontmatter `tags` の名前（大文字小文字は無視）      | `tag:<名前の小文字化>`（初見の表記を `tags.name` に保持） |
+| note_tag     | ノートの frontmatter に載る（DB はインデックスのみ） | `${noteId}:${tagId}`                                      |
+| settings     | 非対応（SQLite のみ）                                | `user_id = 'local'` の 1 行                               |
 
 - 空フォルダは `.gitkeep` で永続化します。`rebuildVaultIndex` は「生存ノートを持つ、または `.gitkeep` を持つ」ディレクトリ（とその祖先すべて）をフォルダとして扱います。フォルダ削除は「配下ノートを frontmatter `deleted` で一括ゴミ箱行き + `.gitkeep` 削除 + `folders` 行の除去」で表し、再スキャンで復活しません
 - タグの重複判定は `COLLATE NOCASE` で行い、表示は保存された表記のままです。タグ名は trim + 内部空白の 1 空白への正規化を経ます
 
 ## SQLite スキーマ（v6）
 
-| テーブル    | 役割                                                                                        | 主な列                                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `folders`   | vault ディレクトリの派生インデックス（`parent_id` は POSIX 相対パスの祖先性）               | `id` PK（=`rel パス`）, `name`, `parent_id`, `created_at`, `updated_at`, `deleted_at`          |
-| `notes`     | vault `.md` の派生インデックス（本文・FTS もここ）                                           | `id` PK, `folder_id`, `title`, `content`, `created_at`, `updated_at`, `deleted_at`, `rel_path` |
-| `settings`  | 設定 JSON（`local` 行 1 つ。`vault.path` を含む）                                            | `user_id` PK, `data`, `updated_at`                                                              |
-| `note_fts`  | FTS5 全文検索用仮想表（`tokenize = 'trigram'`、external content = `notes`）                | `title`, `content`（`rowid` が `notes.rowid` と対応）                                           |
-| `tags`      | タグの派生インデックス                                                                       | `id` PK（=`tag:<小文字名>`）, `name`, `created_at`, `updated_at`, `deleted_at`                  |
-| `note_tags` | ノート⇄タグ関連の派生インデックス                                                            | `id` PK（`${noteId}:${tagId}`）, `note_id`, `tag_id`, `created_at`, `updated_at`, `deleted_at`  |
+| テーブル    | 役割                                                                          | 主な列                                                                                         |
+| ----------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `folders`   | vault ディレクトリの派生インデックス（`parent_id` は POSIX 相対パスの祖先性） | `id` PK（=`rel パス`）, `name`, `parent_id`, `created_at`, `updated_at`, `deleted_at`          |
+| `notes`     | vault `.md` の派生インデックス（本文・FTS もここ）                            | `id` PK, `folder_id`, `title`, `content`, `created_at`, `updated_at`, `deleted_at`, `rel_path` |
+| `settings`  | 設定 JSON（`local` 行 1 つ。`vault.path` を含む）                             | `user_id` PK, `data`, `updated_at`                                                             |
+| `note_fts`  | FTS5 全文検索用仮想表（`tokenize = 'trigram'`、external content = `notes`）   | `title`, `content`（`rowid` が `notes.rowid` と対応）                                          |
+| `tags`      | タグの派生インデックス                                                        | `id` PK（=`tag:<小文字名>`）, `name`, `created_at`, `updated_at`, `deleted_at`                 |
+| `note_tags` | ノート⇄タグ関連の派生インデックス                                             | `id` PK（`${noteId}:${tagId}`）, `note_id`, `tag_id`, `created_at`, `updated_at`, `deleted_at` |
 
 補足:
 
@@ -68,17 +68,17 @@ SQLite の FK はどのテーブルにも宣言しません（整合性は repos
 
 ## インデックス
 
-| インデックス            | 対象                    | 用途                                          |
-| ----------------------- | ----------------------- | --------------------------------------------- |
-| `idx_folders_parent`    | `folders(parent_id)`    | ツリー構築時の子フォルダ引き                  |
-| `idx_folders_deleted`   | `folders(deleted_at)`   | 生存行の抽出（`deleted_at IS NULL`）          |
-| `idx_notes_folder`      | `notes(folder_id)`      | フォルダ単位のノート一覧                      |
-| `idx_notes_deleted`     | `notes(deleted_at)`     | 生存行の抽出                                  |
-| `idx_notes_rel_path`    | `notes(rel_path)`       | vault ファイル→行の対応（UNIQUE）             |
-| `idx_tags_deleted`      | `tags(deleted_at)`      | 生存タグ一覧の抽出                            |
-| `idx_note_tags_note`    | `note_tags(note_id)`    | ノート単位のタグ取得（`getNoteTags`）         |
-| `idx_note_tags_tag`     | `note_tags(tag_id)`     | タグ単位のノート絞り込み（`listNotesByTag`）  |
-| `idx_note_tags_deleted` | `note_tags(deleted_at)` | 有効な関連行の抽出                            |
+| インデックス            | 対象                    | 用途                                         |
+| ----------------------- | ----------------------- | -------------------------------------------- |
+| `idx_folders_parent`    | `folders(parent_id)`    | ツリー構築時の子フォルダ引き                 |
+| `idx_folders_deleted`   | `folders(deleted_at)`   | 生存行の抽出（`deleted_at IS NULL`）         |
+| `idx_notes_folder`      | `notes(folder_id)`      | フォルダ単位のノート一覧                     |
+| `idx_notes_deleted`     | `notes(deleted_at)`     | 生存行の抽出                                 |
+| `idx_notes_rel_path`    | `notes(rel_path)`       | vault ファイル→行の対応（UNIQUE）            |
+| `idx_tags_deleted`      | `tags(deleted_at)`      | 生存タグ一覧の抽出                           |
+| `idx_note_tags_note`    | `note_tags(note_id)`    | ノート単位のタグ取得（`getNoteTags`）        |
+| `idx_note_tags_tag`     | `note_tags(tag_id)`     | タグ単位のノート絞り込み（`listNotesByTag`） |
+| `idx_note_tags_deleted` | `note_tags(deleted_at)` | 有効な関連行の抽出                           |
 
 ## 読み書きの経路
 
