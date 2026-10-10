@@ -43,6 +43,12 @@ export interface VaultService {
   /** Whether a vault is currently open. */
   isOpen(): boolean;
   /**
+   * Whether the system `git` binary was available at `open()` time, i.e.
+   * whether auto-commit is enabled for the current vault. UI surfaces this
+   * so the user knows commits are silently disabled on git-less machines.
+   */
+  isGitEnabled(): boolean;
+  /**
    * Close any current vault, run the idempotent DB→vault migration, rebuild
    * the index, and start watching.
    */
@@ -199,6 +205,7 @@ export function createVaultService(options: VaultServiceOptions): VaultService {
   return {
     getRoot: () => currentRoot,
     isOpen: () => currentRoot !== null,
+    isGitEnabled: () => gitEnabled,
     open,
     close,
   };

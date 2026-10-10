@@ -157,8 +157,14 @@ declare global {
       exportMarkdown: () => Promise<ExportSummary | null>;
       resizeWindow: (width: number, height: number) => Promise<void>;
       // vault
-      getVault: () => Promise<{ path: string | null }>;
-      chooseVault: () => Promise<{ path: string } | null>;
+      getVault: () => Promise<{
+        path: string | null;
+        gitEnabled: boolean;
+      }>;
+      chooseVault: () => Promise<{
+        path: string;
+        gitEnabled: boolean;
+      } | null>;
       onVaultChanged: (callback: (relPaths: string[]) => void) => () => void;
     };
   }

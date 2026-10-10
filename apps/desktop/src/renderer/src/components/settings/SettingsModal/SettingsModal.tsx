@@ -20,6 +20,8 @@ interface Props {
   onChangeKeymap?: (next: Record<string, string>) => void;
   onKeymapCaptureChange?: (capturing: boolean) => void;
   vaultPath: string | null;
+  /** Whether system git is available (auto-commit enabled). */
+  gitEnabled: boolean;
   onChooseVault: () => void;
 }
 
@@ -37,6 +39,7 @@ export const SettingsModal = ({
   onChangeKeymap = () => {},
   onKeymapCaptureChange = () => {},
   vaultPath,
+  gitEnabled,
   onChooseVault,
 }: Props) => {
   const [themes, setThemes] = useState(getEnabledThemes);
@@ -92,6 +95,13 @@ export const SettingsModal = ({
               Choose folder…
             </Button>
           </div>
+          {vaultPath !== null && !gitEnabled && (
+            <div className="mb-3 rounded-md border border-app-border-strong bg-app-surface p-3 text-xs text-app-text-secondary">
+              git was not found on this machine. Notes are still saved as
+              Markdown files, but automatic version snapshots (auto-commit) are
+              disabled.
+            </div>
+          )}
 
           <p className="mb-3 text-xs font-medium uppercase tracking-wider text-app-text-muted">
             Theme

@@ -105,6 +105,7 @@ function App() {
   const [noteTags, setNoteTags] = useState<Tag[]>([]);
   const [trashedNotes, setTrashedNotes] = useState<TrashedNote[]>([]);
   const [vaultPath, setVaultPath] = useState<string | null>(null);
+  const [gitEnabled, setGitEnabled] = useState(true);
   const [vaultReady, setVaultReady] = useState(false);
   const settingsReadyRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -196,6 +197,7 @@ function App() {
     const loaded = await window.api.readSettings();
     const vault = await window.api.getVault();
     setVaultPath(vault.path);
+    setGitEnabled(vault.gitEnabled);
     setVaultReady(true);
     hydrateDisabledPlugins(loaded.disabledPlugins);
     configurePluginPersistence((ids) => {
@@ -222,6 +224,7 @@ function App() {
     const res = await window.api.chooseVault();
     if (!res) return;
     setVaultPath(res.path);
+    setGitEnabled(res.gitEnabled);
     await refreshTree();
     await refreshTags().catch(() => {});
     await refreshTrashedNotes().catch(() => {});
@@ -842,6 +845,7 @@ function App() {
         onChangeKeymap={setKeymapOverrides}
         onKeymapCaptureChange={setIsKeymapCapturing}
         vaultPath={vaultPath}
+        gitEnabled={gitEnabled}
         onChooseVault={handleChooseVault}
       />
       {vaultReady && vaultPath === null && (

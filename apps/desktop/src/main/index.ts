@@ -173,7 +173,10 @@ function createWindow(): void {
 
   // ---- vault ----
   ipcMain.handle('vault:get', async () => {
-    return { path: vaultService.getRoot() };
+    return {
+      path: vaultService.getRoot(),
+      gitEnabled: vaultService.isGitEnabled(),
+    };
   });
 
   ipcMain.handle('vault:choose', async () => {
@@ -187,7 +190,10 @@ function createWindow(): void {
     if (result.canceled || !path) return null;
     await vaultService.open(path);
     repo.storeSettings(db, { vault: { path } });
-    return { path };
+    return {
+      path,
+      gitEnabled: vaultService.isGitEnabled(),
+    };
   });
 
   // ---- import / export ----
