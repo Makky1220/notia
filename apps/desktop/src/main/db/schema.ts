@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 /** Current schema version stored in `PRAGMA user_version`. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 6;
 
 const MIGRATIONS: string[] = [
   // v1: notes / folders / settings / sync_meta + FTS5 (trigram) on notes.
@@ -107,6 +107,21 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE notes ADD COLUMN purged_at INTEGER;
   ALTER TABLE note_tags ADD COLUMN purged_at INTEGER;
+  `,
+  // v5: rel_path — ノートを支える vault 内ファイルの相対パス。
+  // notes / folders は vault の派生インデックスであり、ソース・オブ・トゥルースは
+  // vault 内の .md ファイル。rel_path は vault ルートからの POSIX 相対パスを保持する。
+  // UNIQUE 制約を付けるが SQLite は複数の NULL を許容するため、初回スキャンで
+  // バックフィルされるまでの既存行（v5 以前）は NULL のまま共存できる。
+  `
+  ALTER TABLE notes ADD COLUMN rel_path TEXT;
+  CREATE UNIQUE INDEX idx_notes_rel_path ON notes(rel_path);
+  `,
+  // v6: Turso 同期の廃止に伴い、同期専用だったテーブルを削除する。
+  // 履歴の v1/v2 定義は既存 DB の移行連鎖のためにそのまま残す。
+  `
+  DROP TABLE IF EXISTS outbox;
+  DROP TABLE IF EXISTS sync_meta;
   `,
 ];
 

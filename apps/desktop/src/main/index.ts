@@ -4,49 +4,40 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
 import { getDatabase } from './db/database';
 import * as repo from './db/repositories';
-import {
-  exportMarkdownDirectory,
-  importMarkdownDirectory,
-} from './import-export';
-import { authClient } from './auth/auth-client';
-import { createSyncEngine, type SyncEngine } from './sync/sync-engine';
-import type { AuthUser } from '@note-app/sync-contract';
+import { exportMarkdownDirectory } from './import-export';
+import * as vault from './vault/vault-repository';
+import { createVaultService } from './vault/vault-service';
+import { importMarkdownIntoVault } from './vault/vault-import';
 
-// ---- auth (Better Auth + Electron) ----
-// setupMain は protocol.registerSchemesAsPrivileged (user-image://) を登録するため、
-// app ready の前に呼ぶ必要がある（公式ガイド: "must be called before the app is ready"）。
-// OAuth・ディープリンクは廃止のためカスタムスキームの OS 登録 (scheme) は行わず、
-// IPC ブリッジ (bridges) のみ有効化する。getWindow はコールバックのため遅延評価される。
-authClient.setupMain({
-  bridges: true,
-  scheme: false,
-  getWindow: () => BrowserWindow.getAllWindows()[0],
+const db = getDatabase();
+const vaultService = createVaultService({
+  db,
+  onChanged: (paths) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.webContents.send('vault:changed', paths);
+    }
+  },
 });
 
-let syncEngine: SyncEngine | null = null;
-
-function notifyLocalChange(): void {
-  syncEngine?.notifyLocalChange();
+function vaultRoot(): string {
+  const root = vaultService.getRoot();
+  if (!root) throw new Error('vault not configured');
+  return root;
 }
 
 function createWindow(): void {
   // ---- settings (synced app preferences, stored in SQLite) ----
   ipcMain.handle('settings:get', async () => {
-    return repo.getStoredSettings(getDatabase());
+    return repo.getStoredSettings(db);
   });
 
   ipcMain.handle('settings:set', async (_, partial: unknown) => {
-    const settings = repo.storeSettings(
-      getDatabase(),
-      (partial ?? {}) as Record<string, unknown>,
-    );
-    notifyLocalChange();
-    return settings;
+    return repo.storeSettings(db, (partial ?? {}) as Record<string, unknown>);
   });
 
   // ---- tree / notes / folders ----
   ipcMain.handle('tree:get', async () => {
-    return repo.getTree(getDatabase());
+    return repo.getTree(db);
   });
 
   ipcMain.handle(
@@ -54,34 +45,27 @@ function createWindow(): void {
     async (_, input?: { title?: string; folderId?: string | null }) => {
       // タイトルは空のまま作成する（無題ノートは UI 側で "Untitled" と表示する）
       const title = input?.title?.trim() ?? '';
-      const note = repo.createNote(getDatabase(), {
+      return vault.createNote(db, vaultRoot(), {
         title,
         folderId: input?.folderId ?? null,
       });
-      notifyLocalChange();
-      return note;
     },
   );
 
   ipcMain.handle('note:read', async (_, id: string) => {
-    return repo.getNote(getDatabase(), id);
+    return repo.getNote(db, id);
   });
 
   ipcMain.handle('note:save', async (_, id: string, content: string) => {
-    const note = repo.saveNoteContent(getDatabase(), id, content);
-    notifyLocalChange();
-    return note;
+    return vault.saveNoteContent(db, vaultRoot(), id, content);
   });
 
   ipcMain.handle('note:rename', async (_, id: string, title: string) => {
-    const note = repo.renameNote(getDatabase(), id, title);
-    notifyLocalChange();
-    return note;
+    return vault.renameNote(db, vaultRoot(), id, title);
   });
 
   ipcMain.handle('note:delete', async (_, id: string) => {
-    repo.deleteNote(getDatabase(), id);
-    notifyLocalChange();
+    await vault.deleteNote(db, vaultRoot(), id);
     return true;
   });
 
@@ -89,65 +73,52 @@ function createWindow(): void {
     'folder:create',
     async (_, input?: { name?: string; parentId?: string | null }) => {
       const name = input?.name?.trim() || `folder ${Date.now()}`;
-      const folder = repo.createFolder(getDatabase(), {
+      return vault.createFolder(db, vaultRoot(), {
         name,
         parentId: input?.parentId ?? null,
       });
-      notifyLocalChange();
-      return folder;
     },
   );
 
   ipcMain.handle('folder:rename', async (_, id: string, name: string) => {
-    const folder = repo.renameFolder(getDatabase(), id, name);
-    notifyLocalChange();
-    return folder;
+    return vault.renameFolder(db, vaultRoot(), id, name);
   });
 
   ipcMain.handle('folder:delete', async (_, id: string) => {
-    const deletedNoteIds = repo.deleteFolder(getDatabase(), id);
-    notifyLocalChange();
-    return deletedNoteIds;
+    return vault.deleteFolder(db, vaultRoot(), id);
   });
 
   // ---- tags ----
   ipcMain.handle('tags:list', async () => {
-    return repo.listTags(getDatabase());
+    return repo.listTags(db);
   });
 
   ipcMain.handle('tags:create', async (_, name: string) => {
-    const tag = repo.createTag(getDatabase(), name ?? '');
-    notifyLocalChange();
-    return tag;
+    return vault.createTag(db, vaultRoot(), name ?? '');
   });
 
   ipcMain.handle('tags:rename', async (_, id: string, name: string) => {
-    const tag = repo.renameTag(getDatabase(), id, name);
-    notifyLocalChange();
-    return tag;
+    return vault.renameTag(db, vaultRoot(), id, name);
   });
 
   ipcMain.handle('tags:delete', async (_, id: string) => {
-    repo.deleteTag(getDatabase(), id);
-    notifyLocalChange();
+    await vault.deleteTag(db, vaultRoot(), id);
   });
 
   ipcMain.handle('tags:get-note-tags', async (_, noteId: string) => {
-    return repo.getNoteTags(getDatabase(), noteId);
+    return repo.getNoteTags(db, noteId);
   });
 
   ipcMain.handle(
     'tags:set-note-tags',
     async (_, noteId: string, tagIds: string[]) => {
-      const tags = repo.setNoteTags(getDatabase(), noteId, tagIds ?? []);
-      notifyLocalChange();
-      return tags;
+      return vault.setNoteTags(db, vaultRoot(), noteId, tagIds ?? []);
     },
   );
 
   // 複数タグ選択時の絞り込み（OR 結合）。戻り値はサイドバー一覧用の最小形。
   ipcMain.handle('tags:list-notes', async (_, tagIds: string[]) => {
-    const notes = repo.listNotesByTag(getDatabase(), tagIds ?? []);
+    const notes = repo.listNotesByTag(db, tagIds ?? []);
     return notes.map((note) => ({
       id: note.id,
       title: note.title,
@@ -158,102 +129,72 @@ function createWindow(): void {
 
   // ---- trash (ゴミ箱: 一覧 / 復元 / 完全削除 / 空にする) ----
   ipcMain.handle('trash:list', async () => {
-    return repo.listTrashedNotes(getDatabase());
+    return repo.listTrashedNotes(db);
   });
 
   ipcMain.handle('trash:restore', async (_, id: string) => {
-    const note = repo.restoreNote(getDatabase(), id);
-    notifyLocalChange();
-    return note;
+    return vault.restoreNote(db, vaultRoot(), id);
   });
 
   ipcMain.handle('trash:purge', async (_, id: string) => {
-    const purged = repo.purgeNote(getDatabase(), id);
-    notifyLocalChange();
-    return purged;
+    return vault.purgeNote(db, vaultRoot(), id);
   });
 
   ipcMain.handle('trash:purge-all', async () => {
-    const purged = repo.purgeAllTrashed(getDatabase());
-    notifyLocalChange();
-    return purged;
+    return vault.purgeAllTrashed(db, vaultRoot());
   });
 
   // ---- search ----
   ipcMain.handle('notes:search', async (_, query: string) => {
-    return repo.searchNotes(getDatabase(), query ?? '');
+    return repo.searchNotes(db, query ?? '');
   });
 
   // ---- daily notes ----
   ipcMain.handle('daily:list', async () => {
-    return repo.listDailyNotes(getDatabase());
+    return repo.listDailyNotes(db);
   });
 
   ipcMain.handle('daily:get-or-create', async (_, dateStr?: string) => {
     const day = dateStr ?? new Date().toISOString().split('T')[0];
-    const result = repo.getOrCreateDailyNote(getDatabase(), day);
-    notifyLocalChange();
-    return result;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      throw new Error(`invalid daily note date: ${day}`);
+    }
+    const relPath = `daily/${day}.md`;
+    const existed =
+      db
+        .prepare(
+          `SELECT 1 AS found FROM notes
+           WHERE rel_path = ? AND deleted_at IS NULL`,
+        )
+        .get(relPath) !== undefined;
+    const note = await vault.getOrCreateDailyNote(db, vaultRoot(), day);
+    return { note, created: !existed };
   });
 
-  // ---- sync / auth (M2.3) ----
-  ipcMain.handle('sync:get-status', async () => {
-    return syncEngine?.getStatus() ?? null;
+  // ---- vault ----
+  ipcMain.handle('vault:get', async () => {
+    return {
+      path: vaultService.getRoot(),
+      gitEnabled: vaultService.isGitEnabled(),
+    };
   });
 
-  ipcMain.handle('sync:pull', async () => {
-    if (!syncEngine) return null;
-    return syncEngine.pull();
+  ipcMain.handle('vault:choose', async () => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) return null;
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Choose vault folder',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    const path = result.filePaths[0];
+    if (result.canceled || !path) return null;
+    await vaultService.open(path);
+    repo.storeSettings(db, { vault: { path } });
+    return {
+      path,
+      gitEnabled: vaultService.isGitEnabled(),
+    };
   });
-
-  ipcMain.handle('auth:user-changed', async () => {
-    syncEngine?.onAuthChanged();
-  });
-
-  // Email+Password ログイン（アプリ内フォーム → main プロセスで直接サインイン）。
-  // better-auth electron プラグインの fetch フックが set-cookie を暗号化ストレージに
-  // 永続化するため、システムブラウザやディープリンクは不要。
-  ipcMain.handle(
-    'auth:sign-in',
-    async (
-      _event,
-      input: { email?: string; password?: string } | null,
-    ): Promise<{ ok: true; user: unknown } | { ok: false; error: string }> => {
-      const email = input?.email?.trim() ?? '';
-      const password = input?.password ?? '';
-      if (!email || !password) {
-        return {
-          ok: false,
-          error: 'メールアドレスとパスワードを入力してください',
-        };
-      }
-      try {
-        const res = await authClient.signIn.email({ email, password });
-        if (res.error) {
-          return {
-            ok: false,
-            error:
-              res.error.message ??
-              'メールアドレスまたはパスワードが正しくありません',
-          };
-        }
-        // better-auth クライアントの推論型は sign-in 応答の `user` を含まないため、
-        // サーバー応答形状 ({ redirect, token, url, user }) に合わせて明示型で受ける。
-        const user = (res as unknown as { user?: AuthUser }).user;
-        if (!user) {
-          return { ok: false, error: 'サインインに失敗しました' };
-        }
-        syncEngine?.onAuthChanged();
-        return { ok: true, user };
-      } catch (error) {
-        return {
-          ok: false,
-          error:
-            error instanceof Error ? error.message : 'サインインに失敗しました',
-        };
-      }
-    },
-  );
 
   // ---- import / export ----
   ipcMain.handle('import:markdown', async () => {
@@ -264,12 +205,7 @@ function createWindow(): void {
       properties: ['openDirectory'],
     });
     if (result.canceled || !result.filePaths[0]) return null;
-    const summary = await importMarkdownDirectory(
-      getDatabase(),
-      result.filePaths[0],
-    );
-    notifyLocalChange();
-    return summary;
+    return importMarkdownIntoVault(db, vaultRoot(), result.filePaths[0]);
   });
 
   ipcMain.handle('export:markdown', async () => {
@@ -280,7 +216,7 @@ function createWindow(): void {
       properties: ['openDirectory', 'createDirectory'],
     });
     if (result.canceled || !result.filePaths[0]) return null;
-    return exportMarkdownDirectory(getDatabase(), result.filePaths[0]);
+    return exportMarkdownDirectory(db, result.filePaths[0]);
   });
 
   // ---- window ----
@@ -314,11 +250,6 @@ function createWindow(): void {
     mainWindow.show();
   });
 
-  // フォーカス時に別端末で発生した変更を取り込む（throttle 付き）
-  mainWindow.on('focus', () => {
-    syncEngine?.notifyWindowFocused();
-  });
-
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url);
     return { action: 'deny' };
@@ -337,7 +268,7 @@ function createWindow(): void {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.note-app.app');
 
@@ -348,18 +279,24 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window);
   });
 
-  // ---- sync engine (M2.3) ----
-  syncEngine = createSyncEngine(getDatabase());
-  // 起動時: ログイン済みなら差分を取り込む
-  syncEngine.onAuthChanged();
-
-  // 起動時に retention を過ぎたゴミ箱ノートを自動 purge（全端末へ伝搬）
-  const retentionDays =
-    repo.getStoredSettings(getDatabase()).trash.retentionDays;
-  const swept = repo.sweepExpiredTrash(getDatabase(), retentionDays);
-  if (swept > 0) notifyLocalChange();
-
   createWindow();
+
+  // 起動時に保存済み vault を開く（DB → vault 移行 + インデックス再構築）。
+  const settings = repo.getStoredSettings(db);
+  const savedVault = settings.vault.path;
+  if (savedVault) {
+    try {
+      await vaultService.open(savedVault);
+    } catch (error) {
+      console.error('[vault] failed to open saved vault:', error);
+    }
+  }
+
+  // vault が開いているときだけ retention を過ぎたゴミ箱ノートを sweep する。
+  const root = vaultService.getRoot();
+  if (root) {
+    await vault.sweepExpiredTrash(db, root, settings.trash.retentionDays);
+  }
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the

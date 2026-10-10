@@ -30,11 +30,6 @@ export interface Tag {
   updatedAt: number;
 }
 
-/** `sync:tags-changed` のペイロード。関連ノートはチップ表示の更新に使う。 */
-export interface SyncTagsChangedPayload {
-  noteIds: string[];
-}
-
 type TreeItemBase = { id: string; name: string };
 export type TreeItem =
   | (TreeItemBase & {
@@ -61,7 +56,7 @@ export interface EditorTab {
   type: 'note';
   note: NoteMeta;
   content: string;
-  /** 同期 pull で内容が置き換えられた回数（Editor 再マウントと自動保存抑止に使う）。 */
+  /** 外部（vault）変更で内容が置き換えられた回数（Editor 再マウントと自動保存抑止に使う）。 */
   syncVersion?: number;
 }
 
@@ -105,45 +100,17 @@ export interface SettingsTrash {
   retentionDays: number;
 }
 
+export interface SettingsVault {
+  path: string | null;
+}
+
 export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
   fontSettings: SettingsFont;
   keymap: Record<string, string>;
   trash: SettingsTrash;
-}
-
-// ---- sync (M2.3) ----
-
-import type {
-  AuthUser,
-  SyncState,
-  SyncStatus,
-} from '@note-app/sync-contract';
-
-export type { AuthUser, SyncState, SyncStatus };
-
-// ---- auth (Better Auth electron bridges, exposed by @better-auth/electron) ----
-
-/** `api.signIn`（アプリ内 Email+Password ログイン）の結果。 */
-export interface SignInResult {
-  ok: boolean;
-  user?: AuthUser;
-  error?: string;
-}
-
-export interface ElectronAuthBridges {
-  getUser: () => Promise<AuthUser | null>;
-  requestAuth: (options?: { provider?: string }) => Promise<void>;
-  signOut: () => Promise<void>;
-  authenticate: (data: { token: string }) => Promise<void>;
-  onAuthenticated: (
-    callback: (user: AuthUser) => void,
-  ) => () => void;
-  onUserUpdated: (
-    callback: (user: AuthUser | null) => void,
-  ) => () => void;
-  onAuthError: (callback: (error: unknown) => void) => () => void;
+  vault: SettingsVault;
 }
 
 declare global {
@@ -189,35 +156,16 @@ declare global {
       importMarkdown: () => Promise<ImportSummary | null>;
       exportMarkdown: () => Promise<ExportSummary | null>;
       resizeWindow: (width: number, height: number) => Promise<void>;
-      // sync / auth
-      getSyncStatus: () => Promise<SyncStatus>;
-      pullNow: () => Promise<SyncStatus>;
-      signIn: (input: {
-        email: string;
-        password: string;
-      }) => Promise<SignInResult>;
-      notifyAuthChanged: (user: AuthUser | null) => Promise<void>;
-      onSyncStatus: (
-        callback: (status: SyncStatus) => void,
-      ) => () => void;
-      onSyncSettingsChanged: (
-        callback: (settings: AppSettings) => void,
-      ) => () => void;
-      onSyncNotesChanged: (
-        callback: (noteIds: string[]) => void,
-      ) => () => void;
-      onSyncTagsChanged: (
-        callback: (payload: SyncTagsChangedPayload) => void,
-      ) => () => void;
+      // vault
+      getVault: () => Promise<{
+        path: string | null;
+        gitEnabled: boolean;
+      }>;
+      chooseVault: () => Promise<{
+        path: string;
+        gitEnabled: boolean;
+      } | null>;
+      onVaultChanged: (callback: (relPaths: string[]) => void) => () => void;
     };
-    // Better Auth electron bridges (exposed directly on window by
-    // setupRenderer in preload)
-    getUser: ElectronAuthBridges['getUser'];
-    requestAuth: ElectronAuthBridges['requestAuth'];
-    signOut: ElectronAuthBridges['signOut'];
-    authenticate: ElectronAuthBridges['authenticate'];
-    onAuthenticated: ElectronAuthBridges['onAuthenticated'];
-    onUserUpdated: ElectronAuthBridges['onUserUpdated'];
-    onAuthError: ElectronAuthBridges['onAuthError'];
   }
 }

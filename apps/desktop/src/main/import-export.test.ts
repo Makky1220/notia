@@ -5,75 +5,50 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createDatabase } from './db/database';
-import {
-  exportMarkdownDirectory,
-  importMarkdownDirectory,
-} from './import-export';
-import {
-  createFolder,
-  createNote,
-  listFolders,
-  listNotes,
-} from './db/repositories';
+import { exportMarkdownDirectory } from './import-export';
 
-describe('markdown import', () => {
-  let db: DatabaseSync;
-  let srcDir: string;
+function openDb(): DatabaseSync {
+  return createDatabase(':memory:');
+}
 
-  beforeEach(async () => {
-    db = createDatabase(':memory:');
-    srcDir = await fs.mkdtemp(join(tmpdir(), 'note-app-import-src-'));
-    await fs.mkdir(join(srcDir, 'ideas', 'deep'), { recursive: true });
-    await fs.writeFile(join(srcDir, 'welcome.md'), '# Welcome\n\nHello');
-    await fs.writeFile(join(srcDir, 'ideas', 'roadmap.md'), '## Roadmap');
-    await fs.writeFile(join(srcDir, 'ideas', 'deep', 'meta.md'), 'meta');
-    await fs.writeFile(join(srcDir, 'notes.txt'), 'ignored');
-  });
+function seedFolder(
+  db: DatabaseSync,
+  input: { id: string; name: string; parentId?: string | null },
+): void {
+  db.prepare(
+    `INSERT INTO folders (id, name, parent_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run(input.id, input.name, input.parentId ?? null, 1, 1);
+}
 
-  afterEach(async () => {
-    if (db.isOpen) db.close();
-    await fs.rm(srcDir, { recursive: true, force: true });
-  });
-
-  it('imports markdown files recursively and mirrors folders', async () => {
-    const summary = await importMarkdownDirectory(db, srcDir);
-    expect(summary).toMatchObject({ imported: 3, skipped: 0, failed: 0 });
-
-    const notes = listNotes(db);
-    expect(notes.map((n) => n.title).sort()).toEqual([
-      'meta',
-      'roadmap',
-      'welcome',
-    ]);
-
-    const folders = listFolders(db);
-    expect(folders.map((f) => f.name).sort()).toEqual(['deep', 'ideas']);
-
-    const ideas = folders.find((f) => f.name === 'ideas')!;
-    const deep = folders.find((f) => f.name === 'deep')!;
-    expect(deep.parentId).toBe(ideas.id);
-  });
-
-  it('skips notes that already exist with the same title', async () => {
-    await importMarkdownDirectory(db, srcDir);
-    const summary2 = await importMarkdownDirectory(db, srcDir);
-    expect(summary2).toMatchObject({ imported: 0, skipped: 3, failed: 0 });
-    expect(listNotes(db)).toHaveLength(3);
-  });
-
-  it('ignores non-markdown files', async () => {
-    const summary = await importMarkdownDirectory(db, srcDir);
-    expect(summary.imported).toBe(3);
-    expect(listNotes(db).map((n) => n.title)).not.toContain('notes');
-  });
-});
+function seedNote(
+  db: DatabaseSync,
+  input: {
+    id: string;
+    title: string;
+    content?: string;
+    folderId?: string | null;
+  },
+): void {
+  db.prepare(
+    `INSERT INTO notes (id, folder_id, title, content, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(
+    input.id,
+    input.folderId ?? null,
+    input.title,
+    input.content ?? '',
+    1,
+    1,
+  );
+}
 
 describe('markdown export', () => {
   let db: DatabaseSync;
   let destDir: string;
 
   beforeEach(async () => {
-    db = createDatabase(':memory:');
+    db = openDb();
     destDir = await fs.mkdtemp(join(tmpdir(), 'note-app-export-dest-'));
   });
 
@@ -83,12 +58,13 @@ describe('markdown export', () => {
   });
 
   it('writes notes mirroring the folder tree', async () => {
-    const ideas = createFolder(db, { name: 'ideas', parentId: null });
-    createNote(db, { title: 'welcome', content: 'hello', folderId: null });
-    createNote(db, {
+    seedFolder(db, { id: 'ideas', name: 'ideas' });
+    seedNote(db, { id: 'welcome', title: 'welcome', content: 'hello' });
+    seedNote(db, {
+      id: 'roadmap',
       title: 'roadmap',
-      content: 'step 1\n',
-      folderId: ideas.id,
+      content: 'step 1',
+      folderId: 'ideas',
     });
 
     const summary = await exportMarkdownDirectory(db, destDir);
@@ -105,7 +81,7 @@ describe('markdown export', () => {
 
   it('skips existing files and escapes unsafe filenames', async () => {
     await fs.mkdir(join(destDir, 'sub'), { recursive: true });
-    createNote(db, { title: 'a/b:c', content: 'x', folderId: null });
+    seedNote(db, { id: 'weird', title: 'a/b:c', content: 'x' });
     await fs.writeFile(join(destDir, 'sub', 'keep.md'), 'old');
 
     const first = await exportMarkdownDirectory(db, destDir);

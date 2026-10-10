@@ -149,4 +149,45 @@ describe('migrate', () => {
     expect(note).toEqual({ title: 'kept', content: 'body', purged_at: null });
     db.close();
   });
+
+  it('adds a nullable, unique rel_path to notes when upgrading to v5', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db);
+
+    db.prepare(
+      `INSERT INTO notes (id, title, content, created_at, updated_at)
+       VALUES ('n1', 'kept', 'body', 1, 2)`,
+    ).run();
+
+    // 既に最新版なので 2 回目の migrate は no-op。
+    migrate(db);
+
+    const version = db.prepare('PRAGMA user_version').get() as {
+      user_version: number;
+    };
+    expect(version.user_version).toBe(SCHEMA_VERSION);
+
+    const row = db
+      .prepare('SELECT title, content, rel_path FROM notes WHERE id = ?')
+      .get('n1') as { title: string; content: string; rel_path: string | null };
+    expect(row).toEqual({ title: 'kept', content: 'body', rel_path: null });
+
+    // 異なる rel_path を持つ行は共存でき、重複した非 NULL rel_path は UNIQUE 制約違反。
+    db.prepare(`UPDATE notes SET rel_path = 'a.md' WHERE id = 'n1'`).run();
+    db.prepare(
+      `INSERT INTO notes (id, title, content, created_at, updated_at, rel_path)
+       VALUES ('n2', 'other', '', 3, 4, 'b.md')`,
+    ).run();
+
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO notes (id, title, content, created_at, updated_at, rel_path)
+           VALUES ('n3', 'dup', '', 5, 6, 'a.md')`,
+        )
+        .run(),
+    ).toThrow();
+
+    db.close();
+  });
 });

@@ -4,7 +4,6 @@ import { type EditorTab } from '#preload/index.d';
 
 import { displayNoteTitle } from '../../../lib/note-title';
 import { Button } from '../../ui/Button';
-import { AccountMenu } from '../AccountMenu';
 
 interface Props {
   isOpen: boolean;
@@ -76,7 +75,6 @@ export const Header = ({
           </div>
         ))}
       </div>
-      <AccountMenu />
     </header>
   );
 };

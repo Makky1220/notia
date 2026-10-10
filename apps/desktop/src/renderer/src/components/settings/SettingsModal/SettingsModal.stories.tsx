@@ -25,6 +25,9 @@ export const Open: Story = {
     onSelectTheme: fn(),
     fontSettings: DEFAULT_FONT_SETTINGS,
     onChangeFontSettings: fn(),
+    vaultPath: '/Users/me/Notes',
+    gitEnabled: true,
+    onChooseVault: fn(),
   },
 };
 
@@ -36,6 +39,23 @@ export const LightThemeSelected: Story = {
     onSelectTheme: fn(),
     fontSettings: { ui: 'Hiragino Sans', editor: 'Menlo', size: 16 },
     onChangeFontSettings: fn(),
+    vaultPath: '/Users/me/Notes',
+    gitEnabled: true,
+    onChooseVault: fn(),
+  },
+};
+
+export const GitMissing: Story = {
+  args: {
+    open: true,
+    onClose: fn(),
+    themeId: 'one-dark',
+    onSelectTheme: fn(),
+    fontSettings: DEFAULT_FONT_SETTINGS,
+    onChangeFontSettings: fn(),
+    vaultPath: '/Users/me/Notes',
+    gitEnabled: false,
+    onChooseVault: fn(),
   },
 };
 
@@ -47,6 +67,9 @@ export const Closed: Story = {
     onSelectTheme: fn(),
     fontSettings: DEFAULT_FONT_SETTINGS,
     onChangeFontSettings: fn(),
+    vaultPath: null,
+    gitEnabled: true,
+    onChooseVault: fn(),
   },
 };
 
@@ -61,6 +84,9 @@ export const Keybindings: Story = {
     keymapOverrides: { 'app.search-notes': 'ctrl+k' },
     onChangeKeymap: fn(),
     onKeymapCaptureChange: fn(),
+    vaultPath: null,
+    gitEnabled: true,
+    onChooseVault: fn(),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

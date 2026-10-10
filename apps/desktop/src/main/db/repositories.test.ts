@@ -3,18 +3,9 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { createDatabase } from './database';
 import {
-  createFolder,
-  createNote,
-  createTag,
-  deleteFolder,
-  deleteNote,
-  deleteTag,
-  getFolder,
   getNote,
   getNoteTags,
-  getOrCreateDailyNote,
   getStoredSettings,
-  getTag,
   getTree,
   listDailyNotes,
   listFolders,
@@ -22,119 +13,121 @@ import {
   listNotesByTag,
   listTags,
   listTrashedNotes,
-  purgeAllTrashed,
-  purgeNote,
-  renameFolder,
-  renameNote,
-  renameTag,
-  restoreNote,
-  saveNoteContent,
   searchNotes,
-  setNoteTags,
   storeSettings,
-  sweepExpiredTrash,
 } from './repositories';
 
 function openDb(): DatabaseSync {
-  const db = createDatabase(':memory:');
-  return db;
+  return createDatabase(':memory:');
 }
 
-describe('notes repositories', () => {
-  it('creates, reads, updates, renames and soft-deletes a note', () => {
+const at = 1_700_000_000_000;
+
+function seedFolder(
+  db: DatabaseSync,
+  input: { id: string; name: string; parentId?: string | null },
+): void {
+  db.prepare(
+    `INSERT INTO folders (id, name, parent_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run(input.id, input.name, input.parentId ?? null, at, at);
+}
+
+function seedNote(
+  db: DatabaseSync,
+  input: {
+    id: string;
+    title: string;
+    content?: string;
+    folderId?: string | null;
+    deletedAt?: number | null;
+    purgedAt?: number | null;
+  },
+): void {
+  db.prepare(
+    `INSERT INTO notes (id, folder_id, title, content, created_at, updated_at, deleted_at, purged_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    input.id,
+    input.folderId ?? null,
+    input.title,
+    input.content ?? '',
+    at,
+    at,
+    input.deletedAt ?? null,
+    input.purgedAt ?? null,
+  );
+}
+
+function seedTag(db: DatabaseSync, id: string, name: string): void {
+  db.prepare(
+    `INSERT INTO tags (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`,
+  ).run(id, name, at, at);
+}
+
+function linkTag(
+  db: DatabaseSync,
+  noteId: string,
+  tagId: string,
+  input?: { deletedAt?: number | null },
+): void {
+  db.prepare(
+    `INSERT INTO note_tags (id, note_id, tag_id, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(`${noteId}:${tagId}`, noteId, tagId, at, at, input?.deletedAt ?? null);
+}
+
+function softDeleteNote(db: DatabaseSync, id: string): void {
+  db.prepare(`UPDATE notes SET deleted_at = ? WHERE id = ?`).run(at, id);
+}
+
+describe('folders repositories', () => {
+  it('lists folders ordered by name and excludes soft-deleted ones', () => {
     const db = openDb();
+    seedFolder(db, { id: 'b', name: 'Beta' });
+    seedFolder(db, { id: 'a', name: 'alpha' });
+    seedFolder(db, { id: 'gone', name: 'Gone' });
+    db.prepare(`UPDATE folders SET deleted_at = ? WHERE id = ?`).run(
+      at,
+      'gone',
+    );
 
-    const note = createNote(db, { title: 'hello', content: 'world' });
-    expect(note.id).toBeTruthy();
-    expect(getNote(db, note.id)).toMatchObject({
-      title: 'hello',
-      content: 'world',
-    });
-
-    saveNoteContent(db, note.id, 'updated body');
-    expect(getNote(db, note.id)?.content).toBe('updated body');
-
-    renameNote(db, note.id, 'renamed');
-    expect(getNote(db, note.id)?.title).toBe('renamed');
-
-    deleteNote(db, note.id);
-    expect(getNote(db, note.id)).toBeNull();
-    expect(listNotes(db)).toHaveLength(0);
-  });
-
-  it('keeps title when only content changes and vice versa', () => {
-    const db = openDb();
-    const note = createNote(db, { title: 't', content: 'c' });
-
-    saveNoteContent(db, note.id, 'c2');
-    expect(getNote(db, note.id)).toMatchObject({ title: 't', content: 'c2' });
-
-    renameNote(db, note.id, 't2');
-    expect(getNote(db, note.id)).toMatchObject({ title: 't2', content: 'c2' });
-  });
-
-  it('keeps an empty title as-is and can still rename it later', () => {
-    const db = openDb();
-
-    const note = createNote(db, { title: '', content: 'body' });
-    expect(note.title).toBe('');
-    expect(getNote(db, note.id)?.title).toBe('');
-
-    renameNote(db, note.id, 'named later');
-    expect(getNote(db, note.id)?.title).toBe('named later');
-  });
-
-  it('exposes an untitled note in the tree with an empty name', () => {
-    const db = openDb();
-    const note = createNote(db, { title: '', content: 'body' });
-
-    const rootNotes = getTree(db).filter((n) => n.type === 'note');
-    expect(rootNotes.map((n) => n.id)).toContain(note.id);
-    expect(rootNotes.find((n) => n.id === note.id)?.name).toBe('');
-  });
-
-  it('still finds an untitled note by its content', () => {
-    const db = openDb();
-    const note = createNote(db, {
-      title: '',
-      content: 'searchable body text',
-    });
-
-    const results = searchNotes(db, 'searchable');
-    expect(results.map((r) => r.id)).toEqual([note.id]);
+    expect(listFolders(db).map((f) => f.id)).toEqual(['a', 'b']);
   });
 });
 
-describe('folders repositories', () => {
-  it('supports nested folders and cascading soft delete', () => {
+describe('notes repositories', () => {
+  it('lists active notes and reads one by id', () => {
     const db = openDb();
-    const root = createFolder(db, { name: 'root' });
-    const child = createFolder(db, { name: 'child', parentId: root.id });
-    const noteA = createNote(db, { title: 'a', folderId: root.id });
-    const noteB = createNote(db, { title: 'b', folderId: child.id });
+    seedNote(db, { id: 'n1', title: 'hello', content: 'world' });
+    seedNote(db, { id: 'n2', title: 'gone' });
+    softDeleteNote(db, 'n2');
 
-    expect(listFolders(db)).toHaveLength(2);
-    expect(getFolder(db, root.id)).toMatchObject({ name: 'root' });
+    expect(listNotes(db).map((n) => n.id)).toEqual(['n1']);
+    expect(getNote(db, 'n1')).toMatchObject({
+      title: 'hello',
+      content: 'world',
+    });
+    expect(getNote(db, 'n2')).toBeNull();
+  });
 
-    // Renaming updates the folder.
-    renameFolder(db, root.id, 'renamed-root');
-    expect(getFolder(db, root.id)?.name).toBe('renamed-root');
+  it('filters notes by folder', () => {
+    const db = openDb();
+    seedFolder(db, { id: 'f', name: 'folder' });
+    seedNote(db, { id: 'in', title: 'in', folderId: 'f' });
+    seedNote(db, { id: 'root', title: 'root' });
 
-    // Deleting the root removes both folders and both notes (soft).
-    const deletedNoteIds = deleteFolder(db, root.id);
-    expect(deletedNoteIds.sort()).toEqual([noteA.id, noteB.id].sort());
-    expect(listFolders(db)).toHaveLength(0);
-    expect(listNotes(db)).toHaveLength(0);
+    expect(listNotes(db, 'f').map((n) => n.id)).toEqual(['in']);
   });
 });
 
 describe('tree', () => {
   it('builds nested tree with folders first, then root notes', () => {
     const db = openDb();
-    const root = createFolder(db, { name: 'z-folder' });
-    const child = createFolder(db, { name: 'a-child', parentId: root.id });
-    createNote(db, { title: 'a-note', folderId: child.id });
-    const rootNote = createNote(db, { title: 'b-root', folderId: null });
+    seedFolder(db, { id: 'root', name: 'z-folder' });
+    seedFolder(db, { id: 'child', name: 'a-child', parentId: 'root' });
+    seedNote(db, { id: 'a-note', title: 'a-note', folderId: 'child' });
+    seedNote(db, { id: 'b-root', title: 'b-root', folderId: null });
 
     const tree = getTree(db);
     expect(tree).toHaveLength(2); // folder + root note
@@ -151,25 +144,21 @@ describe('tree', () => {
     }
     const noteNode = tree[1];
     if (noteNode.type === 'folder') throw new Error('expected root note');
-    expect(noteNode.id).toBe(rootNote.id);
+    expect(noteNode.id).toBe('b-root');
   });
 });
 
 describe('daily notes', () => {
-  it('creates a daily note idempotently under daily/ and lists dates', () => {
+  it('lists dated notes under the root "daily" folder', () => {
     const db = openDb();
-    const first = getOrCreateDailyNote(db, '2026-09-23');
-    expect(first.created).toBe(true);
-    const again = getOrCreateDailyNote(db, '2026-09-23');
-    expect(again.created).toBe(false);
-    expect(again.note.id).toBe(first.note.id);
+    seedFolder(db, { id: 'daily', name: 'daily' });
+    seedNote(db, { id: 'd1', title: '2026-09-23', folderId: 'daily' });
+    seedNote(db, { id: 'd2', title: '2026-09-24', folderId: 'daily' });
+    // Non-daily notes inside the daily folder are excluded.
+    seedNote(db, { id: 'scratch', title: 'scratch', folderId: 'daily' });
+    // A same-titled note elsewhere is excluded.
+    seedNote(db, { id: 'elsewhere', title: '2026-09-25', folderId: null });
 
-    getOrCreateDailyNote(db, '2026-09-24');
-    expect(listDailyNotes(db)).toEqual(['2026-09-23', '2026-09-24']);
-
-    // Non-daily notes inside the daily folder are excluded from the list.
-    const dailyFolder = listFolders(db).find((f) => f.name === 'daily');
-    createNote(db, { title: 'scratch', folderId: dailyFolder?.id ?? null });
     expect(listDailyNotes(db)).toEqual(['2026-09-23', '2026-09-24']);
   });
 });
@@ -177,37 +166,43 @@ describe('daily notes', () => {
 describe('search', () => {
   it('finds notes via FTS5 trigram with highlighted snippet', () => {
     const db = openDb();
-    const note = createNote(db, {
+    seedNote(db, {
+      id: 'n1',
       title: 'memo',
       content: 'awesome notebook body text',
     });
 
     const results = searchNotes(db, 'notebook');
     expect(results).toHaveLength(1);
-    expect(results[0].id).toBe(note.id);
+    expect(results[0].id).toBe('n1');
     expect(results[0].snippet).toContain('<mark>notebook</mark>');
   });
 
   it('falls back to LIKE for queries shorter than 3 characters', () => {
     const db = openDb();
-    const note = createNote(db, { title: 'メモ', content: 'あいうえお本文' });
+    seedNote(db, { id: 'n1', title: 'メモ', content: 'あいうえお本文' });
 
     const results = searchNotes(db, '本文');
     expect(results).toHaveLength(1);
-    expect(results[0].id).toBe(note.id);
+    expect(results[0].id).toBe('n1');
   });
 
   it('does not return soft-deleted notes', () => {
     const db = openDb();
-    const note = createNote(db, {
+    seedNote(db, {
+      id: 'keep',
       title: 'keep me',
       content: 'unique-ish phrase',
     });
-    createNote(db, { title: 'gone', content: 'another unique-ish phrase' });
+    seedNote(db, {
+      id: 'gone',
+      title: 'gone',
+      content: 'another unique-ish phrase',
+    });
+    softDeleteNote(db, 'keep');
 
-    deleteNote(db, note.id);
     const results = searchNotes(db, 'unique-ish');
-    expect(results.map((r) => r.id)).not.toContain(note.id);
+    expect(results.map((r) => r.id)).toEqual(['gone']);
   });
 });
 
@@ -238,25 +233,13 @@ describe('settings', () => {
 });
 
 describe('tags repositories', () => {
-  it('creates, lists, renames and soft-deletes a tag', () => {
+  it('lists active tags sorted case-insensitively', () => {
     const db = openDb();
-
-    const tag = createTag(db, 'work');
-    expect(tag.name).toBe('work');
-    expect(listTags(db).map((t) => t.name)).toEqual(['work']);
-
-    expect(renameTag(db, tag.id, '  office  ')?.name).toBe('office');
-    expect(listTags(db).map((t) => t.name)).toEqual(['office']);
-
-    deleteTag(db, tag.id);
-    expect(listTags(db)).toHaveLength(0);
-  });
-
-  it('sorts tags by name case-insensitively', () => {
-    const db = openDb();
-    createTag(db, 'urgent');
-    createTag(db, 'Apple');
-    createTag(db, 'recipe');
+    seedTag(db, 't1', 'urgent');
+    seedTag(db, 't2', 'Apple');
+    seedTag(db, 't3', 'recipe');
+    seedTag(db, 't4', 'gone');
+    db.prepare(`UPDATE tags SET deleted_at = ? WHERE id = ?`).run(at, 't4');
 
     expect(listTags(db).map((t) => t.name)).toEqual([
       'Apple',
@@ -265,278 +248,69 @@ describe('tags repositories', () => {
     ]);
   });
 
-  it('upserts a same-name tag regardless of case instead of duplicating', () => {
+  it('reads back tags assigned to a note in name order', () => {
     const db = openDb();
-    const first = createTag(db, 'work');
-    const again = createTag(db, '  WORK  ');
+    seedNote(db, { id: 'n', title: 'n' });
+    seedTag(db, 'work', 'work');
+    seedTag(db, 'urgent', 'urgent');
+    linkTag(db, 'n', 'work');
+    linkTag(db, 'n', 'urgent');
 
-    expect(again.id).toBe(first.id);
-    expect(listTags(db)).toHaveLength(1);
+    expect(getNoteTags(db, 'n').map((t) => t.name)).toEqual(['urgent', 'work']);
   });
 
-  it('refuses to rename a tag onto another live tag name', () => {
+  it('filters notes by tag with OR semantics and excludes deleted links', () => {
     const db = openDb();
-    const work = createTag(db, 'work');
-    const office = createTag(db, 'office');
+    seedNote(db, { id: 'a', title: 'alpha' });
+    seedNote(db, { id: 'b', title: 'beta' });
+    seedNote(db, { id: 'c', title: 'gamma' });
+    seedTag(db, 'work', 'work');
+    seedTag(db, 'recipe', 'recipe');
+    linkTag(db, 'a', 'work');
+    linkTag(db, 'b', 'recipe');
+    // c's only link was deleted: the note must not match either tag.
+    linkTag(db, 'c', 'recipe', { deletedAt: at });
 
-    expect(renameTag(db, office.id, '  WORK ')).toBeNull();
-    expect(getTag(db, work.id)?.name).toBe('work');
-    expect(getTag(db, office.id)?.name).toBe('office');
-    expect(listTags(db)).toHaveLength(2);
-  });
-
-  it('allows renaming a tag to a name only a soft-deleted tag still holds', () => {
-    const db = openDb();
-    const old = createTag(db, 'work');
-    deleteTag(db, old.id);
-    const fresh = createTag(db, 'work');
-
-    expect(fresh.id).not.toBe(old.id);
-    expect(renameTag(db, fresh.id, 'Work')?.name).toBe('Work');
-  });
-
-  it('rejects an empty tag name', () => {
-    const db = openDb();
-    expect(() => createTag(db, '   ')).toThrow(/must not be empty/);
-    expect(() => renameTag(db, 'missing', '')).toThrow(/must not be empty/);
-  });
-
-  it('recreates a tag whose name was released by deletion', () => {
-    const db = openDb();
-    const first = createTag(db, 'work');
-    deleteTag(db, first.id);
-
-    const second = createTag(db, 'work');
-    expect(second.id).not.toBe(first.id);
-    expect(listTags(db).map((t) => t.id)).toEqual([second.id]);
-  });
-
-  it('assigns multiple tags to a note and reads them back', () => {
-    const db = openDb();
-    const note = createNote(db, { title: 'n' });
-    const work = createTag(db, 'work');
-    const urgent = createTag(db, 'urgent');
-
-    const assigned = setNoteTags(db, note.id, [work.id, urgent.id]);
-    expect(assigned.map((t) => t.name)).toEqual(['urgent', 'work']);
-    expect(getNoteTags(db, note.id).map((t) => t.id)).toEqual([
-      urgent.id,
-      work.id,
+    expect(listNotesByTag(db, ['work']).map((n) => n.id)).toEqual(['a']);
+    expect(listNotesByTag(db, ['work', 'recipe']).map((n) => n.id)).toEqual([
+      'a',
+      'b',
     ]);
-  });
-
-  it('applies the set difference when tags are removed', () => {
-    const db = openDb();
-    const note = createNote(db, { title: 'n' });
-    const work = createTag(db, 'work');
-    const urgent = createTag(db, 'urgent');
-    setNoteTags(db, note.id, [work.id, urgent.id]);
-
-    const remaining = setNoteTags(db, note.id, [work.id]);
-    expect(remaining.map((t) => t.id)).toEqual([work.id]);
-  });
-
-  it('re-assigning a removed tag revives the existing link', () => {
-    const db = openDb();
-    const note = createNote(db, { title: 'n' });
-    const work = createTag(db, 'work');
-
-    setNoteTags(db, note.id, [work.id]);
-    setNoteTags(db, note.id, []);
-    expect(getNoteTags(db, note.id)).toHaveLength(0);
-
-    const back = setNoteTags(db, note.id, [work.id]);
-    expect(back.map((t) => t.id)).toEqual([work.id]);
-  });
-
-  it('ignores unknown and deleted tag ids in assignment', () => {
-    const db = openDb();
-    const note = createNote(db, { title: 'n' });
-    const gone = createTag(db, 'gone');
-    deleteTag(db, gone.id);
-
-    const assigned = setNoteTags(db, note.id, [gone.id, 'no-such-tag']);
-    expect(assigned).toHaveLength(0);
-  });
-
-  it('detaches a deleted tag from notes but keeps the notes', () => {
-    const db = openDb();
-    const note = createNote(db, { title: 'survivor' });
-    const work = createTag(db, 'work');
-    const urgent = createTag(db, 'urgent');
-    setNoteTags(db, note.id, [work.id, urgent.id]);
-
-    deleteTag(db, work.id);
-
-    expect(getNoteTags(db, note.id).map((t) => t.name)).toEqual(['urgent']);
-    expect(getNote(db, note.id)).not.toBeNull();
-    expect(listNotesByTag(db, [work.id])).toHaveLength(0);
-  });
-
-  it('filters notes by tag with OR semantics', () => {
-    const db = openDb();
-    const work = createTag(db, 'work');
-    const recipe = createTag(db, 'recipe');
-    const a = createNote(db, { title: 'alpha' });
-    const b = createNote(db, { title: 'beta' });
-    const c = createNote(db, { title: 'gamma' });
-    setNoteTags(db, a.id, [work.id]);
-    setNoteTags(db, b.id, [recipe.id]);
-    setNoteTags(db, c.id, [work.id, recipe.id]);
-
-    expect(listNotesByTag(db, [work.id]).map((n) => n.id)).toEqual([
-      a.id,
-      c.id,
-    ]);
-    expect(listNotesByTag(db, [work.id, recipe.id]).map((n) => n.id)).toEqual([
-      a.id,
-      b.id,
-      c.id,
-    ]);
+    expect(listNotesByTag(db, ['recipe']).map((n) => n.id)).toEqual(['b']);
     expect(listNotesByTag(db, [])).toHaveLength(0);
   });
 
   it('excludes soft-deleted notes from tag filtering', () => {
     const db = openDb();
-    const work = createTag(db, 'work');
-    const note = createNote(db, { title: 'gone' });
-    setNoteTags(db, note.id, [work.id]);
+    seedNote(db, { id: 'gone', title: 'gone' });
+    seedTag(db, 'work', 'work');
+    linkTag(db, 'gone', 'work');
+    softDeleteNote(db, 'gone');
 
-    deleteNote(db, note.id);
-    expect(listNotesByTag(db, [work.id])).toHaveLength(0);
-  });
-
-  it('supports non-latin, emoji and long tag names', () => {
-    const db = openDb();
-    const note = createNote(db, { title: 'n' });
-    for (const name of ['日本語', '🎯 urgent', 'x'.repeat(200)]) {
-      expect(createTag(db, name).name).toBe(name);
-    }
-    const all = listTags(db);
-    setNoteTags(
-      db,
-      note.id,
-      all.map((t) => t.id),
-    );
-    expect(getNoteTags(db, note.id)).toHaveLength(all.length);
+    expect(listNotesByTag(db, ['work'])).toHaveLength(0);
   });
 });
 
 describe('trash repositories', () => {
   it('lists only soft-deleted, non-purged notes newest first', () => {
     const db = openDb();
-    const a = createNote(db, { title: 'a' });
-    const b = createNote(db, { title: 'b' });
-    deleteNote(db, a.id);
-    deleteNote(db, b.id);
+    seedNote(db, { id: 'a', title: 'a', deletedAt: at - 1000 });
+    seedNote(db, { id: 'b', title: 'b', deletedAt: at });
+    seedNote(db, {
+      id: 'purged',
+      title: 'purged',
+      deletedAt: at,
+      purgedAt: at,
+    });
+    seedNote(db, { id: 'live', title: 'live' });
 
     const trashed = listTrashedNotes(db);
-    expect(trashed.map((n) => n.id)).toEqual([b.id, a.id]);
+    expect(trashed.map((n) => n.id)).toEqual(['b', 'a']);
     expect(trashed[0]).toMatchObject({
       title: 'b',
       folderId: null,
-      deletedAt: expect.any(Number),
+      deletedAt: at,
     });
-
-    const live = createNote(db, { title: 'live' });
-    expect(listTrashedNotes(db).map((n) => n.id)).not.toContain(live.id);
-  });
-
-  it('restore clears deleted_at and enqueues the change', () => {
-    const db = openDb();
-    const note = createNote(db, { title: 'back' });
-    deleteNote(db, note.id);
-    expect(getNote(db, note.id)).toBeNull();
-
-    const restored = restoreNote(db, note.id);
-    expect(restored).not.toBeNull();
-    expect(restored!.title).toBe('back');
-    expect(getNote(db, note.id)).not.toBeNull();
-    expect(listTrashedNotes(db)).toHaveLength(0);
-
-    const pending = db
-      .prepare(
-        `SELECT COUNT(*) AS count FROM outbox
-         WHERE entity = 'note' AND entity_id = ?`,
-      )
-      .get(note.id) as { count: number };
-    expect(pending.count).toBe(1);
-  });
-
-  it('restore refuses purged and unknown notes', () => {
-    const db = openDb();
-    const note = createNote(db, { title: 'gone' });
-    deleteNote(db, note.id);
-    purgeNote(db, note.id);
-    expect(restoreNote(db, note.id)).toBeNull();
-    expect(restoreNote(db, 'no-such-id')).toBeNull();
-  });
-
-  it('purge marks purged_at, drops it from lists and purges its tags', () => {
-    const db = openDb();
-    const note = createNote(db, { title: 'vanish' });
-    const tag = createTag(db, 'work');
-    setNoteTags(db, note.id, [tag.id]);
-    deleteNote(db, note.id);
-
-    expect(purgeNote(db, note.id)).toBe(true);
-    expect(listTrashedNotes(db)).toHaveLength(0);
-    expect(listNotes(db)).toHaveLength(0);
-
-    const relinkCount = db
-      .prepare(
-        `SELECT COUNT(*) AS count FROM note_tags
-         WHERE note_id = ? AND purged_at IS NULL AND deleted_at IS NULL`,
-      )
-      .get(note.id) as { count: number };
-    expect(relinkCount.count).toBe(0);
-
-    const purged = db
-      .prepare(`SELECT purged_at FROM notes WHERE id = ?`)
-      .get(note.id) as { purged_at: number | null };
-    expect(purged.purged_at).not.toBeNull();
-
-    // 同一ノートの再 purge は false
-    expect(purgeNote(db, note.id)).toBe(false);
-    // purged ノートは通常操作から見えない
-    expect(getNote(db, note.id)).toBeNull();
-  });
-
-  it('purge all empties the trash list', () => {
-    const db = openDb();
-    const a = createNote(db, { title: 'a' });
-    const b = createNote(db, { title: 'b' });
-    deleteNote(db, a.id);
-    deleteNote(db, b.id);
-
-    expect(purgeAllTrashed(db)).toBe(2);
-    expect(listTrashedNotes(db)).toHaveLength(0);
-  });
-
-  it('sweep purges only notes past the retention window', () => {
-    const db = openDb();
-    const old = createNote(db, { title: 'old' });
-    const recent = createNote(db, { title: 'recent' });
-    deleteNote(db, old.id);
-    deleteNote(db, recent.id);
-
-    // 30 日前に削除済み扱いにする
-    const thirtyOneDaysAgo = Date.now() - 31 * 24 * 60 * 60 * 1000;
-    db.prepare(`UPDATE notes SET deleted_at = ? WHERE id = ?`).run(
-      thirtyOneDaysAgo,
-      old.id,
-    );
-
-    // 既定 30 日
-    expect(sweepExpiredTrash(db)).toBe(1);
-    expect(listTrashedNotes(db).map((n) => n.id)).toEqual([recent.id]);
-
-    // 不正値（0 / 非数値）は既定値へ
-    expect(sweepExpiredTrash(db, 0)).toBe(0);
-    expect(sweepExpiredTrash(db, Number.NaN)).toBe(0);
-
-    // 巨大 retention なら何も purge しない（recent は 30 日未満のまま）
-    expect(sweepExpiredTrash(db, 365)).toBe(0);
   });
 
   it('reads trash retention from settings with a 30-day default', () => {

@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+
+import { DEFAULT_SETTINGS, mergeSettings } from './settings-model';
+
+describe('mergeSettings vault', () => {
+  it('defaults vault.path to null when absent', () => {
+    expect(DEFAULT_SETTINGS.vault).toEqual({ path: null });
+    expect(mergeSettings({}).vault.path).toBeNull();
+    expect(mergeSettings({ vault: {} }).vault.path).toBeNull();
+  });
+
+  it('round-trips a non-empty string path', () => {
+    expect(mergeSettings({ vault: { path: '/notes/vault' } }).vault.path).toBe(
+      '/notes/vault',
+    );
+  });
+
+  it('trims surrounding whitespace from a path', () => {
+    expect(
+      mergeSettings({ vault: { path: '  /notes/vault  ' } }).vault.path,
+    ).toBe('/notes/vault');
+  });
+
+  it('rejects empty, whitespace, non-string, and non-object vault values', () => {
+    const rejected: unknown[] = [
+      '',
+      '   ',
+      42,
+      true,
+      null,
+      undefined,
+      { nested: true },
+      ['/notes/vault'],
+    ];
+    for (const path of rejected) {
+      expect(mergeSettings({ vault: { path } }).vault.path).toBeNull();
+    }
+
+    // A `vault` value that is not an object also falls back to the default.
+    expect(mergeSettings({ vault: 'nope' }).vault.path).toBeNull();
+    expect(mergeSettings({ vault: null }).vault.path).toBeNull();
+  });
+
+  it('does not disturb the other settings', () => {
+    const merged = mergeSettings({
+      themeId: 'custom',
+      disabledPlugins: ['p1'],
+      trash: { retentionDays: 7 },
+      vault: { path: '/notes/vault' },
+    });
+
+    expect(merged.themeId).toBe('custom');
+    expect(merged.disabledPlugins).toEqual(['p1']);
+    expect(merged.trash).toEqual({ retentionDays: 7 });
+    expect(merged.vault).toEqual({ path: '/notes/vault' });
+    expect(merged.fontSettings).toEqual(DEFAULT_SETTINGS.fontSettings);
+    expect(merged.keymap).toEqual({});
+  });
+});

@@ -12,6 +12,11 @@ export interface TrashSettings {
   retentionDays: number;
 }
 
+export interface VaultSettings {
+  /** 選択済み vault フォルダのパス。未選択なら `null`。 */
+  path: string | null;
+}
+
 export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
@@ -19,6 +24,7 @@ export interface AppSettings {
   /** Keymap overrides: action id → canonical combo (defaults are not stored). */
   keymap: Record<string, string>;
   trash: TrashSettings;
+  vault: VaultSettings;
 }
 
 export const MIN_FONT_SIZE = 6;
@@ -36,6 +42,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   keymap: {},
   trash: {
     retentionDays: DEFAULT_TRASH_RETENTION_DAYS,
+  },
+  vault: {
+    path: null,
   },
 };
 
@@ -97,6 +106,17 @@ function mergeTrashSettings(value: unknown): TrashSettings {
   return { retentionDays: sanitizeRetentionDays(raw.retentionDays) };
 }
 
+function mergeVaultSettings(value: unknown): VaultSettings {
+  const raw =
+    typeof value === 'object' && value !== null
+      ? (value as Record<string, unknown>)
+      : {};
+  const path = raw.path;
+  return {
+    path: typeof path === 'string' && path.trim() ? path.trim() : null,
+  };
+}
+
 export function mergeSettings(value: unknown): AppSettings {
   const raw =
     typeof value === 'object' && value !== null
@@ -109,5 +129,6 @@ export function mergeSettings(value: unknown): AppSettings {
     fontSettings: mergeFontSettings(raw.fontSettings),
     keymap: mergeKeymap(raw.keymap),
     trash: mergeTrashSettings(raw.trash),
+    vault: mergeVaultSettings(raw.vault),
   };
 }
