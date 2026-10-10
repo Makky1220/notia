@@ -43,7 +43,7 @@ Electron 製の Markdown ノートアプリ。ノートはユーザーが選ん�
 
 ## Migration（初回起動）
 
-- v1 以前の SQLite ノート（旧 Turso 同期時代の `notes.db`）は、初回 vault 選択時に**自動で vault へ書き出し**されます（frontmatter の `id` / `tags` / `deleted` を保持）。書き出し後は vault の `.md` が正
+- v1 以前の SQLite ノート（旧クラウド同期時代の `notes.db`）は、初回 vault 選択時に**自動で vault へ書き出し**されます（frontmatter の `id` / `tags` / `deleted` を保持）。書き出し後は vault の `.md` が正
 - サイドバー下部のインポートボタンから既存 Markdown フォルダを vault へ取り込むこともできます（`importMarkdownIntoVault`）。エクスポート（`exportMarkdownDirectory`）は DB インデックスから Markdown を書き出す補助機能として残っています
 
 ## Development commands

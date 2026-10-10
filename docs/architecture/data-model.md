@@ -1,6 +1,6 @@
 # ローカルデータモデル（vault ・ SQLite 派生インデックス）
 
-この doc は note-app-desktop の**ローカルデータモデル**の参照です。v1 で持っていた Turso 同期（サーバー・同期プロトコル）は M4 で完全に削除されました。クラウド同期・認証はこのアプリに**存在しません**。
+この doc は note-app-desktop の**ローカルデータモデル**の参照です。v1 で持っていたクラウド同期（サーバー・同期プロトコル）は M4 で完全に削除されました。クラウド同期・認証はこのアプリに**存在しません**。
 
 データは 2 つの層で成り立ちます。
 
@@ -62,7 +62,7 @@ SQLite の FK はどのテーブルにも宣言しません（整合性は repos
 
 補足:
 
-- `outbox` / `sync_meta` は v6 で DROP 済み。`purged_at` 列は v4 で追加されたが、現在の vault モデルでは purge は**ファイルの物理削除**で行うため使用しません（`notes.purged_at` は既存 DB には残るが書きません）
+- 同期専用だったテーブル（v1 の同期カーソル／v2 の変更追跡）は v6 で DROP 済み。`purged_at` 列は v4 で追加されたが、現在の vault モデルでは purge は**ファイルの物理削除**で行うため使用しません（`notes.purged_at` は既存 DB には残るが書きません）
 - `note_fts` は `notes_ai` / `notes_ad` / `notes_au` トリガで `notes` と常に同期されます。行の直接編集は `notes` 側だけです
 - `notes.rel_path`（v5 追加、UNIQUE 索引 `idx_notes_rel_path`）は vault ルートからの POSIX 相対パス。実際は `vault-repository.ts` が `notes` 行とファイルを対応づけるのに使い、インデックス再構築でバックフィルされます
 
@@ -97,7 +97,7 @@ SQLite の FK はどのテーブルにも宣言しません（整合性は repos
 
 ## マイグレーション方針
 
-- `MIGRATIONS` は順序付き SQL 配列で、要素 index + 1 が `PRAGMA user_version` になります（v1: 基本テーブル + FTS5、v2: outbox、v3: tags/note_tags、v4: `purged_at`、v5: `notes.rel_path`、v6: outbox/sync_meta DROP）
+- `MIGRATIONS` は順序付き SQL 配列で、要素 index + 1 が `PRAGMA user_version` になります（v1: 基本テーブル + FTS5、v2: 変更追跡テーブル、v3: tags/note_tags、v4: `purged_at`、v5: `notes.rel_path`、v6: 同期専用テーブルの DROP）
 - `migrate(db)` は現在の `user_version` 以降だけを順に適用します（冪等）。各マイグレーションは `BEGIN` / `COMMIT`、失敗時 `ROLLBACK` 後に例外
 - down マイグレーションは用意しません
 - **アプリデータの移行（v1 以前の SQLite ノート → vault）** は `vault/migrate.ts` が初回 vault 選択時に frontmatter `id` / `tags` / `deleted` を保持して `.md` へ書き出します。書き出し後は vault が正です
