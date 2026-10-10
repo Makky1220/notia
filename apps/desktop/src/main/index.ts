@@ -156,6 +156,9 @@ function createWindow(): void {
 
   ipcMain.handle('daily:get-or-create', async (_, dateStr?: string) => {
     const day = dateStr ?? new Date().toISOString().split('T')[0];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      throw new Error(`invalid daily note date: ${day}`);
+    }
     const relPath = `daily/${day}.md`;
     const existed =
       db
@@ -182,8 +185,8 @@ function createWindow(): void {
     });
     const path = result.filePaths[0];
     if (result.canceled || !path) return null;
-    repo.storeSettings(db, { vault: { path } });
     await vaultService.open(path);
+    repo.storeSettings(db, { vault: { path } });
     return { path };
   });
 
