@@ -1,11 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 
-import {
-  DEFAULT_TRASH_RETENTION_DAYS,
-  mergeSettings,
-  type AppSettings,
-} from './settings-model';
+import { mergeSettings, type AppSettings } from './settings-model';
 
 export interface Note {
   id: string;
@@ -82,16 +77,7 @@ interface TagRow {
   updated_at: number;
 }
 
-interface NoteTagRow {
-  id: string;
-  note_id: string;
-  tag_id: string;
-  created_at: number;
-  updated_at: number;
-}
-
 const now = (): number => Date.now();
-const newId = (): string => randomUUID();
 
 function toNote(row: NoteRow): Note {
   return {
@@ -138,87 +124,6 @@ export function listFolders(db: DatabaseSync): Folder[] {
   return rows.map(toFolder);
 }
 
-export function getFolder(db: DatabaseSync, id: string): Folder | null {
-  const row = db
-    .prepare(
-      `SELECT id, parent_id, name, created_at, updated_at
-       FROM folders WHERE id = ? AND deleted_at IS NULL`,
-    )
-    .get(id) as unknown as FolderRow | undefined;
-  return row ? toFolder(row) : null;
-}
-
-export function createFolder(
-  db: DatabaseSync,
-  input: { name: string; parentId?: string | null },
-): Folder {
-  const id = newId();
-  const timestamp = now();
-  db.prepare(
-    `INSERT INTO folders (id, name, parent_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?)`,
-  ).run(id, input.name, input.parentId ?? null, timestamp, timestamp);
-  return {
-    id,
-    parentId: input.parentId ?? null,
-    name: input.name,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  };
-}
-
-export function renameFolder(
-  db: DatabaseSync,
-  id: string,
-  name: string,
-): Folder | null {
-  const timestamp = now();
-  const result = db
-    .prepare(
-      `UPDATE folders SET name = ?, updated_at = ?
-       WHERE id = ? AND deleted_at IS NULL`,
-    )
-    .run(name, timestamp, id);
-  if (result.changes === 0) return null;
-  return getFolder(db, id);
-}
-
-/**
- * Soft-delete a folder and every descendant folder/note.
- * Returns the ids of all notes that were deleted (for tab cleanup).
- */
-export function deleteFolder(db: DatabaseSync, id: string): string[] {
-  const allFolders = listFolders(db);
-  const allNotes = listNotes(db);
-  const folderIds = new Set<string>();
-  const collect = (folderId: string): void => {
-    folderIds.add(folderId);
-    for (const f of allFolders) {
-      if (f.parentId === folderId) collect(f.id);
-    }
-  };
-  collect(id);
-
-  const timestamp = now();
-  for (const folderId of folderIds) {
-    db.prepare(
-      `UPDATE folders SET deleted_at = ?, updated_at = ?
-       WHERE id = ? AND deleted_at IS NULL`,
-    ).run(timestamp, timestamp, folderId);
-  }
-  const deletedNoteIds: string[] = [];
-  for (const n of allNotes) {
-    if (folderIds.has(n.folderId ?? '')) {
-      db.prepare(
-        `UPDATE notes SET deleted_at = ?, updated_at = ?
-         WHERE id = ? AND deleted_at IS NULL`,
-      ).run(timestamp, timestamp, n.id);
-      deletedNoteIds.push(n.id);
-    }
-  }
-  return deletedNoteIds;
-}
-
 // ---------------------------------------------------------------------------
 // Notes
 // ---------------------------------------------------------------------------
@@ -252,73 +157,6 @@ export function getNote(db: DatabaseSync, id: string): Note | null {
   return row ? toNote(row) : null;
 }
 
-export function createNote(
-  db: DatabaseSync,
-  input: { title: string; folderId?: string | null; content?: string },
-): Note {
-  const id = newId();
-  const timestamp = now();
-  db.prepare(
-    `INSERT INTO notes (id, folder_id, title, content, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    input.folderId ?? null,
-    input.title,
-    input.content ?? '',
-    timestamp,
-    timestamp,
-  );
-  return {
-    id,
-    folderId: input.folderId ?? null,
-    title: input.title,
-    content: input.content ?? '',
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  };
-}
-
-export function saveNoteContent(
-  db: DatabaseSync,
-  id: string,
-  content: string,
-): Note | null {
-  const timestamp = now();
-  const result = db
-    .prepare(
-      `UPDATE notes SET content = ?, updated_at = ?
-       WHERE id = ? AND deleted_at IS NULL`,
-    )
-    .run(content, timestamp, id);
-  if (result.changes === 0) return null;
-  return getNote(db, id);
-}
-
-export function renameNote(
-  db: DatabaseSync,
-  id: string,
-  title: string,
-): Note | null {
-  const timestamp = now();
-  const result = db
-    .prepare(
-      `UPDATE notes SET title = ?, updated_at = ?
-       WHERE id = ? AND deleted_at IS NULL`,
-    )
-    .run(title, timestamp, id);
-  if (result.changes === 0) return null;
-  return getNote(db, id);
-}
-
-export function deleteNote(db: DatabaseSync, id: string): void {
-  const timestamp = now();
-  db.prepare(
-    `UPDATE notes SET deleted_at = ?, updated_at = ?
-     WHERE id = ? AND deleted_at IS NULL`,
-  ).run(timestamp, timestamp, id);
-}
-
 // ---------------------------------------------------------------------------
 // Trash (soft-deleted notes with optional purge marker)
 // ---------------------------------------------------------------------------
@@ -346,100 +184,12 @@ export function listTrashedNotes(db: DatabaseSync): TrashedNote[] {
   }));
 }
 
-/** ゴミ箱から復元: `deleted_at` を NULL に戻す。
- *  すでに purged 済み、または存在しない場合は null。 */
-export function restoreNote(db: DatabaseSync, id: string): Note | null {
-  const timestamp = now();
-  const result = db
-    .prepare(
-      `UPDATE notes SET deleted_at = NULL, updated_at = ?
-       WHERE id = ? AND deleted_at IS NOT NULL AND purged_at IS NULL`,
-    )
-    .run(timestamp, id);
-  if (result.changes === 0) return null;
-  return getNote(db, id);
-}
-
-/**
- * 完全削除（purge）: `purged_at = now` を立て、一覧から即座に除外する。
- * ローカルには行を残し（物理削除はしない）、紐づく note_tags も
- * まとめて purged にする（孤児化防止）。
- * 対象外（存在しない / ゴミ箱にない / すでに purged）なら false。
- */
-export function purgeNote(db: DatabaseSync, id: string): boolean {
-  const timestamp = now();
-  const result = db
-    .prepare(
-      `UPDATE notes SET purged_at = ?, updated_at = ?
-       WHERE id = ? AND deleted_at IS NOT NULL AND purged_at IS NULL`,
-    )
-    .run(timestamp, timestamp, id);
-  if (result.changes === 0) return false;
-
-  const links = db
-    .prepare(
-      `SELECT id FROM note_tags
-       WHERE note_id = ? AND purged_at IS NULL`,
-    )
-    .all(id) as unknown as { id: string }[];
-  for (const link of links) {
-    db.prepare(
-      `UPDATE note_tags SET purged_at = ?, updated_at = ? WHERE id = ?`,
-    ).run(timestamp, timestamp, link.id);
-  }
-  return true;
-}
-
-/** ゴミ箱を空にする: 全ゴミノートを purge し、purge に成功した件数を返す。 */
-export function purgeAllTrashed(db: DatabaseSync): number {
-  const trashed = listTrashedNotes(db);
-  let purged = 0;
-  for (const note of trashed) {
-    if (purgeNote(db, note.id)) purged += 1;
-  }
-  return purged;
-}
-
-/**
- * 自動 purge: `deleted_at` が retention 日数（既定 30 日）を超えたゴミノートを
- * purge する。不正値（0 以下 / 非数値）は既定値へ落とす。purge 件数を返す。
- */
-export function sweepExpiredTrash(
-  db: DatabaseSync,
-  retentionDays: number = DEFAULT_TRASH_RETENTION_DAYS,
-): number {
-  const days =
-    Number.isFinite(retentionDays) && retentionDays > 0
-      ? Math.round(retentionDays)
-      : DEFAULT_TRASH_RETENTION_DAYS;
-  const cutoff = now() - days * 24 * 60 * 60 * 1000;
-  const rows = db
-    .prepare(
-      `SELECT id FROM notes
-       WHERE deleted_at IS NOT NULL AND purged_at IS NULL AND deleted_at <= ?`,
-    )
-    .all(cutoff) as unknown as { id: string }[];
-  let purged = 0;
-  for (const row of rows) {
-    if (purgeNote(db, row.id)) purged += 1;
-  }
-  return purged;
-}
-
 // ---------------------------------------------------------------------------
 // Daily notes (folder "daily" at root, notes titled YYYY-MM-DD)
 // ---------------------------------------------------------------------------
 
 const DAILY_FOLDER_NAME = 'daily';
 const DAILY_TITLE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function ensureDailyFolder(db: DatabaseSync): Folder {
-  const existing = listFolders(db).find(
-    (f) => f.name === DAILY_FOLDER_NAME && f.parentId === null,
-  );
-  if (existing) return existing;
-  return createFolder(db, { name: DAILY_FOLDER_NAME, parentId: null });
-}
 
 export function listDailyNotes(db: DatabaseSync): string[] {
   const daily = listFolders(db).find(
@@ -450,22 +200,6 @@ export function listDailyNotes(db: DatabaseSync): string[] {
     .map((n) => n.title)
     .filter((title) => DAILY_TITLE_RE.test(title))
     .sort();
-}
-
-/** Return the daily note for `dateStr` (YYYY-MM-DD), creating it if missing. */
-export function getOrCreateDailyNote(
-  db: DatabaseSync,
-  dateStr: string,
-): { note: Note; created: boolean } {
-  const daily = ensureDailyFolder(db);
-  const existing = listNotes(db, daily.id).find((n) => n.title === dateStr);
-  if (existing) return { note: existing, created: false };
-  const note = createNote(db, {
-    title: dateStr,
-    folderId: daily.id,
-    content: `# ${dateStr}\n\n`,
-  });
-  return { note, created: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -638,23 +372,6 @@ export interface Tag {
   updatedAt: number;
 }
 
-export interface NoteTag {
-  id: string;
-  noteId: string;
-  tagId: string;
-  createdAt: number;
-  updatedAt: number;
-}
-
-/** Composite id derived from the pair, so it is stable across devices. */
-const noteTagId = (noteId: string, tagId: string): string =>
-  `${noteId}:${tagId}`;
-
-/** Trim and collapse inner whitespace. Case is kept for display. */
-function normalizeTagName(name: string): string {
-  return name.trim().replace(/\s+/gu, ' ');
-}
-
 export function listTags(db: DatabaseSync): Tag[] {
   const rows = db
     .prepare(
@@ -664,98 +381,6 @@ export function listTags(db: DatabaseSync): Tag[] {
     )
     .all() as unknown as TagRow[];
   return rows.map(toTag);
-}
-
-export function getTag(db: DatabaseSync, id: string): Tag | null {
-  const row = db
-    .prepare(
-      `SELECT id, name, created_at, updated_at
-       FROM tags WHERE id = ? AND deleted_at IS NULL`,
-    )
-    .get(id) as unknown as TagRow | undefined;
-  return row ? toTag(row) : null;
-}
-
-/**
- * Create a tag, or return the existing one when a tag with the same name
- * (case-insensitive) is already active. Never raises a duplicate error.
- */
-export function createTag(db: DatabaseSync, name: string): Tag {
-  const normalized = normalizeTagName(name);
-  if (!normalized) throw new Error('tag name must not be empty');
-
-  const existing = db
-    .prepare(
-      `SELECT id, name, created_at, updated_at
-       FROM tags WHERE name = ? COLLATE NOCASE AND deleted_at IS NULL
-       ORDER BY created_at LIMIT 1`,
-    )
-    .get(normalized) as unknown as TagRow | undefined;
-  if (existing) return toTag(existing);
-
-  const id = newId();
-  const timestamp = now();
-  db.prepare(
-    `INSERT INTO tags (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`,
-  ).run(id, normalized, timestamp, timestamp);
-  return { id, name: normalized, createdAt: timestamp, updatedAt: timestamp };
-}
-
-/**
- * Rename a tag. Returns null when the tag is gone (or soft-deleted) and also
- * when another live tag already uses the name, so the UI can refuse the edit
- * instead of silently creating two tags that differ only by id.
- */
-export function renameTag(
-  db: DatabaseSync,
-  id: string,
-  name: string,
-): Tag | null {
-  const normalized = normalizeTagName(name);
-  if (!normalized) throw new Error('tag name must not be empty');
-
-  const conflict = db
-    .prepare(
-      `SELECT id FROM tags
-       WHERE name = ? COLLATE NOCASE AND deleted_at IS NULL AND id != ?
-       LIMIT 1`,
-    )
-    .get(normalized, id) as unknown as { id: string } | undefined;
-  if (conflict) return null;
-
-  const timestamp = now();
-  const result = db
-    .prepare(
-      `UPDATE tags SET name = ?, updated_at = ?
-       WHERE id = ? AND deleted_at IS NULL`,
-    )
-    .run(normalized, timestamp, id);
-  if (result.changes === 0) return null;
-  return getTag(db, id);
-}
-
-/**
- * Soft-delete a tag and detach it from every note (notes themselves survive).
- * Both the tag and each detached link are tombstoned so the change propagates.
- */
-export function deleteTag(db: DatabaseSync, id: string): void {
-  const timestamp = now();
-  const result = db
-    .prepare(
-      `UPDATE tags SET deleted_at = ?, updated_at = ?
-       WHERE id = ? AND deleted_at IS NULL`,
-    )
-    .run(timestamp, timestamp, id);
-  if (result.changes === 0) return;
-
-  const links = db
-    .prepare(`SELECT id FROM note_tags WHERE tag_id = ? AND deleted_at IS NULL`)
-    .all(id) as unknown as { id: string }[];
-  for (const link of links) {
-    db.prepare(
-      `UPDATE note_tags SET deleted_at = ?, updated_at = ? WHERE id = ?`,
-    ).run(timestamp, timestamp, link.id);
-  }
 }
 
 /** Active tags assigned to `noteId`, ordered by name (case-insensitive). */
@@ -770,51 +395,6 @@ export function getNoteTags(db: DatabaseSync, noteId: string): Tag[] {
     )
     .all(noteId) as unknown as TagRow[];
   return rows.map(toTag);
-}
-
-/**
- * Replace the tag set of a note. Adds the missing links and tombstones the
- * removed ones; unknown or already-deleted tag ids are ignored.
- * Returns the resulting tag set.
- */
-export function setNoteTags(
-  db: DatabaseSync,
-  noteId: string,
-  tagIds: string[],
-): Tag[] {
-  const timestamp = now();
-  const wanted = new Set<string>();
-  for (const tagId of tagIds) {
-    if (getTag(db, tagId)) wanted.add(tagId);
-  }
-
-  const current = db
-    .prepare(
-      `SELECT id, note_id, tag_id, created_at, updated_at
-       FROM note_tags WHERE note_id = ? AND deleted_at IS NULL`,
-    )
-    .all(noteId) as unknown as NoteTagRow[];
-
-  for (const row of current) {
-    if (wanted.has(row.tag_id)) continue;
-    db.prepare(
-      `UPDATE note_tags SET deleted_at = ?, updated_at = ? WHERE id = ?`,
-    ).run(timestamp, timestamp, row.id);
-  }
-
-  const active = new Set(current.map((row) => row.tag_id));
-  for (const tagId of wanted) {
-    if (active.has(tagId)) continue;
-    const id = noteTagId(noteId, tagId);
-    db.prepare(
-      `INSERT INTO note_tags (id, note_id, tag_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET
-         deleted_at = NULL, updated_at = excluded.updated_at`,
-    ).run(id, noteId, tagId, timestamp, timestamp);
-  }
-
-  return getNoteTags(db, noteId);
 }
 
 /** Notes carrying any of `tagIds` (OR semantics). Empty input yields none. */
