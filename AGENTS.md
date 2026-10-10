@@ -10,7 +10,7 @@
 ## Development Commands
 
 - **Install**: `pnpm install`
-- **Dev**: `pnpm run dev` (Turbo; or `pnpm --filter @note-app/desktop dev` / `pnpm --filter @note-app/backend dev`)
+- **Dev**: `pnpm run dev` (Turbo; or `pnpm --filter @note-app/desktop dev`)
 - **Build**: `pnpm run build`
 - **Format**: `pnpm run format`
 - **Format:Check**: `pnpm run format:check`
