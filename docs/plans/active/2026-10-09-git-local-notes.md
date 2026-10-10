@@ -94,6 +94,8 @@ Critical forks（ユーザーとの対話で確定。すべて收敛的な選択
 
 - **Slice 3（schema v5）**: `outbox` / `sync_meta` の DROP は M4（クラウド層削除）へ延期。`repositories.ts` の全 mutator が `enqueueChange` で outbox を書くため、M2 完了前に落とすと実行時エラーになる。v5 は `notes.rel_path`（UNIQUE 索引）の追加のみ。
 - **Slice 5（移行）**: `migrate.ts` は「既存 SQLite → vault 書き出し」に専念し、`vault.path` の設定保存は M2（設定 slice）、初回 `git init` は M3（git slice）に分離。移行は frontmatter `id` の存在で冪等化するため「移行済み」フラグを必要としない。
+- **Slice 14（死にコード掃除）**: 当初計画は M4 の最後に軽く扱う想定だったが、`repositories.ts` の write 系 mutator（folder/note/trash/daily/tag）が M2 で全員 vault-repository へ置き換わったため、まとめて削除した（`importMarkdownDirectory` は vault-import が後任）。テストは raw SQL シードで読み取り API のみを検証する形へ書き換え。
+- **テスト安定化（slice 13 の直前に追加）**: macOS FSEvents の配信遅延と auto-commit の git プロセス競合で watcher / vault-service テストが断続的に落ちたため、タイムアウト引き上げ・pre-watch イベントの drain・一時ディレクトリ削除リトライで安定化（`898c419` / `534379f`）。
 
 ## Acceptance criteria
 
@@ -174,16 +176,21 @@ Critical forks（ユーザーとの対話で確定。すべて收敛的な選択
 
 ## Open questions
 
-- 自動コミットメッセージの最終フォーマット（`note(save): <title>` でよいか、ノート作成/削除をどう表すか）— M3 実装時に確定
+- ~~自動コミットメッセージの最終フォーマット~~ → 確定済み: `chore: autosave <YYYY-MM-DD HH:mm:ss>`（repo の Conventional Commits ガードに適合）
 - vault 選択 UI の細部（フォルダ作成の有無、複数 vault の将来対応、初期パスの既定値）
-- git 未検出時に表示する UI の形（トースト / 設定内バッジ）
-- 既に他のノートアプリ（Obsidian 等）が使っている vault と共存する場合の `.obsidian/` 等の無視方針（`.gitignore` 自動追記の要否）
+- git 未検出時に表示する UI の形（トースト / 設定内バッジ）— 未実装（git が無いホストでは起動時にプローブするのみ）
+- 既に他のノートアプリ（Obsidian 等）が使っている vault と共存する場合の `.obsidian/` 等の無視方針（`.gitignore` 自動追記の要否）— v1 対象外のまま
 
 ## Progress checklist
 
 - [x] Plan reviewed（critical forks 6 件をユーザー確認済み）
 - [x] Branch created（`feat/migrate-local` / worktree: `/Users/masaki/orca/workspaces/note-app-desktop/feat-migrate-local`）
 - [x] Implementation started（M1: slice 1 `vault/frontmatter.ts` = `0e6353c`）
+- [x] M1 vault 層完了（frontmatter `0e6353c` / vault-store `f0b06c6` / schema v5 `8d10351` / vault-index `0514120` / migrate `3fd7783`）
+- [x] M2 保存経路切替完了（note/folder/tag/daily mutator の vault 移行、watcher、vault-service、vault-import、SettingsModal vault 選択、`vault:changed` IPC）
+- [x] M3 自動コミット完了（`vault/git.ts` + vault-service のデバウンス auto-commit）
+- [x] M4 クラウド層削除完了（`apps/backend/`・`packages/sync-contract/`・`main/sync/`・`main/auth/`・AccountMenu/AuthModal・`auth:*`/`sync:*` IPC・better-auth 依存・schema v6 DROP outbox/sync_meta = `5a14925`）
+- [x] 死にコード掃除完了（repositories.ts の write 系 mutator と `importMarkdownDirectory` を削除 = `1cafa81`）
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
