@@ -18,7 +18,7 @@
 
 .preview h1,
 .preview h2 {
-  border-bottom: 1px solid var(--app-border-strong);
+  border-bottom: 1px solid var(--app-border);
 }
 
 .preview h1 {
@@ -97,7 +97,7 @@
   font-size: 85%;
   line-height: 1.45;
   background-color: var(--app-syntax-code-block-bg);
-  border-radius: 6px;
+  border-radius: 8px;
   margin-bottom: 16px;
   /* CodeBlock コンポーネントは <pre> 内を React 要素で置き換えるため、
      Tailwind preflight の mono フォントより優先させてここで指定する */
@@ -137,12 +137,12 @@
 .preview table th,
 .preview table td {
   padding: 6px 13px;
-  border: 1px solid var(--app-border-strong);
+  border: 1px solid var(--app-border);
 }
 
 .preview table tr {
   background-color: var(--app-editor-bg);
-  border-top: 1px solid var(--app-border-strong);
+  border-top: 1px solid var(--app-border);
 }
 
 .preview table tr:nth-child(2n) {
@@ -164,7 +164,7 @@
   height: 0.25em;
   padding: 0;
   margin: 24px 0;
-  background-color: var(--app-border-strong);
+  background-color: var(--app-border);
   border: 0;
 }
 

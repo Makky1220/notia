@@ -8,10 +8,14 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: ButtonSize;
 };
 
+const baseStyles =
+  'inline-flex cursor-pointer items-center justify-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-app-accent disabled:cursor-not-allowed disabled:opacity-50';
+
 const variantStyles: Record<ButtonVariant, string> = {
-  primary: 'bg-app-accent-active text-app-accent-fg hover:bg-app-accent-hover',
+  primary:
+    'bg-app-accent text-app-accent-fg hover:bg-app-accent-hover active:bg-app-accent-active',
   secondary:
-    'bg-app-selection text-app-text-secondary hover:bg-app-hover-strong hover:text-app-text-primary',
+    'bg-app-surface text-app-text-secondary hover:bg-app-surface-hover hover:text-app-text-primary',
   danger: 'bg-app-danger text-white hover:opacity-90',
   icon: 'text-app-text-muted hover:bg-app-surface-hover hover:text-app-text-secondary',
   ghost: 'text-app-text-muted hover:text-app-text-secondary',
@@ -32,7 +36,7 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
-      className={`inline-flex cursor-pointer items-center justify-center transition-colors disabled:opacity-50 ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
+      className={`${baseStyles} ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
       {...props}
     >
       {children}

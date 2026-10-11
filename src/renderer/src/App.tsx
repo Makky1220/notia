@@ -50,6 +50,18 @@ interface DailyNoteEntry {
 
 const DAILY_TITLE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Sidebar resize bounds (px). Width is session-only and not persisted. */
+const SIDEBAR_MIN_WIDTH = 200;
+const SIDEBAR_MAX_WIDTH = 420;
+const SIDEBAR_DEFAULT_WIDTH = 256;
+
+function clampSidebarWidth(width: number): number {
+  return Math.min(
+    SIDEBAR_MAX_WIDTH,
+    Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)),
+  );
+}
+
 function collectDailyNotes(tree: TreeItem[]): DailyNoteEntry[] {
   const dailyRoot = tree.find(
     (node) =>
@@ -84,6 +96,7 @@ function findDailyFolderId(tree: TreeItem[]): string | null {
 
 function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('file');
   const [viewMode, setViewMode] = useState<ViewMode>('editor');
   const [tree, setTree] = useState<TreeItem[]>([]);
@@ -140,6 +153,14 @@ function App() {
     () => resolveKeymap(keymapOverrides),
     [keymapOverrides],
   );
+
+  const handleSidebarWidthChange = useCallback((width: number) => {
+    setSidebarWidth(clampSidebarWidth(width));
+  }, []);
+
+  const handleSidebarWidthReset = useCallback(() => {
+    setSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
+  }, []);
 
   const activeTab = openTabs.find((t) => t.id === activeTabId) ?? null;
   const selectedNote: NoteMeta | null =
@@ -758,6 +779,9 @@ function App() {
       <NoteSidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
+        width={sidebarWidth}
+        onWidthChange={handleSidebarWidthChange}
+        onWidthReset={handleSidebarWidthReset}
         sidebarTab={sidebarTab}
         onSidebarTabChange={setSidebarTab}
         tree={tree}
@@ -849,8 +873,8 @@ function App() {
         onChooseVault={handleChooseVault}
       />
       {vaultReady && vaultPath === null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="w-[min(480px,92vw)] rounded-lg border border-app-border-strong bg-app-window p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="w-[min(480px,92vw)] rounded-xl border border-app-border bg-app-window p-6 shadow-[var(--app-shadow-lg)]">
             <h2 className="text-base font-semibold text-app-text-primary">
               Choose a vault folder
             </h2>

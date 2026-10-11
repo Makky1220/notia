@@ -35,6 +35,9 @@ type Story = StoryObj<typeof meta>;
 const baseArgs = {
   isOpen: true,
   onClose: fn(),
+  width: 256,
+  onWidthChange: fn(),
+  onWidthReset: fn(),
   tree: mockFolderTree,
   selectedNote: mockSelectedNote,
   onSelectNote: fn(),

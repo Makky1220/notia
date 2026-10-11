@@ -46,6 +46,15 @@ Electron 製の Markdown ノートアプリ。ノートはユーザーが選ん�
 - v1 以前の SQLite ノート（旧クラウド同期時代の `notes.db`）は、初回 vault 選択時に**自動で vault へ書き出し**されます（frontmatter の `id` / `tags` / `deleted` を保持）。書き出し後は vault の `.md` が正
 - サイドバー下部のインポートボタンから既存 Markdown フォルダを vault へ取り込むこともできます（`importMarkdownIntoVault`）。エクスポート（`exportMarkdownDirectory`）は DB インデックスから Markdown を書き出す補助機能として残っています
 
+## UI / Theme
+
+- レイアウトは macOS ネイティブ風（角丸・ハイラインの区切り線・システムフォント準拠）。ウィンドウ上部のタブバーとサイドバー上部は連続したドラッグ領域で、macOS のトラフィックライトと整合します。起動直後の白フラッシュを避けるため `BrowserWindow` に `backgroundColor` を設定しています
+- サイドバーは右端のハンドルをドラッグしてリサイズできます（200–420px にクランプ、ハンドルをダブルクリックで既定 256px に戻る）。幅はセッション内の React state のみで、設定には永続化しません
+- テーマは `plugins/theme-defaults/` の `default-dark` / `default-light` が macOS のシステム配色（systemBlue など）を持ちます。他の同梱テーマ（nord / kanagawa×3 / solarized / one-dark）の配色は変更していません
+- テーマトークンは `--app-*` CSS 変数として定義し、`src/renderer/src/index.css` の `@theme` ブロックで Tailwind の `bg-app-*` / `text-app-*` / `border-app-*` / `ring-app-*` ユーティリティに対応付けています（`@theme` を外すとこれらのユーティリティが生成されません）。新トークンは `:root` で既存トークンを `var()` 参照するため、未対応テーマでも自動的にフォールバックします
+- 主なトークン: `--app-window` / `--app-bg` / `--app-surface` / `--app-sidebar` / `--app-border` / `--app-text-*` / `--app-accent*` / `--app-selection` / `--app-editor-*` / `--app-syntax-*`
+- UI コンポーネントは Storybook で確認できます（`pnpm run storybook` / ビルドは `pnpm run build-storybook`）
+
 ## Development commands
 
 - **Install**: `pnpm install`

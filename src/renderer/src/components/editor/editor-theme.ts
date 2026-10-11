@@ -52,11 +52,12 @@ export const codeEditorTheme = EditorView.theme({
     },
   },
   '.cm-tooltip.cm-tooltip-autocomplete': {
-    border: '1px solid var(--app-border-strong)',
-    borderRadius: '6px',
+    border: '1px solid var(--app-border)',
+    borderRadius: '8px',
     backgroundColor: 'var(--app-surface)',
     color: 'var(--app-text-primary)',
     overflow: 'hidden',
+    boxShadow: 'var(--app-shadow-lg)',
   },
   '.cm-tooltip.cm-tooltip-autocomplete > ul': {
     fontFamily: 'var(--app-font-ui)',

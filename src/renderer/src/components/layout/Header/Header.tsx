@@ -33,11 +33,11 @@ export const Header = ({
   return (
     <header
       style={{ WebkitAppRegion: 'drag' } as any}
-      className="flex h-9 shrink-0 items-center border-b border-app-border bg-app-base select-none"
+      className="flex h-9 shrink-0 items-center gap-1 border-b border-app-border bg-app-base pr-2 select-none"
     >
       <div
         style={{ WebkitAppRegion: 'no-drag' } as any}
-        className={`flex w-10 items-center justify-center shrink-0 ${
+        className={`flex shrink-0 items-center justify-center pl-2 ${
           !isOpen && isMac ? 'ml-18' : ''
         }`}
       >
@@ -47,20 +47,20 @@ export const Header = ({
       </div>
       <div
         style={{ WebkitAppRegion: 'no-drag' } as any}
-        className="flex min-w-0 flex-1 items-center overflow-x-auto"
+        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1"
       >
         {tabs.map((tab) => (
           <div
             key={tab.id}
             onClick={() => onSelectTab(tab.id)}
-            className={`group flex shrink-0 cursor-pointer items-center gap-1.5 border-r border-app-border px-3 py-1.5 text-xs transition-colors ${
+            className={`group flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors ${
               tab.id === activeTabId
-                ? 'bg-app-bg text-app-text-primary'
-                : 'text-app-text-muted hover:bg-app-surface-hover hover:text-app-text-secondary'
+                ? 'bg-app-surface text-app-text-primary shadow-[var(--app-shadow-sm)]'
+                : 'text-app-text-secondary hover:bg-app-surface-hover hover:text-app-text-primary'
             }`}
           >
-            <FileText size={14} className="shrink-0 text-app-accent" />
-            <span className="truncate max-w-32">
+            <FileText size={13} className="shrink-0 text-app-accent" />
+            <span className="max-w-32 truncate">
               {displayNoteTitle(tab.note?.title)}
             </span>
             <button
@@ -68,9 +68,10 @@ export const Header = ({
                 e.stopPropagation();
                 onCloseTab(tab.id);
               }}
-              className="ml-1 rounded p-1 opacity-0 transition-opacity hover:bg-app-hover-strong group-hover:opacity-100"
+              aria-label="Close tab"
+              className="ml-0.5 rounded p-0.5 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-app-surface-hover"
             >
-              <X size={14} />
+              <X size={13} />
             </button>
           </div>
         ))}

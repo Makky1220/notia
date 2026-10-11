@@ -62,11 +62,11 @@ export const SettingsModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="flex h-[92vh] w-[min(1100px,94vw)] flex-col overflow-hidden rounded-lg border border-app-border-strong bg-app-window shadow-xl"
+        className="flex h-[92vh] w-[min(1100px,94vw)] flex-col overflow-hidden rounded-xl border border-app-border bg-app-window shadow-[var(--app-shadow-lg)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-app-border px-4 py-3">
