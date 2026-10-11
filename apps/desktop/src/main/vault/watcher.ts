@@ -69,6 +69,12 @@ export function startVaultWatcher(
 
   let watcher: fs.FSWatcher;
   try {
+    // `fs.watch` only throws synchronously for a missing root on platforms
+    // with a native recursive watcher (macOS FSEvents). On Linux the
+    // recursive watch is set up asynchronously and reports ENOENT later, so
+    // stat the root first to fail here with the clear message below on every
+    // platform instead of surfacing a delayed error event.
+    fs.statSync(rootAbs);
     watcher = fs.watch(rootAbs, { recursive: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
