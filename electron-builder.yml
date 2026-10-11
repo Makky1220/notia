@@ -2,13 +2,23 @@ appId: com.note-app.app
 productName: note-app
 directories:
   buildResources: build
+# The app directory is the repository root, so harness/repo metadata must be
+# excluded explicitly. Patterns are negations: electron-builder prepends `**/*`.
 files:
   - '!**/.vscode/*'
+  - '!**/.DS_Store'
   - '!src/*'
+  - '!public/*'
+  - '!.storybook/*'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+  - '!vitest.config.{js,ts,mjs,cjs}'
+  - '!electron-builder.yml'
+  - '!{docs,packs,scripts,tests,worktrees,coverage,storybook-static}/*'
+  - '!{.claude,.harness,.agents,.codex,.kilo,.github,.ralph}/*'
+  - '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md,AGENTS.md,CLAUDE.md,ralph.toml,.gitallowed,.gitignore,.oxfmtrc.json,.oxlintrc.json}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!debug-storybook.log'
 asarUnpack:
   - resources/**
 afterSign: build/notarize.js

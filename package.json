@@ -76,8 +76,7 @@
   "packageManager": "pnpm@10.17.0",
   "pnpm": {
     "onlyBuiltDependencies": [
-      "esbuild",
-      "workerd"
+      "esbuild"
     ],
     "ignoredBuiltDependencies": [
       "electron-winstaller"

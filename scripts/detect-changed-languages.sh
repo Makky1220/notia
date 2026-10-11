@@ -238,13 +238,24 @@ has_name_in_dir() {
   [ -n "$marker" ]
 }
 
+# A directory is an npm/TS project root only when its package.json is a real
+# manifest (declares scripts/dependencies/devDependencies). This mirrors the
+# content check in packs/languages/typescript/verify.sh so that data-only
+# package.json files (e.g. renderer plugin/theme manifests) are not mistaken
+# for project roots; never let the two drift apart.
+is_npm_manifest() {
+  dir="$1"
+  [ -f "$dir/package.json" ] &&
+    grep -qE '"(scripts|dependencies|devDependencies)"[[:space:]]*:' "$dir/package.json" 2>/dev/null
+}
+
 has_project_marker() {
   lang="$1"
   dir="$2"
 
   case "$lang" in
     typescript)
-      [ -f "$dir/package.json" ] ||
+      is_npm_manifest "$dir" ||
         [ -f "$dir/package-lock.json" ] ||
         [ -f "$dir/pnpm-lock.yaml" ] ||
         [ -f "$dir/yarn.lock" ] ||

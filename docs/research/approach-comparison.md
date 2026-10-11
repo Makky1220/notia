@@ -66,3 +66,13 @@ Electron アプリを `apps/desktop`、Cloudflare Worker を `apps/backend`、�
 - `packages/keymap` の `@note-app/keymap` import は `#shared/keymap` に置き換わる。エイリアスは electron-vite（main/preload/renderer）・vitest・`.storybook/main.ts`・各 tsconfig の `paths` に登録する。
 - lockfile を再生成したため、`latest` / `^` 指定の依存が小幅に繰り上がった（例: electron-vite 6.0.0-beta.4 → beta.8、vite 8.1.5 → 8.3.4）。
 - `AGENTS.md` の `turborepo-agent-rules` マネージドブロックは turbo 削除に伴い除去した。
+
+### レビュー反映（cross-review 後）
+
+独立レビュー（`docs/reports/cross-review-2026-10-11-single-package.md`）の所見を反映した。
+
+1. `electron-builder.yml` の `files` に repo メタの除外を追加した。app dir がリポジトリ直下になったため、既存の否定パターンだけでは `docs/` `packs/` `scripts/` `tests/` `.claude/` `.harness/` などが同梱対象になっていた。`out/` と `resources/` は従来どおり同梱する。
+2. `scripts/detect-changed-languages.sh` の `has_project_marker`（typescript 判定）を `packs/languages/typescript/verify.sh` と同じ「`scripts` / `dependencies` / `devDependencies` を持つ package.json のみを root と見なす」内容判定に揃えた。非対称のままだと、テーマ plugin manifest だけの変更で nearest root が plugin dir になり、verifier が「root なし」で silent skip していた。揃えた結果 nearest root はリポジトリ直下 `.` に上がる。
+3. ルート `package.json` の `pnpm.onlyBuiltDependencies` から死んだ `workerd`（Cloudflare Workers 由来、依存削除済み）を削除した。旧 `pnpm-workspace.yaml` にあったビルド許可の根拠はここに一本化される（残る `esbuild` は vite が必要）。
+4. `docs/plans/active/2026-09-29-untitled-note-title-focus.md` の `apps/desktop/` パス 19 箇所をフラット化後の `src/` に更新し、`apps/backend` への参照を削除した。
+5. `#shared` エイリアスの配線ドリフトを防ぐため、`src/shared/alias-wiring.test.ts` を追加した（electron-vite / vitest / Storybook / tsconfig.node / tsconfig.web の 5 設定が `#shared` を登録していることを検証）。
