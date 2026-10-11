@@ -2,7 +2,7 @@
 
 - 記録日: 2026-09-29
 - 発見元: `/work`（`feat/untitled-note-title-focus` の Tab バー表示テスト作成時）
-- 対象: `apps/desktop/.storybook/preview.tsx`
+- 対象: `.storybook/preview.tsx`
 - 影響範囲: **PR 固有ではない。`main` 時点で `Header.stories.tsx` の 3 story が red。**
 - 本 PR の対応: **しない**（無題ノート機能のスコープ外。harness / story 基盤の担当）
 
@@ -14,7 +14,7 @@ Storybook には Electron の preload が入らないため、`window.getUser` �
 **render 中に `TypeError` を出して落ちる**。
 
 ```sh
-pnpm --filter @note-app/desktop exec vitest run --project storybook \
+pnpm exec vitest run --project storybook \
   src/renderer/src/components/layout/Header/Header.stories.tsx
 ```
 

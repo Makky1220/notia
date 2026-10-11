@@ -12,7 +12,14 @@ const dirname =
     ? __dirname
     : path.dirname(fileURLToPath(import.meta.url));
 
+const alias = {
+  '#renderer': path.resolve(dirname, 'src/renderer/src'),
+  '#preload': path.resolve(dirname, 'src/preload'),
+  '#shared': path.resolve(dirname, 'src/shared'),
+};
+
 export default defineConfig({
+  resolve: { alias },
   test: {
     projects: [
       {
@@ -32,12 +39,7 @@ export default defineConfig({
       },
       {
         extends: true,
-        resolve: {
-          alias: {
-            '#renderer': path.resolve(dirname, 'src/renderer/src'),
-            '#preload': path.resolve(dirname, 'src/preload'),
-          },
-        },
+        resolve: { alias },
         test: {
           name: 'unit',
           environment: 'node',

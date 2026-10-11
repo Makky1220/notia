@@ -25,7 +25,7 @@ import {
   type TrashedNote,
   type TreeItem,
 } from '#preload/index.d';
-import { resolveKeymap } from '@note-app/keymap';
+import { resolveKeymap } from '#shared/keymap';
 import { type EditorView } from '@codemirror/view';
 
 import { useKeymapDispatcher } from './hooks/useKeymapDispatcher';

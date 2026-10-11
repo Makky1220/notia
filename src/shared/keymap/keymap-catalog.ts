@@ -2,7 +2,7 @@
  * Shared keymap action catalog.
  *
  * Consumed by the main process (settings sanitization) and the renderer
- * (settings UI, dispatchers) via `@note-app/keymap`. Contains no runtime
+ * (settings UI, dispatchers) via `#shared/keymap`. Contains no runtime
  * imports so it stays bundle-agnostic.
  */
 
@@ -15,7 +15,7 @@ export interface KeymapAction {
   label: string;
   /** Whether the action is dispatched app-wide or by the editor. */
   scope: KeymapScope;
-  /** Default combo string in canonical form (see `@note-app/keymap`). */
+  /** Default combo string in canonical form (see `#shared/keymap`). */
   defaultCombo: string;
 }
 

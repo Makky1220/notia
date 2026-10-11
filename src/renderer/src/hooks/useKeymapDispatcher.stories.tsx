@@ -4,7 +4,7 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 import { userEvent } from 'vitest/browser';
 
 import { useKeymapDispatcher } from './useKeymapDispatcher';
-import { DEFAULT_KEYMAPS, KEYMAP_ACTIONS } from '@note-app/keymap';
+import { DEFAULT_KEYMAPS, KEYMAP_ACTIONS } from '#shared/keymap';
 
 /**
  * Local harness: renders an input + a "fired" readout and wires the catalog

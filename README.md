@@ -49,8 +49,7 @@ Electron 製の Markdown ノートアプリ。ノートはユーザーが選ん�
 ## Development commands
 
 - **Install**: `pnpm install`
-- **Dev**: `pnpm run dev` (Turbo)
-- **Dev (filter)**: `pnpm --filter @note-app/desktop dev`
+- **Dev**: `pnpm run dev`
 - **Build**: `pnpm run build`
 - **Format**: `pnpm run format`
 - **Format:Check**: `pnpm run format:check`
@@ -79,11 +78,11 @@ rules all still describe this loop.
 
 ## Architecture
 
-pnpm + Turbo monorepo (`apps/*`, `packages/*`）。
+単一パッケージ構成（pnpm workspace / Turbo は使わない）。Electron アプリ本体と、main / renderer 双方から使うキーマップ純関数を 1 つの package.json に同居させ、キーマップは `#shared/keymap` エイリアスで参照する。
 
-- `apps/desktop/src/main/db/` — SQLite（スキーマ / 読み取り専用インデックスリポジトリ）
-- `apps/desktop/src/main/vault/` — vault 層の本体（frontmatter パーサ、`.md` 読み書き、インデックス再構築、ファイルウォッチ、vault サービス、system git `git.ts`、移行・インポート）
-- `apps/desktop/src/main/import-export.ts` — インデックス → Markdown 書き出し（補助）
-- `apps/desktop/src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
-- `apps/desktop/src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / TrashList / SettingsModal / vault 選択 UI）
-- `packages/keymap/` — キーマップ純関数（`@note-app/keymap`）
+- `src/main/db/` — SQLite（スキーマ / 読み取り専用インデックスリポジトリ）
+- `src/main/vault/` — vault 層の本体（frontmatter パーサ、`.md` 読み書き、インデックス再構築、ファイルウォッチ、vault サービス、system git `git.ts`、移行・インポート）
+- `src/main/import-export.ts` — インデックス → Markdown 書き出し（補助）
+- `src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
+- `src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / TrashList / SettingsModal / vault 選択 UI）
+- `src/shared/keymap/` — キーマップ純関数（`#shared/keymap`）

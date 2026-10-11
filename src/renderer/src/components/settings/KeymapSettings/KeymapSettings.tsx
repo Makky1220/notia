@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { DEFAULT_KEYMAPS, KEYMAP_ACTIONS } from '@note-app/keymap';
+import { DEFAULT_KEYMAPS, KEYMAP_ACTIONS } from '#shared/keymap';
 import {
   comboFromEvent,
   formatCombo,
   parseCombo,
   resolveKeymap,
-} from '@note-app/keymap';
+} from '#shared/keymap';
 import { Button } from '../../ui/Button';
 
 interface Props {

@@ -27,6 +27,8 @@ find_project_roots() {
   find . \
     \( -type d \( \
       -name .git -o \
+      -name .claude -o \
+      -name .harness -o \
       -name node_modules -o \
       -name .pnpm-store -o \
       -name .yarn -o \
@@ -35,7 +37,8 @@ find_project_roots() {
       -name .next -o \
       -name coverage -o \
       -name dist -o \
-      -name build \
+      -name build -o \
+      -name out \
     \) -prune \) -o \
     -type f \( \
       -name package.json -o \
@@ -46,7 +49,20 @@ find_project_roots() {
       -name 'tsconfig.*.json' \
     \) -print 2>/dev/null |
     while IFS= read -r marker; do
-      dirname "$marker"
+      case "${marker##*/}" in
+        package.json)
+          # Only treat a package.json as an npm project marker when it declares
+          # scripts or dependencies. Content manifests (for example the theme
+          # plugin package.json files under src/renderer/src/plugins) carry
+          # neither and must not become verification roots.
+          if grep -qE '"(scripts|dependencies|devDependencies)"[[:space:]]*:' "$marker" 2>/dev/null; then
+            dirname "$marker"
+          fi
+          ;;
+        *)
+          dirname "$marker"
+          ;;
+      esac
     done |
     sort -u
 }

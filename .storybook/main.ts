@@ -34,6 +34,10 @@ const config: StorybookConfig = {
         find: '#preload',
         replacement: path.resolve(dirname, '../src/preload'),
       },
+      {
+        find: '#shared',
+        replacement: path.resolve(dirname, '../src/shared'),
+      },
     ];
 
     return config;

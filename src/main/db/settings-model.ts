@@ -1,5 +1,5 @@
-import { normalizeCombo } from '@note-app/keymap';
-import { KEYMAP_ACTION_IDS } from '@note-app/keymap';
+import { normalizeCombo } from '#shared/keymap';
+import { KEYMAP_ACTION_IDS } from '#shared/keymap';
 
 export interface FontSettings {
   ui: string;

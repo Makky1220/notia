@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { KEYMAP_ACTIONS } from '@note-app/keymap';
-import { matchesCombo, parseCombo } from '@note-app/keymap';
+import { KEYMAP_ACTIONS } from '#shared/keymap';
+import { matchesCombo, parseCombo } from '#shared/keymap';
 
 interface UseKeymapDispatcherOptions {
   bindings: Record<string, string>;
