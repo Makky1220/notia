@@ -126,7 +126,7 @@ export const MarkdownToolbar = ({
     active ? 'bg-app-info/20 text-app-info' : '';
 
   return (
-    <div className="flex shrink-0 items-center gap-0.5 border-b border-app-border bg-app-surface-hover px-4 py-1.5">
+    <div className="flex shrink-0 items-center gap-0.5 border-b border-app-border bg-app-base px-4 py-1.5">
       {basicTools.map((tool) => (
         <ToolbarButtonComponent
           key={tool.tooltip}

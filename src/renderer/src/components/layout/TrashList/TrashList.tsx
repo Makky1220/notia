@@ -21,7 +21,7 @@ export const TrashList = ({ notes, onRestore, onPurge, onPurgeAll }: Props) => {
   return (
     <div className="flex min-h-full flex-col">
       <div className="sticky top-0 z-10 bg-app-sidebar">
-        <div className="flex items-center justify-between gap-2 border-b border-app-border-strong px-2 py-2">
+        <div className="flex items-center justify-between gap-2 border-b border-app-border px-2 py-2">
           <span className="truncate text-[10px] text-app-text-muted">
             {notes.length} trashed
           </span>

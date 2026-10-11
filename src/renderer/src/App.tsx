@@ -873,8 +873,8 @@ function App() {
         onChooseVault={handleChooseVault}
       />
       {vaultReady && vaultPath === null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="w-[min(480px,92vw)] rounded-lg border border-app-border-strong bg-app-window p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="w-[min(480px,92vw)] rounded-xl border border-app-border bg-app-window p-6 shadow-[var(--app-shadow-lg)]">
             <h2 className="text-base font-semibold text-app-text-primary">
               Choose a vault folder
             </h2>

@@ -161,7 +161,7 @@ export const TagList = ({
   return (
     <div className="flex min-h-full flex-col">
       <div className="sticky top-0 z-10 bg-app-sidebar">
-        <div className="flex items-center gap-1 border-b border-app-border-strong px-2 py-2">
+        <div className="flex items-center gap-1 border-b border-app-border px-2 py-2">
           <input
             type="text"
             value={newTagName}

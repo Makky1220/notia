@@ -279,7 +279,7 @@ export const MarkdownEditor = ({
 
   return (
     <div className="flex h-full w-full flex-col bg-app-bg">
-      <div className="flex shrink-0 items-center border-b border-app-border bg-app-surface-hover px-4 py-2">
+      <div className="flex shrink-0 items-center border-b border-app-border bg-app-bg px-4 py-2">
         <input
           ref={titleInputRef}
           type="text"
@@ -292,11 +292,11 @@ export const MarkdownEditor = ({
         />
       </div>
       {(assignedTags.length > 0 || tagOptions.length > 0) && (
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-app-border bg-app-surface px-4 py-1.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-app-border bg-app-bg px-4 py-1.5">
           {assignedTags.map((tag) => (
             <span
               key={tag.id}
-              className="flex max-w-[12rem] items-center gap-1 rounded-full border border-app-border-strong bg-app-surface-hover px-2 py-0.5 text-xs text-app-text-secondary"
+              className="flex max-w-[12rem] items-center gap-1 rounded-full border border-app-border bg-app-surface px-2 py-0.5 text-xs text-app-text-secondary"
             >
               <TagIcon size={11} className="shrink-0 text-app-accent" />
               <span className="truncate">{tag.name}</span>
