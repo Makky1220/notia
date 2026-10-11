@@ -7,6 +7,7 @@
 - Related issue: N/A
 - Type: feat
 - Branch: feat/untitled-note-title-focus
+- Layout note: 2026-10-11 に pnpm workspace / Turbo を廃止し単一パッケージ化した（`apps/desktop/*` → リポジトリ直下）。以下のパスはフラット化後の配置に更新済み。`Verification result` 節の「4 packages」等は当時の実行記録である。
 
 ## Objective
 
@@ -29,23 +30,23 @@
 ## Assumptions
 
 - タイトル未入力のノートがソート先頭に来る（`localeCompare` で `''` が最小）のは許容する。
-- 空タイトルは DB / sync 側で不正な値ではない。desktop schema は `title TEXT NOT NULL`、backend schema は `title text().notNull().default('')`（`apps/backend/src/db/schema.ts:91`）で、いずれも空文字を許容する。
+- 空タイトルは DB 側で不正な値ではない。schema は `title TEXT NOT NULL` で空文字を許容する。（クラウド同期層と `apps/backend` は 2026-10-11 の単一パッケージ化より前に削除済み。）
 - フォーカスは新規ノート作成操作に限定する。既存の無題ノートを開くだけの操作ではフォーカスを奪わない。
 
 ## Affected areas
 
-| File                                                                                        | 変更内容                                                                     |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `apps/desktop/src/main/index.ts:55`                                                         | 既定タイトルを `''` に変更                                                   |
-| `apps/desktop/src/renderer/src/lib/note-title.ts`                                           | 新規。`displayNoteTitle` / `UNTITLED_LABEL`                                  |
-| `apps/desktop/src/renderer/src/lib/note-title.test.ts`                                      | 新規。unit テスト                                                            |
-| `apps/desktop/src/renderer/src/components/layout/TreeItem/TreeItem.tsx:170`                 | `node.name` を `displayNoteTitle` 経由にする                                 |
-| `apps/desktop/src/renderer/src/components/layout/Header/Header.tsx:63`                      | `tab.note?.title` を `displayNoteTitle` 経由にする                           |
-| `apps/desktop/src/renderer/src/components/layout/NoteSidebar/NoteSidebar.tsx:269,298`       | タグフィルタ一覧と検索結果を `displayNoteTitle` 経由にする                   |
-| `apps/desktop/src/renderer/src/components/editor/MarkdownEditor/MarkdownEditor.tsx`         | `titleFocusRequest` prop、`titleInputRef`、フォーカス effect、input の `ref` |
-| `apps/desktop/src/renderer/src/App.tsx:116,304-308,757-782`                                 | `titleFocusRequest` state、`handleCreateNote` での increment、prop 配線      |
-| `apps/desktop/src/renderer/src/components/editor/MarkdownEditor/MarkdownEditor.stories.tsx` | フォーカス動作の play テスト追加                                             |
-| `apps/desktop/src/main/db/repositories.test.ts`                                             | 空タイトル round-trip の回帰テスト追加                                       |
+| File                                                                           | 変更内容                                                                     |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `src/main/index.ts:55`                                                         | 既定タイトルを `''` に変更                                                   |
+| `src/renderer/src/lib/note-title.ts`                                           | 新規。`displayNoteTitle` / `UNTITLED_LABEL`                                  |
+| `src/renderer/src/lib/note-title.test.ts`                                      | 新規。unit テスト                                                            |
+| `src/renderer/src/components/layout/TreeItem/TreeItem.tsx:170`                 | `node.name` を `displayNoteTitle` 経由にする                                 |
+| `src/renderer/src/components/layout/Header/Header.tsx:63`                      | `tab.note?.title` を `displayNoteTitle` 経由にする                           |
+| `src/renderer/src/components/layout/NoteSidebar/NoteSidebar.tsx:269,298`       | タグフィルタ一覧と検索結果を `displayNoteTitle` 経由にする                   |
+| `src/renderer/src/components/editor/MarkdownEditor/MarkdownEditor.tsx`         | `titleFocusRequest` prop、`titleInputRef`、フォーカス effect、input の `ref` |
+| `src/renderer/src/App.tsx:116,304-308,757-782`                                 | `titleFocusRequest` state、`handleCreateNote` での increment、prop 配線      |
+| `src/renderer/src/components/editor/MarkdownEditor/MarkdownEditor.stories.tsx` | フォーカス動作の play テスト追加                                             |
+| `src/main/db/repositories.test.ts`                                             | 空タイトル round-trip の回帰テスト追加                                       |
 
 ## Design decisions
 
@@ -82,7 +83,7 @@ Critical forks: None（すべてユーザー確認済み、または既存パタ
 - Spec compliance criteria to confirm: 上記 Acceptance criteria 全部
 - Documentation drift to check:
   - `README.md` と `docs/architecture/data-model.md` に「新規ノートは `note <timestamp>` で命名される」旨の記述があれば更新する
-  - `apps/desktop/src/preload/index.d.ts:143` の `createNote` 型ドキュメント
+  - `src/preload/index.d.ts:143` の `createNote` 型ドキュメント
 - Evidence to capture: `scripts/run-verify.sh` の出力（`docs/evidence/verify-*.log`）
 
 ## Test plan
@@ -97,7 +98,7 @@ Critical forks: None（すべてユーザー確認済み、または既存パタ
   - 同一ノートの再フォーカス → 連番ガードにより 1 回だけ
   - タイトルが空白のみ（`'   '`）→ `displayNoteTitle` が `Untitled` を返す
   - プレースホルダ表示: `MarkdownEditor` のタイトル input は既存の `placeholder="Note title"` が空タイトル時に出る
-- Evidence to capture: `pnpm test` と `pnpm --filter @note-app/desktop exec vitest run --project storybook` の出力
+- Evidence to capture: `pnpm test` と `pnpm exec vitest run --project storybook` の出力
 
 ## Risks and mitigations
 
@@ -120,16 +121,16 @@ Critical forks: None（すべてユーザー確認済み、または既存パタ
 
 変更点:
 
-| File                                                                                | 変更                                                                                              |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `apps/desktop/src/main/index.ts`                                                    | `input?.title?.trim()                                                                             |     | \`note ${Date.now()}\``を`?? ''` に変更 |
-| `apps/desktop/src/renderer/src/lib/note-title.ts`                                   | 新規。`UNTITLED_LABEL` と `displayNoteTitle`                                                      |
-| `apps/desktop/src/renderer/src/lib/note-title.test.ts`                              | 新規。unit 5 ケース                                                                               |
-| `apps/desktop/src/renderer/src/components/editor/MarkdownEditor/MarkdownEditor.tsx` | `titleFocusRequest` prop、`titleInputRef`、`lastTitleFocusRef`、フォーカス effect、input の `ref` |
-| `apps/desktop/src/renderer/src/App.tsx`                                             | `titleFocusRequest` state、`handleCreateNote` 末尾で increment、prop 配線                         |
-| `apps/desktop/src/renderer/src/components/layout/TreeItem/TreeItem.tsx`             | note ブランチの `node.name`                                                                       |
-| `apps/desktop/src/renderer/src/components/layout/Header/Header.tsx`                 | `tab.note?.title`                                                                                 |
-| `apps/desktop/src/renderer/src/components/layout/NoteSidebar/NoteSidebar.tsx`       | タグ一覧と検索結果の `title`                                                                      |
+| File                                                                   | 変更                                                                                              |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `src/main/index.ts`                                                    | `input?.title?.trim()                                                                             |     | \`note ${Date.now()}\``を`?? ''` に変更 |
+| `src/renderer/src/lib/note-title.ts`                                   | 新規。`UNTITLED_LABEL` と `displayNoteTitle`                                                      |
+| `src/renderer/src/lib/note-title.test.ts`                              | 新規。unit 5 ケース                                                                               |
+| `src/renderer/src/components/editor/MarkdownEditor/MarkdownEditor.tsx` | `titleFocusRequest` prop、`titleInputRef`、`lastTitleFocusRef`、フォーカス effect、input の `ref` |
+| `src/renderer/src/App.tsx`                                             | `titleFocusRequest` state、`handleCreateNote` 末尾で increment、prop 配線                         |
+| `src/renderer/src/components/layout/TreeItem/TreeItem.tsx`             | note ブランチの `node.name`                                                                       |
+| `src/renderer/src/components/layout/Header/Header.tsx`                 | `tab.note?.title`                                                                                 |
+| `src/renderer/src/components/layout/NoteSidebar/NoteSidebar.tsx`       | タグ一覧と検索結果の `title`                                                                      |
 
 設計上の補足（計画時に未確定だった点）:
 

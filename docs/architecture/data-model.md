@@ -7,7 +7,7 @@
 1. **ソース・オブ・トゥルース = vault 内の `.md` ファイル**（ユーザーが選んだフォルダ）
 2. **派生インデックス = ローカル SQLite**（`app.getPath('userData')/notes.db`、WAL モード）
 
-正はそれぞれ `apps/desktop/src/main/vault/`（frontmatter / vault-store / vault-index / vault-repository）と `apps/desktop/src/main/db/`（schema / repositories）です。記載時点で SQLite スキーマは `SCHEMA_VERSION = 6`（= `PRAGMA user_version = 6`）。SQLite 側は検索・一覧・設定キャッシュに使い、**DB を消しても vault から再構築できます**。
+正はそれぞれ `src/main/vault/`（frontmatter / vault-store / vault-index / vault-repository）と `src/main/db/`（schema / repositories）です。記載時点で SQLite スキーマは `SCHEMA_VERSION = 6`（= `PRAGMA user_version = 6`）。SQLite 側は検索・一覧・設定キャッシュに使い、**DB を消しても vault から再構築できます**。
 
 時刻はすべて Epoch ミリ秒の INTEGER です。
 
