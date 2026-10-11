@@ -1,10 +1,19 @@
 import * as fs from 'node:fs/promises';
+import * as nodeFs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { startVaultWatcher, type VaultWatcher } from './watcher';
+
+// `fs.watch` is wrapped so a single test can simulate Linux, where the
+// recursive watch starts asynchronously and does not throw for a missing
+// root. All other calls delegate to the real implementation.
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return { ...actual, watch: vi.fn(actual.watch) };
+});
 
 // macOS FSEvents delivery can lag when the whole suite runs in parallel (other
 // vault tests spawn `git` processes), so allow generous time for events to
@@ -198,8 +207,34 @@ describe('startVaultWatcher', () => {
 
   it('rethrows a clear error when the recursive watch cannot start', () => {
     const missing = path.join(root, 'does-not-exist');
+    // A missing root must fail synchronously on every platform (Linux
+    // sets up the recursive watch asynchronously), so this guards the
+    // explicit root stat in `startVaultWatcher`.
     expect(() => startVaultWatcher(missing, { onChange: () => {} })).toThrow(
       /recursive filesystem watcher/,
     );
+    // The message must name the offending root so the failure is debuggable.
+    expect(() => startVaultWatcher(missing, { onChange: () => {} })).toThrow(
+      missing,
+    );
+  });
+
+  it('fails synchronously for a missing root even when the platform watcher starts asynchronously', () => {
+    const missing = path.join(root, 'does-not-exist');
+    // Linux sets the recursive watch up asynchronously, so `fs.watch` does
+    // not throw for a missing root there; simulate that to prove the root
+    // check, not `fs.watch`, is what fails synchronously.
+    const fakeWatcher = {
+      on: () => fakeWatcher,
+      close: () => {},
+    } as unknown as nodeFs.FSWatcher;
+    vi.mocked(nodeFs.watch).mockReturnValueOnce(fakeWatcher);
+    try {
+      expect(() => startVaultWatcher(missing, { onChange: () => {} })).toThrow(
+        /recursive filesystem watcher/,
+      );
+    } finally {
+      vi.mocked(nodeFs.watch).mockClear();
+    }
   });
 });
