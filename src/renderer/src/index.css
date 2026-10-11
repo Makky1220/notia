@@ -1,48 +1,52 @@
 @import 'tailwindcss';
 
 /*
- * Static fallback for the default theme (default-dark).
- * Plugin styles are injected at runtime; these values prevent a flash
- * of unstyled content before that happens.
+ * Static fallback for the default theme.
+ * Plugin styles are injected at runtime as `[data-theme='<id>']` variable sets;
+ * these `:root` values prevent a flash of unstyled content before that happens.
+ *
+ * The `@theme` block below is the bridge between the runtime `--app-*` variables
+ * and Tailwind's color tokens. Without it, `bg-app-*` / `text-app-*` /
+ * `border-app-*` / `ring-app-*` utilities are never generated.
  */
 :root {
-  --app-window: #1e1e22;
-  --app-base: #17171a;
-  --app-bg: #1e1e22;
-  --app-surface: #232327;
-  --app-surface-hover: #2a2a30;
-  --app-hover: #26262b;
-  --app-hover-strong: #323238;
+  --app-window: #0d0d12;
+  --app-base: #141418;
+  --app-bg: #0d0d12;
+  --app-surface: #141418;
+  --app-surface-hover: #1a1a21;
+  --app-hover: #1e1e26;
+  --app-hover-strong: #25252e;
   --app-selection: #2f3d52;
-  --app-border: #2a2a30;
-  --app-border-strong: #3a3a42;
-  --app-sidebar: #17171a;
+  --app-border: #2a2a38;
+  --app-border-strong: #3a3a4a;
+  --app-sidebar: #141418;
 
-  --app-text-primary: #d4d4d8;
-  --app-text-secondary: #9ca3af;
-  --app-text-muted: #6b7280;
+  --app-text-primary: #e8e8ec;
+  --app-text-secondary: #787888;
+  --app-text-muted: #6b6b7a;
 
   --app-accent: #4a9eff;
   --app-accent-hover: #6bb0ff;
   --app-accent-active: #3b8ae6;
   --app-accent-fg: #ffffff;
 
-  --app-success: #4ade80;
-  --app-success-bg: #3fb950;
-  --app-success-bg-hover: #35a044;
+  --app-success: #22c55e;
+  --app-success-bg: #16a34a;
+  --app-success-bg-hover: #15803d;
   --app-danger: #f87171;
   --app-warning: #fbbf24;
-  --app-info: #58a6ff;
+  --app-info: #3b82f6;
 
-  --app-editor-bg: #1e1e22;
-  --app-editor-active-line: #26262b;
-  --app-editor-selection: #2f3d52;
+  --app-editor-bg: #0d0d12;
+  --app-editor-active-line: #1a1a24;
+  --app-editor-selection: #252f40;
   --app-editor-cursor: #4a9eff;
 
-  --app-diff-add-bg: rgba(74, 222, 128, 0.15);
+  --app-diff-add-bg: rgba(34, 197, 94, 0.15);
   --app-diff-del-bg: rgba(248, 113, 113, 0.15);
 
-  --app-syntax-comment: #7a7a85;
+  --app-syntax-comment: #787888;
   --app-syntax-keyword: #c678dd;
   --app-syntax-string: #98c379;
   --app-syntax-number: #d19a66;
@@ -56,9 +60,17 @@
   --app-syntax-tag: #e06c75;
   --app-syntax-punct: #a8a8b3;
   --app-syntax-link: #61afef;
-  --app-syntax-inline-code-bg: #2a2a30;
+  --app-syntax-inline-code-bg: #1a1a24;
   --app-syntax-inline-code-fg: #e06c75;
-  --app-syntax-code-block-bg: #17171a;
+  --app-syntax-code-block-bg: #0d0d12;
+
+  /* UI depth and dimension */
+  --app-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+  --app-shadow-md:
+    0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+  --app-shadow-lg:
+    0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+  --app-inset: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 @layer base {

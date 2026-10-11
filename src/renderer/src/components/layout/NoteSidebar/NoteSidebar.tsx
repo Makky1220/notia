@@ -287,7 +287,7 @@ export const NoteSidebar = ({
                       key={note.id}
                       type="button"
                       onClick={() => onSelectNote(noteMetaToTreeItem(note))}
-                      className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-app-text-muted transition-colors hover:bg-app-hover hover:text-app-text-secondary"
+                      className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-app-surface-hover hover:text-app-text-secondary"
                     >
                       <FileText size={12} className="shrink-0" />
                       <span className="truncate">
@@ -319,7 +319,7 @@ export const NoteSidebar = ({
                           updatedAt: 0,
                         })
                       }
-                      className="flex w-full min-w-0 flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left text-sm text-app-text-muted transition-colors hover:bg-app-hover hover:text-app-text-secondary"
+                      className="flex w-full min-w-0 flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-app-surface-hover hover:text-app-text-secondary"
                     >
                       <span className="w-full truncate">
                         {displayNoteTitle(result.title)}
