@@ -239,6 +239,9 @@ function createWindow(): void {
     show: false,
     autoHideMenuBar: true,
     resizable: true,
+    // Matches the default dark window color so the first paint does not flash
+    // white before the renderer applies the theme.
+    backgroundColor: '#1e1e1e',
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.mjs'),

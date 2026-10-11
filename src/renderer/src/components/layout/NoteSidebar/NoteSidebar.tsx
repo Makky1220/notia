@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import {
   Folder,
   Calendar,
@@ -45,6 +45,11 @@ function noteMetaToTreeItem(note: NoteMeta): TreeItem {
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  /** Current sidebar width in px (session-only). */
+  width: number;
+  onWidthChange: (width: number) => void;
+  /** Reset width to the default (double-click on the resize handle). */
+  onWidthReset: () => void;
   sidebarTab: 'file' | 'calendar' | 'tags' | 'trash';
   onSidebarTabChange: (tab: 'file' | 'calendar' | 'tags' | 'trash') => void;
   tree: TreeItem[];
@@ -86,6 +91,9 @@ interface Props {
 export const NoteSidebar = ({
   isOpen,
   onClose,
+  width,
+  onWidthChange,
+  onWidthReset,
   sidebarTab,
   onSidebarTabChange,
   tree,
@@ -130,6 +138,27 @@ export const NoteSidebar = ({
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const isSearching = searchQuery.trim().length > 0;
 
+  const resizeStartRef = useRef<{ x: number; width: number } | null>(null);
+
+  const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    resizeStartRef.current = { x: e.clientX, width };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleResizePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = resizeStartRef.current;
+    if (!start) return;
+    onWidthChange(start.width + (e.clientX - start.x));
+  };
+
+  const handleResizePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    resizeStartRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
   const handleContextMenu = (e: React.MouseEvent, node: TreeItem) => {
     setContextMenu({ position: { x: e.clientX, y: e.clientY }, node });
   };
@@ -143,15 +172,18 @@ export const NoteSidebar = ({
         />
       )}
       <aside
+        style={{ '--sidebar-width': `${width}px` } as React.CSSProperties}
         className={`fixed inset-y-0 left-0 z-50 flex transform flex-col bg-app-sidebar text-app-text-primary transition-all duration-300 ease-in-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         } md:relative md:inset-y-0 md:mt-0 md:translate-x-0 md:transform-none ${
-          isOpen ? 'md:w-64' : 'md:w-0 md:overflow-hidden'
+          isOpen
+            ? 'md:w-[var(--sidebar-width)] md:border-r md:border-app-border'
+            : 'md:w-0 md:overflow-hidden'
         }`}
       >
         <div
           style={{ WebkitAppRegion: 'drag' } as any}
-          className="flex h-10 min-w-[16rem] shrink-0 cursor-default items-center px-4"
+          className="flex h-9 min-w-[var(--sidebar-width)] shrink-0 cursor-default items-center px-4"
         >
           <div
             style={{ WebkitAppRegion: 'no-drag' } as any}
@@ -210,7 +242,7 @@ export const NoteSidebar = ({
 
         {sidebarTab === 'file' && (
           <>
-            <div className="flex min-w-[16rem] items-center gap-1 border-b border-app-border-strong px-2 py-2">
+            <div className="flex min-w-[var(--sidebar-width)] items-center gap-1 border-b border-app-border px-2 py-2">
               <div className="relative min-w-0 flex-1">
                 <Search
                   size={13}
@@ -265,7 +297,7 @@ export const NoteSidebar = ({
               </Button>
             </div>
 
-            <div className="min-w-[16rem] flex-1 overflow-y-auto px-2 py-1">
+            <div className="min-w-[var(--sidebar-width)] flex-1 overflow-y-auto px-2 py-1">
               {isTagFiltering ? (
                 <>
                   <div className="sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 rounded-md bg-app-sidebar px-2 py-1.5 text-[10px] text-app-text-muted">
@@ -371,7 +403,7 @@ export const NoteSidebar = ({
         )}
 
         {sidebarTab === 'calendar' && (
-          <div className="min-w-[16rem] flex-1 overflow-y-auto">
+          <div className="min-w-[var(--sidebar-width)] flex-1 overflow-y-auto">
             <DailyCalendar
               dailyNotes={dailyNotes}
               onSelectNote={onCalendarSelectNote}
@@ -381,7 +413,7 @@ export const NoteSidebar = ({
         )}
 
         {sidebarTab === 'tags' && (
-          <div className="min-w-[16rem] flex-1 overflow-y-auto">
+          <div className="min-w-[var(--sidebar-width)] flex-1 overflow-y-auto">
             <TagList
               tags={tags}
               selectedTagIds={selectedTagIds}
@@ -395,7 +427,7 @@ export const NoteSidebar = ({
         )}
 
         {sidebarTab === 'trash' && (
-          <div className="min-w-[16rem] flex-1 overflow-y-auto">
+          <div className="min-w-[var(--sidebar-width)] flex-1 overflow-y-auto">
             <TrashList
               notes={trashedNotes}
               onRestore={onRestoreTrash}
@@ -405,7 +437,7 @@ export const NoteSidebar = ({
           </div>
         )}
 
-        <div className="min-w-[16rem] shrink-0 border-t border-app-border-strong px-2 py-2">
+        <div className="min-w-[var(--sidebar-width)] shrink-0 border-t border-app-border px-2 py-2">
           <div className="flex items-center gap-1">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 px-1 text-[10px] text-app-text-muted">
               <FileText size={12} className="shrink-0" />
@@ -456,6 +488,20 @@ export const NoteSidebar = ({
               },
             ]}
             onClose={() => setContextMenu(null)}
+          />
+        )}
+
+        {isOpen && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            title="Drag to resize, double-click to reset"
+            onPointerDown={handleResizePointerDown}
+            onPointerMove={handleResizePointerMove}
+            onPointerUp={handleResizePointerUp}
+            onDoubleClick={onWidthReset}
+            className="absolute inset-y-0 right-0 z-20 hidden w-1 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-app-accent/40 md:block"
           />
         )}
       </aside>
