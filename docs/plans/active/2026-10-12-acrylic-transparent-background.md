@@ -53,21 +53,23 @@ macOS の vibrancy / Windows の acrylic（すりガラス）で半透明にす�
 
 ## Affected areas
 
-| File                                                                   | 変更内容                                                           |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `src/main/db/settings-model.ts`                                        | `AppearanceSettings` / 既定値 / `mergeAppearanceSettings`          |
-| `src/main/db/settings-model.test.ts`                                   | appearance のマージ / ブール強制テスト                             |
-| `src/main/window-backdrop.ts`                                          | プラットフォーム → 材質の純ロジック（新規）                        |
-| `src/main/window-backdrop.test.ts`                                     | 上記のテスト（新規）                                               |
-| `src/main/index.ts`                                                    | 構築時の材質 + 条件付き `backgroundColor`、`settings:set` で適用   |
-| `src/preload/index.ts`                                                 | `api.platform` 公開                                                |
-| `src/preload/index.d.ts`                                               | `AppSettings.appearance` / `api.platform` 型                       |
-| `src/renderer/src/plugins/runtime.ts`                                  | 半透明トークン生成 + `applyTransparentBackground`                  |
-| `src/renderer/src/plugins/runtime.test.ts`                             | 半透明 CSS 生成テスト（新規）                                      |
-| `src/renderer/src/App.tsx`                                             | 透過 state・bootstrap・永続化 effect・`data-transparent` 反映      |
-| `src/renderer/src/components/settings/SettingsModal/SettingsModal.tsx` | Appearance セクションのトグル                                      |
-| `.../SettingsModal.stories.tsx`                                        | 透過ストーリー追加                                                 |
-| `README.md`                                                            | UI / Theme 節に透過背景の説明を追記                                |
+| File                                                                   | 変更内容                                                         |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `src/main/db/settings-model.ts`                                        | `AppearanceSettings` / 既定値 / `mergeAppearanceSettings`        |
+| `src/main/db/settings-model.test.ts`                                   | appearance のマージ / ブール強制テスト                           |
+| `src/main/window-backdrop.ts`                                          | プラットフォーム → 材質の純ロジック（新規）                      |
+| `src/main/window-backdrop.test.ts`                                     | 上記のテスト（新規）                                             |
+| `src/main/index.ts`                                                    | 構築時の材質 + 条件付き `backgroundColor`、`settings:set` で適用 |
+| `src/preload/index.ts`                                                 | `api.platform` 公開                                              |
+| `src/preload/index.d.ts`                                               | `AppSettings.appearance` / `api.platform` 型                     |
+| `src/renderer/src/plugins/runtime.ts`                                  | 半透明トークン生成 + `applyTransparentBackground`                |
+| `src/renderer/src/plugins/runtime.test.ts`                             | 半透明 CSS 生成テスト（新規）                                    |
+| `src/renderer/src/App.tsx`                                             | 透過 state・bootstrap・永続化 effect・`data-transparent` 反映    |
+| `src/renderer/src/components/editor/editor-theme.ts`                   | 行番号ガターを透明化（二重合成の解消）                           |
+| `src/renderer/src/components/editor/Editor/Editor.stories.tsx`         | ガター透明の回帰ストーリー                                       |
+| `src/renderer/src/components/settings/SettingsModal/SettingsModal.tsx` | Appearance セクションのトグル                                    |
+| `.../SettingsModal.stories.tsx`                                        | 透過ストーリー追加                                               |
+| `README.md`                                                            | UI / Theme 節に透過背景の説明を追記                              |
 
 ## Design decisions
 
@@ -80,6 +82,10 @@ macOS の vibrancy / Windows の acrylic（すりガラス）で半透明にす�
 - **alpha**: 可読性重視の段階的値。ダークはクローム 55% / 面 72%、ライトは
   より高め（68% / 80%）。文字色・ボーダーは不透明のまま。
 - **実装方式**: `transparent: true` は使わず材質 API + WebContents 自動透過に乗る。
+- **エディタのガター**: CodeMirror の行番号ガター（`.cm-gutters`）は自前の背景を
+  持たせず `transparent` にする。背景を持たせると `.cm-editor` の背景（同じ
+  `--app-editor-bg`）と二重合成され、透過時に行番号の帯だけ不透明に見える。
+  不透明時は下の `.cm-editor` が同色なので見た目は変わらない。
 - Critical forks: None（ユーザー確認済み）。
 
 ## Acceptance criteria
@@ -160,8 +166,9 @@ macOS の vibrancy / Windows の acrylic（すりガラス）で半透明にす�
 - `pnpm run typecheck` 成功。
 - `pnpm run lint` exit 0（既存 warning のみ、新規 error なし）。
 - `pnpm run test` = 20 files / 253 tests すべて成功（+1 file / +16 tests）。
-- Storybook プロジェクト（`SettingsModal.stories.tsx`）= 7 tests 成功
-  （Playwright headless chromium を導入して実行）。
+- Storybook プロジェクト = `SettingsModal.stories.tsx` 7 tests + `Editor.stories.tsx`
+  5 tests 成功（Playwright headless chromium を導入して実行）。`Editor` の
+  `TransparentGutter` がガター透明の回帰を担保する。
 - `pnpm run build`（electron-vite）exit 0。
 - 変更ファイルのみ `oxfmt` 適用済み（`format:check` の既存未整形
   docs 4 件 + `useCodeMirror.ts` は本変更対象外の既存 debt）。
