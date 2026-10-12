@@ -98,3 +98,32 @@ export const EmojiCompletionNoMatch: Story = {
     expect(canvasElement.querySelector('.cm-tooltip-autocomplete')).toBeNull();
   },
 };
+
+export const TransparentGutter: Story = {
+  args: {
+    initialDoc: '# Hello Editor\n\n- item one\n- item two\n',
+    onChange: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    // 透過時、行番号ガターが自前の背景を塗ると .cm-editor の半透明背景と
+    // 二重合成され、行番号の帯だけ不透明に見える。ガターは透明のままにして
+    // エディタ本文と同じ 1 層だけを見せる。
+    document.documentElement.dataset.transparent = 'true';
+    try {
+      await waitFor(() => {
+        expect(canvasElement.querySelector('.cm-gutters')).not.toBeNull();
+      });
+
+      const gutter = canvasElement.querySelector('.cm-gutters') as HTMLElement;
+      const editor = canvasElement.querySelector('.cm-editor') as HTMLElement;
+
+      expect(getComputedStyle(gutter).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      // ガターの背後にはエディタ本体の半透明背景がある（穴ではない）
+      expect(getComputedStyle(editor).backgroundColor).not.toBe(
+        'rgba(0, 0, 0, 0)',
+      );
+    } finally {
+      delete document.documentElement.dataset.transparent;
+    }
+  },
+};
