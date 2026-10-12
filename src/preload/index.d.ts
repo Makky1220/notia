@@ -104,6 +104,10 @@ export interface SettingsVault {
   path: string | null;
 }
 
+export interface SettingsAppearance {
+  transparentBackground: boolean;
+}
+
 export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
@@ -111,12 +115,15 @@ export interface AppSettings {
   keymap: Record<string, string>;
   trash: SettingsTrash;
   vault: SettingsVault;
+  appearance: SettingsAppearance;
 }
 
 declare global {
   interface Window {
     electron: ElectronAPI;
     api: {
+      /** 実行中のプラットフォーム（UI の対応可否判定に使う）。 */
+      platform: NodeJS.Platform;
       readSettings: () => Promise<AppSettings>;
       updateSettings: (
         partial: Record<string, unknown>,

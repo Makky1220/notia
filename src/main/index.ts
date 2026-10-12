@@ -8,6 +8,11 @@ import { exportMarkdownDirectory } from './import-export';
 import * as vault from './vault/vault-repository';
 import { createVaultService } from './vault/vault-service';
 import { importMarkdownIntoVault } from './vault/vault-import';
+import {
+  applyWindowBackdrop,
+  backdropForPlatform,
+  FALLBACK_BACKGROUND,
+} from './window-backdrop';
 
 const db = getDatabase();
 const vaultService = createVaultService({
@@ -26,13 +31,40 @@ function vaultRoot(): string {
 }
 
 function createWindow(): void {
+  // 起動時に保存済みの透過設定を読み、初回描画から背景材質を反映する。
+  const backdrop = backdropForPlatform(
+    process.platform,
+    repo.getStoredSettings(db).appearance.transparentBackground,
+  );
+  // macOS vibrancy / Windows acrylic のいずれかが有効か。
+  const backdropEnabled =
+    backdrop.vibrancy !== null || backdrop.backgroundMaterial === 'acrylic';
+
   // ---- settings (synced app preferences, stored in SQLite) ----
   ipcMain.handle('settings:get', async () => {
     return repo.getStoredSettings(db);
   });
 
   ipcMain.handle('settings:set', async (_, partial: unknown) => {
-    return repo.storeSettings(db, (partial ?? {}) as Record<string, unknown>);
+    const stored = repo.storeSettings(
+      db,
+      (partial ?? {}) as Record<string, unknown>,
+    );
+    // 背景材質はウィンドウの native プロパティなので、設定変更時に適用する。
+    if (
+      typeof partial === 'object' &&
+      partial !== null &&
+      'appearance' in partial
+    ) {
+      for (const win of BrowserWindow.getAllWindows()) {
+        applyWindowBackdrop(
+          win,
+          process.platform,
+          stored.appearance.transparentBackground,
+        );
+      }
+    }
+    return stored;
   });
 
   // ---- tree / notes / folders ----
@@ -239,9 +271,20 @@ function createWindow(): void {
     show: false,
     autoHideMenuBar: true,
     resizable: true,
-    // Matches the default dark window color so the first paint does not flash
-    // white before the renderer applies the theme.
-    backgroundColor: '#1e1e1e',
+    // 透過オフ時のフォールバック。既定ダークのウィンドウ色にして初回描画の
+    // 白フラッシュを防ぐ。透過オン時はこの option を渡さない（Electron が
+    // WebContents 背景を透明化し、native 材質が背後に見える）。
+    ...(backdropEnabled ? {} : { backgroundColor: FALLBACK_BACKGROUND }),
+    // macOS vibrancy / Windows acrylic。設定で有効なときのみ（Linux では付かない）。
+    ...(backdrop.vibrancy
+      ? {
+          vibrancy: backdrop.vibrancy,
+          visualEffectState: backdrop.visualEffectState,
+        }
+      : {}),
+    ...(backdrop.backgroundMaterial === 'acrylic'
+      ? { backgroundMaterial: backdrop.backgroundMaterial }
+      : {}),
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.mjs'),

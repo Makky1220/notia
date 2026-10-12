@@ -3,6 +3,8 @@ import { electronAPI } from '@electron-toolkit/preload';
 
 // Custom APIs for renderer
 const api = {
+  /** 実行中のプラットフォーム（UI の対応可否判定に使う）。 */
+  platform: process.platform,
   readSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (partial: Record<string, unknown>) =>
     ipcRenderer.invoke('settings:set', partial),
