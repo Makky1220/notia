@@ -159,7 +159,7 @@ macOS の vibrancy / Windows の acrylic（すりガラス）で半透明にす�
 - [x] Review artifact created
 - [x] Verification artifact created
 - [x] Test artifact created
-- [ ] PR created
+- [x] PR created
 
 ## Verification result
 
