@@ -48,11 +48,12 @@ Electron 製の Markdown ノートアプリ。ノートはユーザーが選ん�
 
 ## UI / Theme
 
-- レイアウトは macOS ネイティブ風（角丸・ハイラインの区切り線・システムフォント準拠）。ウィンドウ上部のタブバーとサイドバー上部は連続したドラッグ領域で、macOS のトラフィックライトと整合します。起動直後の白フラッシュを避けるため `BrowserWindow` に `backgroundColor` を設定しています
+- レイアウトは macOS ネイティブ風（角丸・ハイラインの区切り線・システムフォント準拠）。ウィンドウ上部のタブバーとサイドバー上部は連続したドラッグ領域で、macOS のトラフィックライトと整合します。起動直後の白フラッシュを避けるため、透過オフ時のみ `BrowserWindow` に `backgroundColor`（既定ダーク色）を設定します（透過オン時は Electron が WebContents 背景を透明化するため指定しません）
 - サイドバーは右端のハンドルをドラッグしてリサイズできます（200–420px にクランプ、ハンドルをダブルクリックで既定 256px に戻る）。幅はセッション内の React state のみで、設定には永続化しません
 - テーマは `plugins/theme-defaults/` の `default-dark` / `default-light` が macOS のシステム配色（systemBlue など）を持ちます。他の同梱テーマ（nord / kanagawa×3 / solarized / one-dark）の配色は変更していません
 - テーマトークンは `--app-*` CSS 変数として定義し、`src/renderer/src/index.css` の `@theme` ブロックで Tailwind の `bg-app-*` / `text-app-*` / `border-app-*` / `ring-app-*` ユーティリティに対応付けています（`@theme` を外すとこれらのユーティリティが生成されません）。新トークンは `:root` で既存トークンを `var()` 参照するため、未対応テーマでも自動的にフォールバックします
 - 主なトークン: `--app-window` / `--app-bg` / `--app-surface` / `--app-sidebar` / `--app-border` / `--app-text-*` / `--app-accent*` / `--app-selection` / `--app-editor-*` / `--app-syntax-*`
+- **透過背景（Transparent background）**: 設定 → Appearance のトグルで、macOS は vibrancy（`under-window`）、Windows は acrylic（`backgroundMaterial: 'acrylic'`）を有効にします（Windows は 11 22H2+、Linux は非対応でトグル無効）。設定は `settings.appearance.transparentBackground` に保存され、実行時に `setVibrancy` / `setBackgroundMaterial` + `setBackgroundColor` で即時反映されます。レンダラー側は `<html data-transparent="true">` を付与するだけで、注入済みの `[data-theme][data-transparent='true']` ルールが各テーマの面トークン（`--app-window` / `--app-surface` / `--app-editor-bg` 等）を `color-mix(in srgb, <元の値> <alpha>, transparent)` で半透明化します。文字色・ボーダーは不透明のまま、可読性優先でクローム 55% / 面 72%、ライトテーマはより高め（68% / 80%）です
 - UI コンポーネントは Storybook で確認できます（`pnpm run storybook` / ビルドは `pnpm run build-storybook`）
 
 ## Development commands
