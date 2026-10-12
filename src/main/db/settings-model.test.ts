@@ -57,3 +57,35 @@ describe('mergeSettings vault', () => {
     expect(merged.keymap).toEqual({});
   });
 });
+
+describe('mergeSettings appearance', () => {
+  it('defaults transparentBackground to false', () => {
+    expect(DEFAULT_SETTINGS.appearance).toEqual({
+      transparentBackground: false,
+    });
+    expect(mergeSettings({}).appearance.transparentBackground).toBe(false);
+    expect(
+      mergeSettings({ appearance: {} }).appearance.transparentBackground,
+    ).toBe(false);
+  });
+
+  it('round-trips a true value', () => {
+    expect(
+      mergeSettings({ appearance: { transparentBackground: true } }).appearance
+        .transparentBackground,
+    ).toBe(true);
+  });
+
+  it('coerces non-boolean values to false', () => {
+    const rejected: unknown[] = ['true', 1, 0, null, undefined, {}, []];
+    for (const transparentBackground of rejected) {
+      expect(
+        mergeSettings({ appearance: { transparentBackground } }).appearance
+          .transparentBackground,
+      ).toBe(false);
+    }
+    expect(
+      mergeSettings({ appearance: 'on' }).appearance.transparentBackground,
+    ).toBe(false);
+  });
+});
