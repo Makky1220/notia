@@ -16,6 +16,11 @@ interface Props {
   onSelectTheme: (id: string) => void;
   fontSettings: FontSettings;
   onChangeFontSettings: (settings: FontSettings) => void;
+  /** 透過背景（macOS vibrancy / Windows acrylic）が有効か。 */
+  transparentBackground: boolean;
+  onChangeTransparentBackground: (enabled: boolean) => void;
+  /** 実行中のプラットフォーム（透過の対応可否判定に使う）。 */
+  platform: NodeJS.Platform;
   keymapOverrides?: Record<string, string>;
   onChangeKeymap?: (next: Record<string, string>) => void;
   onKeymapCaptureChange?: (capturing: boolean) => void;
@@ -35,6 +40,9 @@ export const SettingsModal = ({
   onSelectTheme,
   fontSettings,
   onChangeFontSettings,
+  transparentBackground,
+  onChangeTransparentBackground,
+  platform,
   keymapOverrides = {},
   onChangeKeymap = () => {},
   onKeymapCaptureChange = () => {},
@@ -43,6 +51,8 @@ export const SettingsModal = ({
   onChooseVault,
 }: Props) => {
   const [themes, setThemes] = useState(getEnabledThemes);
+  // 透過背景は macOS (vibrancy) と Windows (acrylic) のみ対応。
+  const transparencySupported = platform === 'darwin' || platform === 'win32';
   const uiMissingFamilies = useMemo(
     () => findMissingFontFamilies(fontSettings.ui),
     [fontSettings.ui],
@@ -152,6 +162,41 @@ export const SettingsModal = ({
             activeThemeId={themeId}
             onPluginsChanged={() => setThemes(getEnabledThemes())}
           />
+
+          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+            Appearance
+          </p>
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
+            <div className="min-w-0">
+              <p className="text-sm text-app-text-primary">
+                Transparent background
+              </p>
+              <p className="mt-0.5 text-xs text-app-text-muted">
+                {transparencySupported
+                  ? 'Blur the desktop behind the window (macOS vibrancy / Windows acrylic).'
+                  : 'Not supported on this platform.'}
+              </p>
+            </div>
+            <label
+              className={`flex shrink-0 items-center gap-1.5 ${
+                transparencySupported
+                  ? 'cursor-pointer'
+                  : 'cursor-not-allowed opacity-50'
+              }`}
+            >
+              <input
+                type="checkbox"
+                aria-label="Transparent background"
+                checked={transparentBackground}
+                disabled={!transparencySupported}
+                onChange={(e) =>
+                  onChangeTransparentBackground(e.target.checked)
+                }
+                className="h-3.5 w-3.5 accent-app-accent"
+              />
+              <span className="text-xs text-app-text-secondary">Enabled</span>
+            </label>
+          </div>
 
           <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
             Font

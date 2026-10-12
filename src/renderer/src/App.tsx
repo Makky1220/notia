@@ -12,6 +12,7 @@ import {
 } from './lib/fonts';
 import {
   applyTheme,
+  applyTransparentBackground,
   configurePluginPersistence,
   DEFAULT_THEME_ID,
   hydrateDisabledPlugins,
@@ -109,6 +110,7 @@ function App() {
   const [fontSettings, setFontSettings] = useState<FontSettings>(
     DEFAULT_FONT_SETTINGS,
   );
+  const [transparentBackground, setTransparentBackground] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -230,6 +232,7 @@ function App() {
     setThemeId(themeValid ? loaded.themeId : DEFAULT_THEME_ID);
     setFontSettings(loaded.fontSettings);
     setKeymapOverrides(loaded.keymap ?? {});
+    setTransparentBackground(loaded.appearance.transparentBackground);
     await refreshTree();
     // タグ取得が失敗しても例外を投げない（投げると下の catch がツリーを消してしまう）
     await refreshTags().catch(() => {
@@ -684,6 +687,15 @@ function App() {
   }, [keymapOverrides]);
 
   useEffect(() => {
+    applyTransparentBackground(transparentBackground);
+    if (settingsReadyRef.current && !syncedSettingsRef.current) {
+      void window.api.updateSettings({
+        appearance: { transparentBackground },
+      });
+    }
+  }, [transparentBackground]);
+
+  useEffect(() => {
     if (!syncedSettingsRef.current) return;
     // 上の永続化 effect が今回のコミットで走った後にフラグを解除する
     const timer = setTimeout(() => {
@@ -865,6 +877,9 @@ function App() {
         onSelectTheme={handleSelectTheme}
         fontSettings={fontSettings}
         onChangeFontSettings={setFontSettings}
+        transparentBackground={transparentBackground}
+        onChangeTransparentBackground={setTransparentBackground}
+        platform={window.api.platform}
         keymapOverrides={keymapOverrides}
         onChangeKeymap={setKeymapOverrides}
         onKeymapCaptureChange={setIsKeymapCapturing}

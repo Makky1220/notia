@@ -11,6 +11,11 @@ const meta = {
   parameters: {
     layout: 'fullscreen',
   },
+  args: {
+    transparentBackground: false,
+    onChangeTransparentBackground: fn(),
+    platform: 'darwin',
+  },
 } satisfies Meta<typeof SettingsModal>;
 
 export default meta;
@@ -70,6 +75,53 @@ export const Closed: Story = {
     vaultPath: null,
     gitEnabled: true,
     onChooseVault: fn(),
+  },
+};
+
+export const TransparentBackground: Story = {
+  args: {
+    open: true,
+    onClose: fn(),
+    themeId: 'default-dark',
+    onSelectTheme: fn(),
+    fontSettings: DEFAULT_FONT_SETTINGS,
+    onChangeFontSettings: fn(),
+    vaultPath: '/Users/me/Notes',
+    gitEnabled: true,
+    onChooseVault: fn(),
+    transparentBackground: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText('Appearance')).toBeTruthy();
+    const toggle = canvas.getByRole('checkbox', {
+      name: /Transparent background/i,
+    }) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    expect(toggle.disabled).toBe(false);
+  },
+};
+
+export const TransparencyUnsupported: Story = {
+  args: {
+    open: true,
+    onClose: fn(),
+    themeId: 'default-dark',
+    onSelectTheme: fn(),
+    fontSettings: DEFAULT_FONT_SETTINGS,
+    onChangeFontSettings: fn(),
+    vaultPath: '/Users/me/Notes',
+    gitEnabled: true,
+    onChooseVault: fn(),
+    platform: 'linux',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText('Not supported on this platform.')).toBeTruthy();
+    const toggle = canvas.getByRole('checkbox', {
+      name: /Transparent background/i,
+    }) as HTMLInputElement;
+    expect(toggle.disabled).toBe(true);
   },
 };
 
