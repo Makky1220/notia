@@ -29,11 +29,11 @@
 
 ## Findings
 
-| Severity | Area | Finding | Evidence | Recommendation |
-| -------- | ---- | ------- | -------- | -------------- |
-| LOW | maintainability | Platform-support predicate is duplicated across layers: `SettingsModal.transparencySupported = platform === 'darwin' \|\| platform === 'win32'` in the renderer vs the main-process `backdropForPlatform`/`supported`. | `SettingsModal.tsx`, `window-backdrop.ts` | Acceptable: renderer must not import main-process modules. Keep both; the shared invariant is now documented in README. No action required. |
-| LOW | maintainability | The bootstrap `appearance` persist write is redundant: the `settingsReadyRef`/`syncedSettingsRef` guard (`syncedSettingsRef` is a documented leftover that is always `false`) causes one write-back of the unchanged value on startup. | `App.tsx` (new effect mirrors existing theme/font/keymap effects) | Pre-existing pattern, not introduced by this diff. Deferred; see tech-debt note. |
-| LOW | readability | `WindowBackdrop.visualEffectState` is a single-valued field carried in the value object. | `window-backdrop.ts` | Acceptable: it documents the macOS contract and is consumed by `index.ts`. |
+| Severity | Area            | Finding                                                                                                                                                                                                                                | Evidence                                                          | Recommendation                                                                                                                              |
+| -------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| LOW      | maintainability | Platform-support predicate is duplicated across layers: `SettingsModal.transparencySupported = platform === 'darwin' \|\| platform === 'win32'` in the renderer vs the main-process `backdropForPlatform`/`supported`.                 | `SettingsModal.tsx`, `window-backdrop.ts`                         | Acceptable: renderer must not import main-process modules. Keep both; the shared invariant is now documented in README. No action required. |
+| LOW      | maintainability | The bootstrap `appearance` persist write is redundant: the `settingsReadyRef`/`syncedSettingsRef` guard (`syncedSettingsRef` is a documented leftover that is always `false`) causes one write-back of the unchanged value on startup. | `App.tsx` (new effect mirrors existing theme/font/keymap effects) | Pre-existing pattern, not introduced by this diff. Deferred; see tech-debt note.                                                            |
+| LOW      | readability     | `WindowBackdrop.visualEffectState` is a single-valued field carried in the value object.                                                                                                                                               | `window-backdrop.ts`                                              | Acceptable: it documents the macOS contract and is consumed by `index.ts`.                                                                  |
 
 No CRITICAL, HIGH, or MEDIUM findings.
 
@@ -58,6 +58,24 @@ No CRITICAL, HIGH, or MEDIUM findings.
   early-return on `!backdrop.supported`, removing the unused-API smell and
   consolidating the platform guard. Typecheck + 253 unit tests re-run green.
 
+### Follow-up fix after review
+
+A user-reported visual defect was fixed on top of the reviewed diff: the CodeMirror
+line-number gutter (`.cm-gutters`) re-painted `--app-editor-bg` over `.cm-editor`,
+which also paints `--app-editor-bg`; in transparent mode both layers are translucent
+so they composited to ~92% (near-opaque), making the gutter strip look solid while
+the rest of the editor was translucent.
+
+- Fix: `src/renderer/src/components/editor/editor-theme.ts` sets
+  `.cm-gutters { background-color: transparent }` so it shows `.cm-editor`'s single
+  translucent layer. No visual change in the opaque case (same color beneath).
+- Regression guard: `src/renderer/src/components/editor/Editor/Editor.stories.tsx`
+  → `TransparentGutter` asserts the gutter background is `rgba(0, 0, 0, 0)` while
+  `.cm-editor` still has a background.
+- Re-verified: typecheck / lint / unit (253) / build green; `Editor.stories.tsx`
+  5/5 (Playwright).
+- Diff-quality: one-value CSS change plus a focused test; no new findings.
+
 ## Positive notes
 
 - Native-material logic is isolated in a pure, electron-free module with a
@@ -75,8 +93,8 @@ No CRITICAL, HIGH, or MEDIUM findings.
 
 ## Tech debt identified
 
-| Debt item | Impact | Why deferred | Trigger to pay down | Related plan/report |
-| --------- | ------ | ------------ | ------------------- | ------------------- |
+| Debt item                                                                                      | Impact                                                                                                  | Why deferred                                                                                      | Trigger to pay down                                  | Related plan/report                                            |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------- |
 | Startup persist write-backs are unconditional because `syncedSettingsRef` never becomes `true` | One redundant `settings:set` IPC call per startup per synchronized field (theme/font/keymap/appearance) | Pre-existing behavior; out of scope for this feature and touching it risks the settings-sync flow | When the settings persistence layer is next reworked | docs/plans/active/2026-10-12-acrylic-transparent-background.md |
 
 Add a tech-debt entry to `docs/tech-debt/` for the row above.
