@@ -111,8 +111,10 @@ class TaskCheckboxWidget extends WidgetType {
     return input;
   }
 
+  // ウィジェット自身の DOM リスナーで処理するため、エディタ側には
+  // このクリックを無視させる（既定 `true` を明示）。これでカーソルは動かない。
   ignoreEvent(): boolean {
-    return false;
+    return true;
   }
 }
 

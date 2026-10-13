@@ -123,6 +123,42 @@ export const LivePreview: Story = {
   },
 };
 
+export const LivePreviewTaskCheckbox: Story = {
+  args: {
+    // カーソルは先頭行。タスク行は非アクティブなのでチェックボックスが出る。
+    initialDoc: 'intro\n\n- [ ] todo\n',
+    onChange: fn(),
+    onViewReady: fn(),
+    livePreview: true,
+  },
+  play: async ({ canvasElement, args }) => {
+    await waitFor(() => {
+      expect(
+        canvasElement.querySelector('.cm-live-task-checkbox'),
+      ).not.toBeNull();
+    });
+
+    const checkbox = canvasElement.querySelector(
+      '.cm-live-task-checkbox',
+    ) as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+
+    await userEvent.click(checkbox);
+
+    // `[ ]` → `[x]` に置換され、チェック済みウィジェットで再描画される。
+    await waitFor(() => {
+      expect(
+        (
+          canvasElement.querySelector(
+            '.cm-live-task-checkbox',
+          ) as HTMLInputElement
+        ).checked,
+      ).toBe(true);
+    });
+    expect((args.onChange as any).mock.calls.at(-1)[0]).toContain('[x]');
+  },
+};
+
 export const TransparentGutter: Story = {
   args: {
     initialDoc: '# Hello Editor\n\n- item one\n- item two\n',
