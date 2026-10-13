@@ -25,7 +25,10 @@ export const codeEditorTheme = EditorView.theme({
     backgroundColor: 'var(--app-editor-active-line)',
   },
   '.cm-gutters': {
-    backgroundColor: 'var(--app-editor-bg)',
+    // 背景を持たせない。持たせると .cm-editor の背景（同じ --app-editor-bg）と
+    // 二重に合成され、透過時に本文より不透明な帯に見える。透明にして
+    // .cm-editor の 1 層だけを見せる（不透明時は同色なので見た目は変わらない）。
+    backgroundColor: 'transparent',
     color: 'var(--app-text-muted)',
     border: 'none',
   },

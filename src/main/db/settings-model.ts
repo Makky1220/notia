@@ -17,6 +17,14 @@ export interface VaultSettings {
   path: string | null;
 }
 
+export interface AppearanceSettings {
+  /**
+   * ウィンドウ材質（macOS は vibrancy / Windows は acrylic）を有効化する。
+   * Linux など非対応プラットフォームでは no-op。
+   */
+  transparentBackground: boolean;
+}
+
 export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
@@ -25,6 +33,7 @@ export interface AppSettings {
   keymap: Record<string, string>;
   trash: TrashSettings;
   vault: VaultSettings;
+  appearance: AppearanceSettings;
 }
 
 export const MIN_FONT_SIZE = 6;
@@ -45,6 +54,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   vault: {
     path: null,
+  },
+  appearance: {
+    transparentBackground: false,
   },
 };
 
@@ -117,6 +129,14 @@ function mergeVaultSettings(value: unknown): VaultSettings {
   };
 }
 
+function mergeAppearanceSettings(value: unknown): AppearanceSettings {
+  const raw =
+    typeof value === 'object' && value !== null
+      ? (value as Record<string, unknown>)
+      : {};
+  return { transparentBackground: raw.transparentBackground === true };
+}
+
 export function mergeSettings(value: unknown): AppSettings {
   const raw =
     typeof value === 'object' && value !== null
@@ -130,5 +150,6 @@ export function mergeSettings(value: unknown): AppSettings {
     keymap: mergeKeymap(raw.keymap),
     trash: mergeTrashSettings(raw.trash),
     vault: mergeVaultSettings(raw.vault),
+    appearance: mergeAppearanceSettings(raw.appearance),
   };
 }
