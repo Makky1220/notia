@@ -94,7 +94,7 @@ const useCodeMirror = (props: Props) => {
 
       setView(viewCurrent);
     }
-  }, [view, container, props.initialDoc]);
+  }, [view, container, props.initialDoc, props.livePreview]);
 
   useEffect(() => {
     if (view && props.initialDoc !== view.state.doc.toString()) {
