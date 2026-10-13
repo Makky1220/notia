@@ -89,3 +89,41 @@ describe('mergeSettings appearance', () => {
     ).toBe(false);
   });
 });
+
+describe('mergeSettings editor', () => {
+  it('defaults livePreview to false', () => {
+    expect(DEFAULT_SETTINGS.editor).toEqual({ livePreview: false });
+    expect(mergeSettings({}).editor.livePreview).toBe(false);
+    expect(mergeSettings({ editor: {} }).editor.livePreview).toBe(false);
+  });
+
+  it('round-trips a true value', () => {
+    expect(
+      mergeSettings({ editor: { livePreview: true } }).editor.livePreview,
+    ).toBe(true);
+  });
+
+  it('coerces non-boolean values to false', () => {
+    const rejected: unknown[] = ['true', 1, 0, null, undefined, {}, []];
+    for (const livePreview of rejected) {
+      expect(
+        mergeSettings({ editor: { livePreview } }).editor.livePreview,
+      ).toBe(false);
+    }
+    expect(mergeSettings({ editor: 'on' }).editor.livePreview).toBe(false);
+  });
+
+  it('does not disturb the other settings', () => {
+    const merged = mergeSettings({
+      themeId: 'custom',
+      appearance: { transparentBackground: true },
+      editor: { livePreview: true },
+    });
+
+    expect(merged.themeId).toBe('custom');
+    expect(merged.appearance.transparentBackground).toBe(true);
+    expect(merged.editor.livePreview).toBe(true);
+    expect(merged.fontSettings).toEqual(DEFAULT_SETTINGS.fontSettings);
+    expect(merged.keymap).toEqual({});
+  });
+});

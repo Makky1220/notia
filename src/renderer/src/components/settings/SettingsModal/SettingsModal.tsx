@@ -19,6 +19,9 @@ interface Props {
   /** 透過背景（macOS vibrancy / Windows acrylic）が有効か。 */
   transparentBackground: boolean;
   onChangeTransparentBackground: (enabled: boolean) => void;
+  /** エディタのライブプレビューが有効か。 */
+  livePreview: boolean;
+  onChangeLivePreview: (enabled: boolean) => void;
   /** 実行中のプラットフォーム（透過の対応可否判定に使う）。 */
   platform: NodeJS.Platform;
   keymapOverrides?: Record<string, string>;
@@ -42,6 +45,8 @@ export const SettingsModal = ({
   onChangeFontSettings,
   transparentBackground,
   onChangeTransparentBackground,
+  livePreview,
+  onChangeLivePreview,
   platform,
   keymapOverrides = {},
   onChangeKeymap = () => {},
@@ -192,6 +197,29 @@ export const SettingsModal = ({
                 onChange={(e) =>
                   onChangeTransparentBackground(e.target.checked)
                 }
+                className="h-3.5 w-3.5 accent-app-accent"
+              />
+              <span className="text-xs text-app-text-secondary">Enabled</span>
+            </label>
+          </div>
+
+          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+            Editor
+          </p>
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
+            <div className="min-w-0">
+              <p className="text-sm text-app-text-primary">Live preview</p>
+              <p className="mt-0.5 text-xs text-app-text-muted">
+                Style Markdown inline while editing. The line with the cursor
+                keeps its raw syntax.
+              </p>
+            </div>
+            <label className="flex shrink-0 cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                aria-label="Live preview"
+                checked={livePreview}
+                onChange={(e) => onChangeLivePreview(e.target.checked)}
                 className="h-3.5 w-3.5 accent-app-accent"
               />
               <span className="text-xs text-app-text-secondary">Enabled</span>

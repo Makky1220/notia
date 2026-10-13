@@ -25,6 +25,14 @@ export interface AppearanceSettings {
   transparentBackground: boolean;
 }
 
+export interface EditorSettings {
+  /**
+   * 編集中その場でマークダウンを整形表示するライブプレビューを有効化する。
+   * 既定は `false`（オプトイン）。
+   */
+  livePreview: boolean;
+}
+
 export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
@@ -34,6 +42,7 @@ export interface AppSettings {
   trash: TrashSettings;
   vault: VaultSettings;
   appearance: AppearanceSettings;
+  editor: EditorSettings;
 }
 
 export const MIN_FONT_SIZE = 6;
@@ -57,6 +66,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   appearance: {
     transparentBackground: false,
+  },
+  editor: {
+    livePreview: false,
   },
 };
 
@@ -137,6 +149,14 @@ function mergeAppearanceSettings(value: unknown): AppearanceSettings {
   return { transparentBackground: raw.transparentBackground === true };
 }
 
+function mergeEditorSettings(value: unknown): EditorSettings {
+  const raw =
+    typeof value === 'object' && value !== null
+      ? (value as Record<string, unknown>)
+      : {};
+  return { livePreview: raw.livePreview === true };
+}
+
 export function mergeSettings(value: unknown): AppSettings {
   const raw =
     typeof value === 'object' && value !== null
@@ -151,5 +171,6 @@ export function mergeSettings(value: unknown): AppSettings {
     trash: mergeTrashSettings(raw.trash),
     vault: mergeVaultSettings(raw.vault),
     appearance: mergeAppearanceSettings(raw.appearance),
+    editor: mergeEditorSettings(raw.editor),
   };
 }

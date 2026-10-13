@@ -14,6 +14,8 @@ const meta = {
   args: {
     transparentBackground: false,
     onChangeTransparentBackground: fn(),
+    livePreview: false,
+    onChangeLivePreview: fn(),
     platform: 'darwin',
   },
 } satisfies Meta<typeof SettingsModal>;
@@ -122,6 +124,30 @@ export const TransparencyUnsupported: Story = {
       name: /Transparent background/i,
     }) as HTMLInputElement;
     expect(toggle.disabled).toBe(true);
+  },
+};
+
+export const LivePreviewEnabled: Story = {
+  args: {
+    open: true,
+    onClose: fn(),
+    themeId: 'default-dark',
+    onSelectTheme: fn(),
+    fontSettings: DEFAULT_FONT_SETTINGS,
+    onChangeFontSettings: fn(),
+    vaultPath: '/Users/me/Notes',
+    gitEnabled: true,
+    onChooseVault: fn(),
+    livePreview: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText('Editor')).toBeTruthy();
+    const toggle = canvas.getByRole('checkbox', {
+      name: /Live preview/i,
+    }) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    expect(toggle.disabled).toBe(false);
   },
 };
 

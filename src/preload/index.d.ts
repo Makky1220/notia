@@ -108,6 +108,10 @@ export interface SettingsAppearance {
   transparentBackground: boolean;
 }
 
+export interface SettingsEditor {
+  livePreview: boolean;
+}
+
 export interface AppSettings {
   themeId: string;
   disabledPlugins: string[];
@@ -116,6 +120,7 @@ export interface AppSettings {
   trash: SettingsTrash;
   vault: SettingsVault;
   appearance: SettingsAppearance;
+  editor: SettingsEditor;
 }
 
 declare global {

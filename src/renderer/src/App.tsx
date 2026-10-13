@@ -111,6 +111,7 @@ function App() {
     DEFAULT_FONT_SETTINGS,
   );
   const [transparentBackground, setTransparentBackground] = useState(false);
+  const [livePreview, setLivePreview] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -233,6 +234,7 @@ function App() {
     setFontSettings(loaded.fontSettings);
     setKeymapOverrides(loaded.keymap ?? {});
     setTransparentBackground(loaded.appearance.transparentBackground);
+    setLivePreview(loaded.editor.livePreview);
     await refreshTree();
     // タグ取得が失敗しても例外を投げない（投げると下の catch がツリーを消してしまう）
     await refreshTags().catch(() => {
@@ -696,6 +698,12 @@ function App() {
   }, [transparentBackground]);
 
   useEffect(() => {
+    if (settingsReadyRef.current && !syncedSettingsRef.current) {
+      void window.api.updateSettings({ editor: { livePreview } });
+    }
+  }, [livePreview]);
+
+  useEffect(() => {
     if (!syncedSettingsRef.current) return;
     // 上の永続化 effect が今回のコミットで走った後にフラグを解除する
     const timer = setTimeout(() => {
@@ -844,6 +852,7 @@ function App() {
           <MarkdownEditor
             activeTab={activeTab}
             viewMode={viewMode}
+            livePreview={livePreview}
             onViewModeChange={setViewMode}
             onContentChange={handleContentChange}
             onSave={handleSaveNote}
@@ -879,6 +888,8 @@ function App() {
         onChangeFontSettings={setFontSettings}
         transparentBackground={transparentBackground}
         onChangeTransparentBackground={setTransparentBackground}
+        livePreview={livePreview}
+        onChangeLivePreview={setLivePreview}
         platform={window.api.platform}
         keymapOverrides={keymapOverrides}
         onChangeKeymap={setKeymapOverrides}
