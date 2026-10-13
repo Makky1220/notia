@@ -283,11 +283,8 @@ function decorateNode(
     }
 
     case 'Link': {
-      const marks = childrenNamed(node, 'LinkMark');
-      const labelFrom = marks.length >= 2 ? marks[0].to : from;
-      const labelTo = marks.length >= 2 ? marks[1].from : to;
-      push(out, labelFrom, labelTo, Decoration.mark({ class: 'cm-live-link' }));
-      // URL / タイトルも隠す（リンクテキストだけを見せる）。
+      // リンクテキストは `Link/...` の `tags.link` で既に着色されるため、
+      // ここでは記法（`[`, `]`, `(`, `)`, URL, タイトル）を隠すだけでよい。
       const hidden: MarkdownNode[] = [];
       for (let child = node.firstChild; child; child = child.nextSibling) {
         if (
@@ -337,7 +334,12 @@ export function buildLivePreviewDecorations(
     });
   }
 
-  out.sort((a, b) => a.from - b.from || a.to - b.to);
+  // RangeSetBuilder は `from` 昇順、同位置では `startSide` 昇順での追加を要求する。
+  // 置換(記法隠し)は mark より小さい startSide を持つため、同位置の重なりでも安全。
+  out.sort(
+    (a, b) =>
+      a.from - b.from || a.decoration.startSide - b.decoration.startSide,
+  );
 
   const builder = new RangeSetBuilder<Decoration>();
   for (const { from, to, decoration } of out) {
@@ -357,12 +359,7 @@ class LivePreviewPlugin {
   }
 
   update(update: ViewUpdate): void {
-    if (
-      update.docChanged ||
-      update.selectionSet ||
-      update.viewportChanged ||
-      update.focusChanged
-    ) {
+    if (update.docChanged || update.selectionSet || update.viewportChanged) {
       this.decorations = buildLivePreviewDecorations(
         update.state,
         update.view.visibleRanges,
@@ -384,8 +381,3 @@ export const livePreviewExtension: Extension = ViewPlugin.fromClass(
  * 無効時は `[]` を reconfigure する。
  */
 export const livePreviewCompartment = new Compartment();
-
-/** 拡張を有効/無効いずれかで compartment に収める。 */
-export function livePreviewExtensionFor(enabled: boolean): Extension {
-  return livePreviewCompartment.of(enabled ? livePreviewExtension : []);
-}

@@ -100,19 +100,26 @@ describe('buildLivePreviewDecorations', () => {
     expect(hiddenRanges('> quote')).toEqual([[0, 2]]);
   });
 
-  it('hides link syntax but keeps the label visible', () => {
+  it('hides link syntax so only the label text remains', () => {
     const decos = decorationsFor('[text](https://x.y)');
-    expect(decos.find((d) => d.className === 'cm-live-link')).toMatchObject({
-      from: 1,
-      to: 5,
-    });
-    expect(decos.filter((d) => d.kind === 'hide')).toEqual([
+    expect(decos.every((d) => d.kind === 'hide')).toBe(true);
+    expect(decos).toEqual([
       { from: 0, to: 1, kind: 'hide' },
       { from: 5, to: 6, kind: 'hide' },
       { from: 6, to: 7, kind: 'hide' },
       { from: 7, to: 18, kind: 'hide' },
       { from: 18, to: 19, kind: 'hide' },
     ]);
+  });
+
+  it('handles emphasis nested inside a link label without overlap errors', () => {
+    // `[**bold**](https://x.y)` — Link の隠し範囲と StrongEmphasis の
+    // 隠し範囲が入れ子になるケース。順序制約で例外にならないことを確認する。
+    expect(() => decorationsFor('[**bold**](https://x.y)')).not.toThrow();
+  });
+
+  it('handles emphasis nested inside strikethrough without overlap errors', () => {
+    expect(() => decorationsFor('~~**bold**~~')).not.toThrow();
   });
 
   it('replaces unordered list markers with a bullet widget', () => {
