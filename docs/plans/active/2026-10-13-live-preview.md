@@ -58,22 +58,22 @@ CodeMirror 6 製のマークダウンエディタに、編集中その場でマ�
 
 ## Affected areas
 
-| File                                                                       | 変更内容                                                            |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `src/main/db/settings-model.ts`                                            | `EditorSettings` 型・`editor` フィールド・既定値・merge 関数         |
-| `src/main/db/settings-model.test.ts`                                       | `editor.livePreview` の既定値 / 真偽値のみ受理のテスト              |
-| `src/preload/index.d.ts`                                                   | `SettingsEditor` 型と `AppSettings.editor` の型追加                 |
-| `src/renderer/src/lib/live-preview.ts` (新規)                              | decoration ビルダ + ViewPlugin + checkbox widget + Compartment 拡張 |
-| `src/renderer/src/lib/live-preview.test.ts` (新規)                         | 純粋関数（装飾計算）のユニットテスト                                |
-| `src/renderer/src/styles/live-preview.css` (新規)                          | ライブプレビュー用クラス（見出し・強調・コード・リンク・リスト）    |
-| `src/renderer/src/hooks/useCodeMirror.ts`                                  | `livePreview` compartment を追加し、prop 変化で reconfigure         |
-| `src/renderer/src/components/editor/Editor/Editor.tsx`                     | `livePreview` prop を hook へ受け渡し                               |
-| `src/renderer/src/components/editor/MarkdownEditor/MarkdownEditor.tsx`     | `livePreview` prop を `Editor` へ受け渡し                           |
-| `src/renderer/src/components/settings/SettingsModal/SettingsModal.tsx`     | Editor セクション + トグル UI + props                               |
-| `src/renderer/src/App.tsx`                                                 | `livePreview` state・bootstrap 読込・永続化 effect・props 配線      |
-| `src/renderer/src/components/settings/SettingsModal/SettingsModal.stories.tsx` | 新 props の追加、トグル story                                 |
-| `src/renderer/src/components/editor/Editor/Editor.stories.tsx`             | ライブプレビュー有効時の story + interaction test                   |
-| `README.md`                                                                | ライブプレビュー / 設定トグルの記述                                 |
+| File                                                                           | 変更内容                                                            |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `src/main/db/settings-model.ts`                                                | `EditorSettings` 型・`editor` フィールド・既定値・merge 関数        |
+| `src/main/db/settings-model.test.ts`                                           | `editor.livePreview` の既定値 / 真偽値のみ受理のテスト              |
+| `src/preload/index.d.ts`                                                       | `SettingsEditor` 型と `AppSettings.editor` の型追加                 |
+| `src/renderer/src/lib/live-preview.ts` (新規)                                  | decoration ビルダ + ViewPlugin + checkbox widget + Compartment 拡張 |
+| `src/renderer/src/lib/live-preview.test.ts` (新規)                             | 純粋関数（装飾計算）のユニットテスト                                |
+| `src/renderer/src/styles/live-preview.css` (新規)                              | ライブプレビュー用クラス（見出し・強調・コード・リンク・リスト）    |
+| `src/renderer/src/hooks/useCodeMirror.ts`                                      | `livePreview` compartment を追加し、prop 変化で reconfigure         |
+| `src/renderer/src/components/editor/Editor/Editor.tsx`                         | `livePreview` prop を hook へ受け渡し                               |
+| `src/renderer/src/components/editor/MarkdownEditor/MarkdownEditor.tsx`         | `livePreview` prop を `Editor` へ受け渡し                           |
+| `src/renderer/src/components/settings/SettingsModal/SettingsModal.tsx`         | Editor セクション + トグル UI + props                               |
+| `src/renderer/src/App.tsx`                                                     | `livePreview` state・bootstrap 読込・永続化 effect・props 配線      |
+| `src/renderer/src/components/settings/SettingsModal/SettingsModal.stories.tsx` | 新 props の追加、トグル story                                       |
+| `src/renderer/src/components/editor/Editor/Editor.stories.tsx`                 | ライブプレビュー有効時の story + interaction test                   |
+| `README.md`                                                                    | ライブプレビュー / 設定トグルの記述                                 |
 
 ## Design decisions
 
@@ -168,6 +168,18 @@ CodeMirror 6 製のマークダウンエディタに、編集中その場でマ�
 - 設定は新規キーの追加のみで後方互換（欠損は既定 `false`）。破壊的変更・データ移行なし。
 - 機能が不安定な場合はトグルの既定 OFF を維持したままマージ可能。
 
+## Deviations
+
+- **見出しの描画**: 当初は heading のフォントサイズを CSS クラスで付ける想定だったが、
+  既存 `editorHighlightStyle` が `markdownHighlighting` の `tags.heading1..6` を既に
+  サイズ・太字で装飾しているため、ライブプレビューでは `HeaderMark` を隠すだけにした
+  （重複スタイルを避ける）。同様に強調・リンクは既存タグで装飾済みのためマーカーを隠すのみ。
+- **打ち消し線・インラインコード**: `markdownHighlighting` に該当タグがなく既存スタイルも
+  ないため、内容に `cm-live-strike` / `cm-live-inline-code` を付与。
+- **スライス実装の委譲**: この harness に `implementer` subagent が存在しないため、
+  skill の dispatch-failure fallback に従い全スライスを inline 実装（post-implementation
+  pipeline は別途 inline で実施）。
+
 ## Open questions
 
 - 画像・数式・Mermaid のインライン描画を将来スコープに含めるか（現状は非ゴール）。実装中に
@@ -177,7 +189,7 @@ CodeMirror 6 製のマークダウンエディタに、編集中その場でマ�
 
 - [x] Plan reviewed
 - [x] Branch created
-- [ ] Implementation started
+- [x] Implementation started
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
