@@ -9,7 +9,7 @@ Electron 製の Markdown ノートアプリ。ノートはユーザーが選ん�
 - SQLite は `app.getPath('userData')/notes.db`（WAL モード）に置かれます。`notes` / `folders` / `tags` / `note_tags` は vault スキャン（`rebuildVaultIndex` / ファイルウォッチ）で再構築される**派生インデックス**です。DB を消しても vault から再構築できるため、DB 削除からの復元が可能です
 - タグはフォルダとは独立した**フラット**な分類軸です。タグ変更は `.md` の frontmatter に書き戻され、DB 側はインデックスとして追従します。タグ id は `tag:<name 小文字化>`、`note_tags` の id は `${noteId}:${tagId}` です
 - ノート本文は FTS5（trigram トークナイザ）で全文検索できます（3 文字未満のクエリは LIKE フォールバック）
-- 設定（theme / font / plugin / keymap / **`vault.path`**）は `settings` テーブルの `local` 行に JSON で保存されます（`trash.retentionDays` と vault 選択パスを含む）
+- 設定（theme / font / plugin / keymap / `editor.livePreview` / **`vault.path`**）は `settings` テーブルの `local` 行に JSON で保存されます（`trash.retentionDays` と vault 選択パスを含む）
 - 外部エディタで `.md` を編集するとファイルウォッチが検出してインデックスへ反映します（アプリ自身の書き込みと `.git/` 内部の変更はエコー抑制）
 - 日次ノートは vault 内の `daily/YYYY-MM-DD.md` として作成されます（カレンダータブから操作）
 - 削除したノートは **ゴミ箱**（サイドバー 4 つ目の「ゴミ箱」タブ）に移ります。ソフト削除（frontmatter `deleted` を立て、ファイルは残す）→ **復元** / **完全削除（purge、ファイルと行を削除）** / **空にする**ができます。フォルダ削除はフォルダ内ノートの一括ゴミ箱行き + `.gitkeep` 削除で表します（ファイル自体は残る）
@@ -45,6 +45,13 @@ Electron 製の Markdown ノートアプリ。ノートはユーザーが選ん�
 
 - v1 以前の SQLite ノート（旧クラウド同期時代の `notes.db`）は、初回 vault 選択時に**自動で vault へ書き出し**されます（frontmatter の `id` / `tags` / `deleted` を保持）。書き出し後は vault の `.md` が正
 - サイドバー下部のインポートボタンから既存 Markdown フォルダを vault へ取り込むこともできます（`importMarkdownIntoVault`）。エクスポート（`exportMarkdownDirectory`）は DB インデックスから Markdown を書き出す補助機能として残っています
+
+## Editor（ライブプレビュー）
+
+- エディタは CodeMirror 6 製で、マークダウンのシンタックスハイライト・絵文字 / スラッシュコマンド補完・タスクチェックボックスに対応します
+- **ライブプレビュー**: 設定 → Editor の「Live preview」トグルで、編集中のマークダウンをその場で整形表示します（既定 OFF）。カーソル・選択のある行は生の記法を表示します。見出し / 強調 / リンク / 箇条書き / 引用 / タスクのチェックボックスを整形し、打ち消し線とインラインコードは自前のスタイルを当てます
+- 設定は `settings.editor.livePreview` に保存されます。トグルはエディタを再マウントせず `Compartment` で即時反映します。editor / split のエディタペインにのみ適用し、表示モードや split 右ペインの従来プレビューは変わりません
+- 非目標: 画像・数式（KaTeX）・Mermaid・テーブルのインライン描画（現状 vault 相対パスのアセット配信機構がないため）。これらは split 右ペインのプレビューで表示します
 
 ## UI / Theme
 

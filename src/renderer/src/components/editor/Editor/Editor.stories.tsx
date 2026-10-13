@@ -99,6 +99,30 @@ export const EmojiCompletionNoMatch: Story = {
   },
 };
 
+export const LivePreview: Story = {
+  args: {
+    // カーソルは先頭行（plain text）に置き、見出し/インラインコードの行を
+    // 非アクティブにして記法が隠れる状態を確認する。
+    initialDoc: 'Some text\n\n# Title\n\n`code`\n',
+    onChange: fn(),
+    onViewReady: fn(),
+    livePreview: true,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      expect(
+        canvasElement.querySelector('.cm-live-inline-code'),
+      ).not.toBeNull();
+    });
+
+    const content = canvasElement.querySelector('.cm-content') as HTMLElement;
+    // 見出しマーカー `#` とバッククォートが隠れ、本文だけが残る。
+    expect(content.textContent).toContain('Title');
+    expect(content.textContent).not.toContain('#');
+    expect(content.textContent).not.toContain('`');
+  },
+};
+
 export const TransparentGutter: Story = {
   args: {
     initialDoc: '# Hello Editor\n\n- item one\n- item two\n',
