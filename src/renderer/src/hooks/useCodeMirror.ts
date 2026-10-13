@@ -22,11 +22,16 @@ import {
   editorHighlightStyle,
 } from '#renderer/components/editor/editor-theme';
 import { emojiCompletionSource } from '#renderer/lib/emoji-completion';
+import {
+  livePreviewCompartment,
+  livePreviewExtension,
+} from '#renderer/lib/live-preview';
 import { slashCommandCompletionSource } from '#renderer/lib/slash-command';
 
 interface Props {
   initialDoc: string;
   onChange?: (state: EditorState) => void;
+  livePreview?: boolean;
 }
 
 const useCodeMirror = (props: Props) => {
@@ -66,8 +71,13 @@ const useCodeMirror = (props: Props) => {
             codeLanguages: languages,
             addKeymap: true,
           }),
-          autocompletion({ override: [emojiCompletionSource, slashCommandCompletionSource] }),
+          autocompletion({
+            override: [emojiCompletionSource, slashCommandCompletionSource],
+          }),
           codeEditorTheme,
+          livePreviewCompartment.of(
+            props.livePreview ? livePreviewExtension : [],
+          ),
           EditorView.lineWrapping,
           EditorView.updateListener.of((update) => {
             if (update.changes && !suppressOnChangeRef.current) {
@@ -99,6 +109,16 @@ const useCodeMirror = (props: Props) => {
       suppressOnChangeRef.current = false;
     }
   }, [props.initialDoc, view]);
+
+  // エディタを再マウントせずにライブプレビューを有効/無効化する。
+  useEffect(() => {
+    if (!view) return;
+    view.dispatch({
+      effects: livePreviewCompartment.reconfigure(
+        props.livePreview ? livePreviewExtension : [],
+      ),
+    });
+  }, [view, props.livePreview]);
 
   return {
     editor,

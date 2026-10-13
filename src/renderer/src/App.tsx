@@ -852,6 +852,7 @@ function App() {
           <MarkdownEditor
             activeTab={activeTab}
             viewMode={viewMode}
+            livePreview={livePreview}
             onViewModeChange={setViewMode}
             onContentChange={handleContentChange}
             onSave={handleSaveNote}

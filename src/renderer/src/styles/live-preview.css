@@ -1,0 +1,29 @@
+/* live-preview.css — エディタ内ライブプレビューの装飾 */
+
+/* 打ち消し線（Strikethrough には highlight タグがないため自前で付ける） */
+.cm-editor .cm-live-strike {
+  text-decoration: line-through;
+}
+
+/* インラインコード（tags.monospace には既存スタイルがないため自前で付ける） */
+.cm-editor .cm-live-inline-code {
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background-color: var(--app-syntax-inline-code-bg);
+  color: var(--app-syntax-inline-code-fg);
+  font-family: var(--app-font-editor);
+}
+
+/* 箇条書きの `•` 置換 */
+.cm-editor .cm-live-bullet {
+  color: var(--app-accent);
+  font-weight: 700;
+}
+
+/* タスク行チェックボックス */
+.cm-editor .cm-live-task-checkbox {
+  margin-right: 0.35em;
+  vertical-align: middle;
+  cursor: pointer;
+  accent-color: var(--app-accent);
+}

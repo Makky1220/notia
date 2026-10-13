@@ -14,6 +14,8 @@ const NO_TAGS: Tag[] = [];
 interface Props {
   activeTab: EditorTab | null;
   viewMode: ViewMode;
+  /** エディタペインで Markdown をインライン整形表示する。 */
+  livePreview?: boolean;
   onContentChange: (tabId: string, content: string) => void;
   onSave: (tabId: string, content: string) => void;
   onRename: (noteId: string, newTitle: string) => void;
@@ -31,6 +33,7 @@ interface Props {
 export const MarkdownEditor = ({
   activeTab,
   viewMode,
+  livePreview = false,
   onContentChange,
   onSave,
   onRename,
@@ -353,6 +356,7 @@ export const MarkdownEditor = ({
             <Editor
               key={`${activeTab.id}:${syncVersion}`}
               initialDoc={activeTab.content ?? ''}
+              livePreview={livePreview}
               onChange={handleContentChange}
               onViewReady={(view) => {
                 setEditorView(view);
