@@ -15,7 +15,8 @@
 1. **言語別アイコン表示**: レンダリングされたフェンス付きコードブロックに、言語ごとの
    色付きバッジ + 言語名をヘッダー行として表示する。
 2. **言語別補完**: エディタでフェンス付きコードブロック内を編集するとき、そのブロックの
-   言語に対応した入力補完 (例: ```html 内のタグ名、```css 内のプロパティ名) を表示する。
+   言語に対応した入力補完 (例: html フェンス内のタグ名、css フェンス内のプロパティ名) を
+   表示する。
 
 どちらも既存の Preview 描画 (`CodeBlock.tsx`) と CodeMirror エディタ
 (`useCodeMirror.ts`) を土台に、新規依存を増やさずに実装する。
@@ -75,18 +76,18 @@
 
 ## Affected areas
 
-| File                                                                        | 変更内容                              |
-| --------------------------------------------------------------------------- | ------------------------------------- |
-| `src/renderer/src/lib/code-language.ts` (新規)                              | 言語情報 → 表示メタの純関数マップ     |
-| `src/renderer/src/lib/code-language.test.ts` (新規)                         | 上記の単体テスト                      |
-| `src/renderer/src/lib/code-block-completion.ts` (新規)                      | フェンス判定 + 委譲補完ソース         |
-| `src/renderer/src/lib/code-block-completion.test.ts` (新規)                 | 上記の単体テスト                      |
-| `src/renderer/src/components/editor/CodeBlock/LanguageBadge.tsx` (新規)     | 色付きバッジ + 言語名                 |
-| `src/renderer/src/components/editor/CodeBlock/CodeBlock.tsx`                | ヘッダー行の追加、lang 正規表現拡張   |
-| `src/renderer/src/components/editor/CodeBlock/CodeBlock.stories.tsx`        | ストーリー追加                        |
-| `src/renderer/src/hooks/useCodeMirror.ts`                                   | 委譲補完ソースの配線                  |
-| `src/renderer/src/components/editor/Editor/Editor.stories.tsx`             | コードブロック補完のインタラクション  |
-| `README.md`                                                                 | Editor セクションに 2 機能を追記      |
+| File                                                                    | 変更内容                             |
+| ----------------------------------------------------------------------- | ------------------------------------ |
+| `src/renderer/src/lib/code-language.ts` (新規)                          | 言語情報 → 表示メタの純関数マップ    |
+| `src/renderer/src/lib/code-language.test.ts` (新規)                     | 上記の単体テスト                     |
+| `src/renderer/src/lib/code-block-completion.ts` (新規)                  | フェンス判定 + 委譲補完ソース        |
+| `src/renderer/src/lib/code-block-completion.test.ts` (新規)             | 上記の単体テスト                     |
+| `src/renderer/src/components/editor/CodeBlock/LanguageBadge.tsx` (新規) | 色付きバッジ + 言語名                |
+| `src/renderer/src/components/editor/CodeBlock/CodeBlock.tsx`            | ヘッダー行の追加、lang 正規表現拡張  |
+| `src/renderer/src/components/editor/CodeBlock/CodeBlock.stories.tsx`    | ストーリー追加                       |
+| `src/renderer/src/hooks/useCodeMirror.ts`                               | 委譲補完ソースの配線                 |
+| `src/renderer/src/components/editor/Editor/Editor.stories.tsx`          | コードブロック補完のインタラクション |
+| `README.md`                                                             | Editor セクションに 2 機能を追記     |
 
 ## Design decisions
 
@@ -105,12 +106,12 @@
 
 ## Acceptance criteria
 
-- [ ] Preview / split 右ペインで ` ```ts ` などのフェンス付きコードブロックに、
+- [ ] Preview / split 右ペインで `ts` などのフェンス付きコードブロックに、
       色付き言語バッジ + 言語名 (例: TypeScript) のヘッダーが表示される。
 - [ ] 言語情報のないフェンス、インラインコードではヘッダーを出さない (現状維持)。
-- [ ] 未知の言語 (例: ```foobar) は生ラベル + ニュートラル色の汎用バッジを出す。
-- [ ] ```mermaid ブロックは現状どおり図として描画され、ヘッダーは付かない。
-- [ ] エディタで ```html ブロック内のタグ名補完、```css ブロック内のプロパティ補完が
+- [ ] 未知の言語 (例: `foobar`) は生ラベル + ニュートラル色の汎用バッジを出す。
+- [ ] `mermaid` ブロックは現状どおり図として描画され、ヘッダーは付かない。
+- [ ] エディタで html フェンス内のタグ名補完、css フェンス内のプロパティ補完が
       表示される (少なくとも 1 言語で実測)。
 - [ ] コードブロック外での絵文字 (`:thu` → `:thumbsup:`) / スラッシュ補完が
       従来どおり動作する。
@@ -153,7 +154,7 @@
   フェンス内での補完候補表示を追加。
 - Regression tests: 既存の絵文字補完ストーリー、ライブプレビューストーリー、
   `live-preview.test.ts` が引き続き通ること。
-- Edge cases: 言語情報なし / 未知言語 / 大文字 (` ```JS `) / `language-c++` 形式 /
+- Edge cases: 言語情報なし / 未知言語 / 大文字 (`JS`) / `language-c++` 形式 /
   ネストしたフェンス / mermaid。
 - Evidence to capture: `pnpm run test` ログ、Storybook 実行ログ。
 
@@ -188,8 +189,8 @@
 ## Progress checklist
 
 - [x] Plan reviewed
-- [ ] Branch created
-- [ ] Implementation started
+- [x] Branch created
+- [x] Implementation started
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
