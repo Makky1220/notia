@@ -31,10 +31,10 @@ Restore Electron window dragging on unused space in the header tab strip when no
 
 ## Affected areas
 
-| File | Change |
-| --- | --- |
-| `src/renderer/src/components/layout/Header/Header.tsx` | Allow dragging on the tab-strip container and mark each tab non-draggable. |
-| `src/renderer/src/components/layout/Header/Header.stories.tsx` | Add regression checks for empty space and interactive tabs. |
+| File                                                           | Change                                                                     |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `src/renderer/src/components/layout/Header/Header.tsx`         | Allow dragging on the tab-strip container and mark each tab non-draggable. |
+| `src/renderer/src/components/layout/Header/Header.stories.tsx` | Add regression checks for empty space and interactive tabs.                |
 
 ## Design decisions
 
@@ -42,11 +42,11 @@ Critical forks: None. Move the existing `no-drag` boundary from the whole tab-st
 
 ## Acceptance criteria
 
-- [ ] Empty space in the header tab strip remains a drag region when there are no tabs and when one or more tabs are open.
-- [ ] Each note tab, including its close control, remains non-draggable and interactive.
-- [ ] Header menu controls remain non-draggable and retain their existing behavior.
-- [ ] Focused regression coverage verifies drag-region styles for empty and populated tab strips.
-- [ ] Lint, typecheck, formatting, and relevant Storybook tests pass.
+- [x] Empty space in the header tab strip is assigned a drag region with no tabs and with tabs open. Native OS-level movement is not manually smoke-tested.
+- [x] Each note tab, including its close control, remains non-draggable and interactive.
+- [x] Header menu controls remain non-draggable and retain their existing behavior.
+- [x] Focused regression coverage verifies drag-region styles for empty and populated tab strips.
+- [x] Lint, typecheck, changed-file formatting, and relevant Storybook tests pass. The repository-wide format check still reports five unrelated existing documentation files.
 
 ## Implementation outline
 
@@ -71,10 +71,10 @@ Critical forks: None. Move the existing `no-drag` boundary from the whole tab-st
 
 ## Risks and mitigations
 
-| Risk | Impact | Mitigation |
-| --- | --- | --- |
-| Chromium app-region behavior may differ from the DOM contract asserted by Storybook. | The styles may be correct while native window movement still fails. | Keep a native Electron smoke check as the final acceptance check. |
-| Moving `no-drag` to the tab elements could expose tab-strip padding to window dragging. | Intended behavior; only unused space should drag. | Keep every interactive tab in its own `no-drag` region and cover populated and empty states. |
+| Risk                                                                                    | Impact                                                              | Mitigation                                                                                   |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Chromium app-region behavior may differ from the DOM contract asserted by Storybook.    | The styles may be correct while native window movement still fails. | Keep a native Electron smoke check as the final acceptance check.                            |
+| Moving `no-drag` to the tab elements could expose tab-strip padding to window dragging. | Intended behavior; only unused space should drag.                   | Keep every interactive tab in its own `no-drag` region and cover populated and empty states. |
 
 ## Rollout or rollback notes
 
@@ -84,12 +84,27 @@ Critical forks: None. Move the existing `no-drag` boundary from the whole tab-st
 
 - None.
 
+## Implementation result
+
+- `Header.tsx` now makes the tab-strip container draggable and each note-tab item non-draggable.
+- Header stories cover empty and populated strips, menu/tab app-region styles, tab selection, and close behavior.
+- Implementation commit: `b468a10` (`fix(ui): restore window dragging beside open tabs`).
+
+## Verification result
+
+- `./scripts/run-static-verify.sh`: passed lint and typecheck (existing warnings only).
+- `./scripts/run-verify.sh`: passed, including 285 unit tests.
+- Focused Header Storybook suite: 3 tests passed.
+- Changed-file formatting check: passed. Repository-wide `pnpm run format:check` still fails only on five unrelated existing documentation files; see `docs/reports/verify-2026-10-14-window-move-with-tabs.md`.
+- One test-only run intermittently failed `vault-service > ignores .git writes`; the isolated retry and final full test suite passed. No unrelated code change was made.
+- Native Electron window movement was not manually smoke-tested.
+
 ## Progress checklist
 
 - [x] Plan reviewed
 - [x] Branch created
-- [ ] Implementation started
-- [ ] Review artifact created
-- [ ] Verification artifact created
-- [ ] Test artifact created
+- [x] Implementation started
+- [x] Review artifact created
+- [x] Verification artifact created
+- [x] Test artifact created
 - [ ] PR created
