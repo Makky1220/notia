@@ -45,6 +45,14 @@ export const PlainCode: Story = {
   },
 };
 
+export const UnknownLanguage: Story = {
+  args: {
+    inline: false,
+    className: 'language-foobar',
+    children: 'some custom language content\nsecond line',
+  },
+};
+
 export const InlineCode: Story = {
   args: {
     inline: true,
