@@ -1,8 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { completionStatus } from '@codemirror/autocomplete';
+import {
+  completionStatus,
+  startCompletion,
+  CompletionContext,
+} from '@codemirror/autocomplete';
+import type { CompletionResult } from '@codemirror/autocomplete';
 import type { EditorView } from '@codemirror/view';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { userEvent } from 'vitest/browser';
+
+import { languageCompletionSource } from '#renderer/lib/code-block-completion';
 
 import { Editor } from './Editor';
 
@@ -96,6 +103,52 @@ export const EmojiCompletionNoMatch: Story = {
 
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(canvasElement.querySelector('.cm-tooltip-autocomplete')).toBeNull();
+  },
+};
+
+export const CodeBlockCompletion: Story = {
+  args: {
+    initialDoc: '```html\n<\n```\n',
+    onChange: fn(),
+    onViewReady: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const view = (args.onViewReady as any).mock.calls[0][0] as EditorView;
+    const pos = view.state.doc.toString().indexOf('<') + 1;
+    view.dispatch({ selection: { anchor: pos } });
+    view.focus();
+
+    // ネスト言語のオートコンプリートはビューが言語を非同期ロードして
+    // パースし直した後に有効になる。実際に候補が返るまで待つ。
+    await waitFor(
+      async () => {
+        const result = languageCompletionSource(
+          new CompletionContext(view.state, pos, true),
+        );
+        const resolved = (
+          result && typeof (result as any).then === 'function'
+            ? await result
+            : result
+        ) as CompletionResult | null;
+        expect(resolved?.options?.length ?? 0).toBeGreaterThan(0);
+      },
+      { timeout: 5000 },
+    );
+
+    await startCompletion(view);
+    await waitFor(
+      () => {
+        expect(
+          canvasElement.querySelector('.cm-tooltip-autocomplete'),
+        ).not.toBeNull();
+      },
+      { timeout: 5000 },
+    );
+    await waitFor(() => {
+      expect(
+        canvasElement.querySelector('.cm-tooltip-autocomplete')?.textContent,
+      ).toContain('div');
+    });
   },
 };
 
