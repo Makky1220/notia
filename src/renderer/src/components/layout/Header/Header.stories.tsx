@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent } from 'storybook/test';
 
 import { Header } from './Header';
 import { mockNoteTab } from '../../__fixtures__/mock-data';
@@ -17,6 +17,21 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const getHeaderRegions = (canvasElement: HTMLElement) => {
+  const header = canvasElement.querySelector('header');
+  const menu = header?.children.item(0);
+  const tabStrip = header?.children.item(1);
+
+  if (!menu || !tabStrip) {
+    throw new Error('Expected the header menu and tab strip');
+  }
+
+  return { menu, tabStrip };
+};
+
+const getAppRegion = (element: Element) =>
+  getComputedStyle(element).getPropertyValue('-webkit-app-region');
+
 export const WithTabs: Story = {
   args: {
     isOpen: true,
@@ -33,6 +48,30 @@ export const WithTabs: Story = {
     onSelectTab: fn(),
     onCloseTab: fn(),
   },
+  play: async ({ canvasElement, args }) => {
+    const { menu, tabStrip } = getHeaderRegions(canvasElement);
+    expect(getAppRegion(menu)).toBe('no-drag');
+    expect(getAppRegion(tabStrip)).toBe('drag');
+
+    const tabs = Array.from(tabStrip.children);
+    expect(tabs).toHaveLength(2);
+    for (const tab of tabs) {
+      expect(getAppRegion(tab)).toBe('no-drag');
+    }
+
+    await userEvent.click(tabs[0]);
+    expect(args.onSelectTab).toHaveBeenCalledWith(mockNoteTab.id);
+
+    const closeButton = canvasElement.querySelector(
+      'button[aria-label="Close tab"]',
+    );
+    if (!closeButton) {
+      throw new Error('Expected a close-tab button');
+    }
+    await userEvent.click(closeButton);
+    expect(args.onCloseTab).toHaveBeenCalledWith(mockNoteTab.id);
+    expect(args.onSelectTab).toHaveBeenCalledTimes(1);
+  },
 };
 
 export const EmptyTabs: Story = {
@@ -43,6 +82,12 @@ export const EmptyTabs: Story = {
     activeTabId: null,
     onSelectTab: fn(),
     onCloseTab: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    const { menu, tabStrip } = getHeaderRegions(canvasElement);
+    expect(getAppRegion(menu)).toBe('no-drag');
+    expect(getAppRegion(tabStrip)).toBe('drag');
+    expect(tabStrip.childElementCount).toBe(0);
   },
 };
 

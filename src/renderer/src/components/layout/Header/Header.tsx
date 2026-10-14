@@ -46,13 +46,14 @@ export const Header = ({
         </Button>
       </div>
       <div
-        style={{ WebkitAppRegion: 'no-drag' } as any}
+        style={{ WebkitAppRegion: 'drag' } as any}
         className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1"
       >
         {tabs.map((tab) => (
           <div
             key={tab.id}
             onClick={() => onSelectTab(tab.id)}
+            style={{ WebkitAppRegion: 'no-drag' } as any}
             className={`group flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors ${
               tab.id === activeTabId
                 ? 'bg-app-surface text-app-text-primary shadow-[var(--app-shadow-sm)]'
