@@ -1,10 +1,13 @@
 import { Highlighter } from 'react-codemirror-runmode';
 
+import { resolveCodeLanguage } from '#renderer/lib/code-language';
+
 import { editorHighlightStyle } from '../editor-theme';
 import { MermaidDiagram } from '../MermaidDiagram';
+import { LanguageBadge } from './LanguageBadge';
 
 export const CodeBlock = ({ inline, className, children, ...props }: any) => {
-  const match = /language-(\w+)/.exec(className || '');
+  const match = /language-([\w+#.-]+)/.exec(className || '');
   const lang = match ? match[1] : '';
 
   const getCodeString = (nodes: any): string => {
@@ -37,8 +40,15 @@ export const CodeBlock = ({ inline, className, children, ...props }: any) => {
     return <MermaidDiagram code={cleanCode} />;
   }
 
+  const language = resolveCodeLanguage(lang);
+
   return (
     <div className="overflow-hidden">
+      {lang ? (
+        <div className="mb-3 flex items-center border-b border-app-border pb-2">
+          {language ? <LanguageBadge language={language} /> : null}
+        </div>
+      ) : null}
       {lang ? (
         <Highlighter lang={lang} theme={editorHighlightStyle}>
           {cleanCode}

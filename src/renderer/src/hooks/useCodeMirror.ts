@@ -21,6 +21,7 @@ import {
   codeEditorTheme,
   editorHighlightStyle,
 } from '#renderer/components/editor/editor-theme';
+import { languageCompletionSource } from '#renderer/lib/code-block-completion';
 import { emojiCompletionSource } from '#renderer/lib/emoji-completion';
 import {
   livePreviewCompartment,
@@ -72,7 +73,11 @@ const useCodeMirror = (props: Props) => {
             addKeymap: true,
           }),
           autocompletion({
-            override: [emojiCompletionSource, slashCommandCompletionSource],
+            override: [
+              languageCompletionSource,
+              emojiCompletionSource,
+              slashCommandCompletionSource,
+            ],
           }),
           codeEditorTheme,
           livePreviewCompartment.of(
