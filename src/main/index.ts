@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import icon from '../../resources/icon.png?asset';
 import { getDatabase } from './db/database';
 import * as repo from './db/repositories';
+import { buildGraph } from './graph/graph-data';
 import { exportMarkdownDirectory } from './import-export';
 import * as vault from './vault/vault-repository';
 import { createVaultService } from './vault/vault-service';
@@ -201,6 +202,36 @@ function createWindow(): void {
         .get(relPath) !== undefined;
     const note = await vault.getOrCreateDailyNote(db, vaultRoot(), day);
     return { note, created: !existed };
+  });
+
+  // ---- graph ----
+  ipcMain.handle('graph:get', async () => {
+    // `repo.listNotes` は rel_path を返さないため、リンク解決規則 1（相対パス一致）に
+    // 必要な列を読み取り専用クエリで取得する（daily:get-or-create と同じ方針）。
+    const rows = db
+      .prepare(
+        `SELECT id, title, folder_id, updated_at, rel_path, content
+         FROM notes WHERE deleted_at IS NULL
+         ORDER BY title COLLATE NOCASE`,
+      )
+      .all() as unknown as {
+      id: string;
+      title: string;
+      folder_id: string | null;
+      updated_at: number;
+      rel_path: string | null;
+      content: string;
+    }[];
+    return buildGraph(
+      rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        folderId: row.folder_id,
+        updatedAt: row.updated_at,
+        relPath: row.rel_path,
+        content: row.content,
+      })),
+    );
   });
 
   // ---- vault ----

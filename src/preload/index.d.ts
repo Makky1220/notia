@@ -51,6 +51,26 @@ export interface SearchResult {
   snippet: string;
 }
 
+/** グラフの 1 ノート（main の `GraphNode` と対応）。 */
+export interface GraphNode {
+  id: string;
+  title: string;
+  folderId: string | null;
+  updatedAt: number;
+  degree: number;
+}
+
+/** グラフの 1 エッジ（無向・一意ペア）。 */
+export interface GraphEdge {
+  source: string;
+  target: string;
+}
+
+export interface GraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
 export interface EditorTab {
   id: string;
   type: 'note';
@@ -134,6 +154,7 @@ declare global {
         partial: Record<string, unknown>,
       ) => Promise<AppSettings>;
       getTree: () => Promise<TreeItem[]>;
+      getGraph: () => Promise<GraphData>;
       createNote: (input?: {
         title?: string;
         folderId?: string | null;
