@@ -120,23 +120,23 @@
 
 ## Affected areas
 
-| File                                                                    | 変更内容                                   |
-| ----------------------------------------------------------------------- | ------------------------------------------ |
-| `src/main/graph/wikilink.ts` (新規)                                     | コード除外 + `[[…]]` 抽出の純関数          |
-| `src/main/graph/wikilink.test.ts` (新規)                                | 上記の単体テスト                           |
-| `src/main/graph/graph-data.ts` (新規)                                   | `buildGraph(notes)`（解決・集約）          |
-| `src/main/graph/graph-data.test.ts` (新規)                              | 上記の単体テスト                           |
-| `src/main/index.ts`                                                     | `graph:get` IPC ハンドラ                   |
-| `src/preload/index.ts` / `src/preload/index.d.ts`                       | `getGraph()` と `GraphData` 系型           |
-| `src/renderer/src/lib/graph-layout.ts` (新規)                           | 決定的な力指向レイアウト + 座標変換        |
-| `src/renderer/src/lib/graph-layout.test.ts` (新規)                      | 上記の単体テスト                           |
-| `src/renderer/src/components/graph/GraphView/GraphView.tsx` (新規)      | canvas 描画・操作・空状態                  |
-| `src/renderer/src/components/graph/GraphView/index.ts` (新規)           | エクスポート                               |
-| `src/renderer/src/components/graph/GraphView/GraphView.stories.tsx` (新規) | 表示・クリック・ホバーのストーリー      |
-| `src/renderer/src/components/layout/Header/Header.tsx` (+ stories)      | グラフ切替ボタン                           |
-| `src/renderer/src/App.tsx`                                              | `mainView` 状態・データ取得・切替配線      |
-| `README.md`                                                             | Graph view 節、Editor 節の非目標追記       |
-| `docs/architecture/data-model.md`                                       | リンクは派生（非保存）である旨を追記       |
+| File                                                                       | 変更内容                              |
+| -------------------------------------------------------------------------- | ------------------------------------- |
+| `src/main/graph/wikilink.ts` (新規)                                        | コード除外 + `[[…]]` 抽出の純関数     |
+| `src/main/graph/wikilink.test.ts` (新規)                                   | 上記の単体テスト                      |
+| `src/main/graph/graph-data.ts` (新規)                                      | `buildGraph(notes)`（解決・集約）     |
+| `src/main/graph/graph-data.test.ts` (新規)                                 | 上記の単体テスト                      |
+| `src/main/index.ts`                                                        | `graph:get` IPC ハンドラ              |
+| `src/preload/index.ts` / `src/preload/index.d.ts`                          | `getGraph()` と `GraphData` 系型      |
+| `src/renderer/src/lib/graph-layout.ts` (新規)                              | 決定的な力指向レイアウト + 座標変換   |
+| `src/renderer/src/lib/graph-layout.test.ts` (新規)                         | 上記の単体テスト                      |
+| `src/renderer/src/components/graph/GraphView/GraphView.tsx` (新規)         | canvas 描画・操作・空状態             |
+| `src/renderer/src/components/graph/GraphView/index.ts` (新規)              | エクスポート                          |
+| `src/renderer/src/components/graph/GraphView/GraphView.stories.tsx` (新規) | 表示・クリック・ホバーのストーリー    |
+| `src/renderer/src/components/layout/Header/Header.tsx` (+ stories)         | グラフ切替ボタン                      |
+| `src/renderer/src/App.tsx`                                                 | `mainView` 状態・データ取得・切替配線 |
+| `README.md`                                                                | Graph view 節、Editor 節の非目標追記  |
+| `docs/architecture/data-model.md`                                          | リンクは派生（非保存）である旨を追記  |
 
 ## Design decisions
 

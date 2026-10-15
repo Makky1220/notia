@@ -16,13 +16,13 @@
 
 ## Findings
 
-| Severity | Area | Finding | Evidence | Recommendation |
-| -------- | ---- | ------- | -------- | -------------- |
-| Low | null-safety | ノードボタンに `onPointerCancel` / `onLostPointerCapture` が無く、ドラッグ中に pointercancel が来ると `dragRef` が残る可能性がある | `GraphView.tsx:536-538`（`onPointerDown/Move/Up` のみ） | 余裕があればドラッグ終了処理を cancel でも呼ぶ。実害は小さく後続で可 |
-| Low | maintainability | 全ノードのラベルを常時描画するため、ノード数が多いと重なる | `GraphView.tsx:218-222` | README に対応規模（数百）を明記済み。クラッタ抑制は将来課題 |
-| Low | readability | `handleNodePointerMove` が毎回 `state.nodes.find` で O(n) 探索する | `GraphView.tsx:475` | ドラッグ中の数百ノードでは実害なし。必要時に id→node の Map 化 |
-| Info | exception-handling | `refreshGraph` の `catch {}` はエラーを握りつぶす | `App.tsx:231-236` | 直前スナップショット保持という意図がコメントで明示済み。妥当 |
-| Info | naming | `FALLBACK` と `FALLBACK_COLORS` が併存し紛らわしい | `GraphView.tsx:35,57` | 型付き代替なので許容。気になるなら `FALLBACK_TOKENS` へ改名 |
+| Severity | Area               | Finding                                                                                                                            | Evidence                                                | Recommendation                                                       |
+| -------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
+| Low      | null-safety        | ノードボタンに `onPointerCancel` / `onLostPointerCapture` が無く、ドラッグ中に pointercancel が来ると `dragRef` が残る可能性がある | `GraphView.tsx:536-538`（`onPointerDown/Move/Up` のみ） | 余裕があればドラッグ終了処理を cancel でも呼ぶ。実害は小さく後続で可 |
+| Low      | maintainability    | 全ノードのラベルを常時描画するため、ノード数が多いと重なる                                                                         | `GraphView.tsx:218-222`                                 | README に対応規模（数百）を明記済み。クラッタ抑制は将来課題          |
+| Low      | readability        | `handleNodePointerMove` が毎回 `state.nodes.find` で O(n) 探索する                                                                 | `GraphView.tsx:475`                                     | ドラッグ中の数百ノードでは実害なし。必要時に id→node の Map 化       |
+| Info     | exception-handling | `refreshGraph` の `catch {}` はエラーを握りつぶす                                                                                  | `App.tsx:231-236`                                       | 直前スナップショット保持という意図がコメントで明示済み。妥当         |
+| Info     | naming             | `FALLBACK` と `FALLBACK_COLORS` が併存し紛らわしい                                                                                 | `GraphView.tsx:35,57`                                   | 型付き代替なので許容。気になるなら `FALLBACK_TOKENS` へ改名          |
 
 CRITICAL / HIGH / MEDIUM の指摘は無し。ブロッキングな問題は検出されなかった。
 
@@ -40,8 +40,8 @@ CRITICAL / HIGH / MEDIUM の指摘は無し。ブロッキングな問題は検�
 
 ## Tech debt identified
 
-| Debt item | Impact | Why deferred | Trigger to pay down | Related plan/report |
-| --------- | ------ | ------------ | ------------------- | ------------------- |
+| Debt item                                                  | Impact                                       | Why deferred                                                                         | Trigger to pay down                                                    | Related plan/report                                         |
+| ---------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------------------------- |
 | ツリー操作（削除・新規・リネーム）ではグラフを再取得しない | グラフ表示中に削除してもノードが古いまま残る | AC 外。再取得契機は「表示開始 / `vault:changed` / 保存後デバウンス」のみと計画で確定 | グラフ利用が増え、削除時のズレが問題視されたらツリー更新系からも再取得 | `docs/plans/active/2026-10-15-graph-view.md` Open questions |
 
 ## Recommendation
