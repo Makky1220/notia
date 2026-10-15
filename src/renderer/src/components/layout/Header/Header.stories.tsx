@@ -100,4 +100,25 @@ export const SidebarClosed: Story = {
     onSelectTab: fn(),
     onCloseTab: fn(),
   },
+  play: async ({ canvas, canvasElement, args }) => {
+    const header = getHeader(canvasElement);
+
+    expect(appRegion(header)).toBe('drag');
+    const menuButton = header.querySelector('button');
+    expect(menuButton).not.toBeNull();
+    expect(closestNoDrag(menuButton)).not.toBeNull();
+
+    // タブ列は no-drag だが、右側の空きは drag のまま残る
+    const tabColumn = closestNoDrag(canvas.getByText('note-app'));
+    expect(tabColumn).not.toBeNull();
+    const dragWrapper = tabColumn!.parentElement;
+    expect(appRegion(dragWrapper)).toBe('drag');
+    expect(tabColumn!.getBoundingClientRect().width).toBeLessThan(
+      dragWrapper!.getBoundingClientRect().width,
+    );
+
+    // サイドバーが閉じていてもメニューボタンは押せる
+    await userEvent.click(menuButton!);
+    expect(args.onMenuClick).toHaveBeenCalled();
+  },
 };

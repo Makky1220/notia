@@ -1,0 +1,42 @@
+OpenAI Codex v0.160.1
+--------
+workdir: /Users/masaki/orca/workspaces/note-app-desktop/fix-window-move-bugs
+model: gpt-oss:latest
+provider: openai
+approval: never
+sandbox: danger-full-access
+reasoning effort: none
+reasoning summaries: none
+session id: 01a13a19-8d62-7682-93ef-b21c8b113954
+--------
+user
+changes against 'main'
+warning: Ignored unsupported project-local config keys in /Users/masaki/orca/workspaces/note-app-desktop/fix-window-move-bugs/.codex/config.toml: profiles. If you want these settings to apply, manually set them in your user-level config.toml.
+warning: Ignored unsupported project-local config keys in /Users/masaki/orca/workspaces/note-app-desktop/fix-window-move-bugs/.codex/config.toml: profiles. If you want these settings to apply, manually set them in your user-level config.toml.
+warning: loading hooks from both /Users/masaki/Developments/ghq/github.com/Makky1220/note-app-desktop/.codex/hooks.json and /Users/masaki/Developments/ghq/github.com/Makky1220/note-app-desktop/.codex/config.toml; prefer a single representation for this layer
+warning: Model metadata for `gpt-oss:latest` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.
+warning: Ignored unsupported project-local config keys in /Users/masaki/orca/workspaces/note-app-desktop/fix-window-move-bugs/.codex/config.toml: profiles. If you want these settings to apply, manually set them in your user-level config.toml.
+warning: loading hooks from both /Users/masaki/Developments/ghq/github.com/Makky1220/note-app-desktop/.codex/hooks.json and /Users/masaki/Developments/ghq/github.com/Makky1220/note-app-desktop/.codex/config.toml; prefer a single representation for this layer
+warning: Model metadata for `gpt-oss:latest` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.
+2026-10-14T11:08:35.802928Z ERROR codex_api::endpoint::responses_websocket: failed to connect to websocket: HTTP error: 401 Unauthorized, url: wss://api.openai.com/v1/responses
+2026-10-14T11:08:35.858459Z ERROR codex_api::endpoint::responses_websocket: failed to connect to websocket: HTTP error: 401 Unauthorized, url: wss://api.openai.com/v1/responses
+2026-10-14T11:08:35.969583Z ERROR codex_api::endpoint::responses_websocket: failed to connect to websocket: HTTP error: 401 Unauthorized, url: wss://api.openai.com/v1/responses
+2026-10-14T11:08:36.316086Z ERROR codex_api::endpoint::responses_websocket: failed to connect to websocket: HTTP error: 401 Unauthorized, url: wss://api.openai.com/v1/responses
+ERROR: Reconnecting... 2/5
+2026-10-14T11:08:36.874334Z ERROR codex_api::endpoint::responses_websocket: failed to connect to websocket: HTTP error: 401 Unauthorized, url: wss://api.openai.com/v1/responses
+ERROR: Reconnecting... 3/5
+2026-10-14T11:08:37.815170Z ERROR codex_api::endpoint::responses_websocket: failed to connect to websocket: HTTP error: 401 Unauthorized, url: wss://api.openai.com/v1/responses
+ERROR: Reconnecting... 4/5
+2026-10-14T11:08:39.654038Z ERROR codex_api::endpoint::responses_websocket: failed to connect to websocket: HTTP error: 401 Unauthorized, url: wss://api.openai.com/v1/responses
+ERROR: Reconnecting... 5/5
+2026-10-14T11:08:43.053423Z ERROR codex_api::endpoint::responses_websocket: failed to connect to websocket: HTTP error: 401 Unauthorized, url: wss://api.openai.com/v1/responses
+warning: Falling back from WebSockets to HTTPS transport. unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: wss://api.openai.com/v1/responses, cf-ray: a4a620b10cbb6506-NRT
+ERROR: Reconnecting... 1/5
+ERROR: Reconnecting... 2/5
+ERROR: Reconnecting... 3/5
+ERROR: Reconnecting... 4/5
+ERROR: Reconnecting... 5/5
+ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses, cf-ray: a4a620e27e81d555-NRT, request id: req_a824d2eeaa634a8e96d98e18d4ff1d89
+codex
+Review was interrupted. Please re-run /review and wait for it to complete.
+ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses, cf-ray: a4a620e27e81d555-NRT, request id: req_a824d2eeaa634a8e96d98e18d4ff1d89
