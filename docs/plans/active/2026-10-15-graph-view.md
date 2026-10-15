@@ -259,12 +259,16 @@
 - 未解決リンクを ghost ノードとして見せるか（Obsidian 相当）は今回スコープ外。
   リンク作成導線（`[[` 補完）と合わせて別タスクで検討する。
 - 大規模 vault 向けの Barnes-Hut 近似 / WebGL 描画は必要になった時点で検討する。
+- グラフ表示中にノートを削除・新規作成・リネームしても、その操作では再取得しない
+  （再取得契機は「表示開始 / `vault:changed` / 保存後のデバウンス」のみ）。AC 外だが、
+  ツリー操作後にグラフが古いままになる。必要ならツリー更新系のハンドラからも
+  再取得するよう拡張する。
 
 ## Progress checklist
 
 - [x] Plan reviewed
 - [x] Branch created (`feat/graph-view`)
-- [ ] Implementation started
+- [x] Implementation started
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
