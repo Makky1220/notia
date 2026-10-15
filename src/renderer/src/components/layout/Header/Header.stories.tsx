@@ -17,29 +17,20 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** 要素の `-webkit-app-region` を inline style から読む。 */
-const appRegion = (el: Element | null): string =>
-  el instanceof HTMLElement
-    ? el.style.getPropertyValue('-webkit-app-region')
-    : '';
-
-/** 指定要素の祖先で直近の `no-drag` 要素を返す（自身は含めない）。 */
-const closestNoDrag = (el: Element | null): HTMLElement | null => {
-  let node = el instanceof HTMLElement ? el.parentElement : null;
-  while (node) {
-    if (appRegion(node) === 'no-drag') return node;
-    node = node.parentElement;
-  }
-  return null;
-};
-
-const getHeader = (canvasElement: HTMLElement): HTMLElement => {
+const getHeaderRegions = (canvasElement: HTMLElement) => {
   const header = canvasElement.querySelector('header');
-  if (!(header instanceof HTMLElement)) {
-    throw new Error('Header story did not render a <header> element');
+  const menu = header?.children.item(0);
+  const tabStrip = header?.children.item(1);
+
+  if (!menu || !tabStrip) {
+    throw new Error('Expected the header menu and tab strip');
   }
-  return header;
+
+  return { menu, tabStrip };
 };
+
+const getAppRegion = (element: Element) =>
+  getComputedStyle(element).getPropertyValue('-webkit-app-region');
 
 export const WithTabs: Story = {
   args: {
@@ -57,31 +48,29 @@ export const WithTabs: Story = {
     onSelectTab: fn(),
     onCloseTab: fn(),
   },
-  play: async ({ canvas, canvasElement, args }) => {
-    const header = getHeader(canvasElement);
+  play: async ({ canvasElement, args }) => {
+    const { menu, tabStrip } = getHeaderRegions(canvasElement);
+    expect(getAppRegion(menu)).toBe('no-drag');
+    expect(getAppRegion(tabStrip)).toBe('drag');
 
-    // ヘッダー自体は drag、メニューボタンは no-drag の内側にある
-    expect(appRegion(header)).toBe('drag');
-    const menuButton = header.querySelector('button');
-    expect(menuButton).not.toBeNull();
-    expect(closestNoDrag(menuButton)).not.toBeNull();
+    const tabs = Array.from(tabStrip.children);
+    expect(tabs).toHaveLength(2);
+    for (const tab of tabs) {
+      expect(getAppRegion(tab)).toBe('no-drag');
+    }
 
-    // タブ列の no-drag は残り幅いっぱいではなく、右側に drag の空きが残る
-    const tabColumn = closestNoDrag(canvas.getByText('Second'));
-    expect(tabColumn).not.toBeNull();
-    const dragWrapper = tabColumn!.parentElement;
-    expect(appRegion(dragWrapper)).toBe('drag');
-    expect(tabColumn!.getBoundingClientRect().width).toBeLessThan(
-      dragWrapper!.getBoundingClientRect().width,
+    await userEvent.click(tabs[0]);
+    expect(args.onSelectTab).toHaveBeenCalledWith(mockNoteTab.id);
+
+    const closeButton = canvasElement.querySelector(
+      'button[aria-label="Close tab"]',
     );
-
-    // タブ選択と閉じるは no-drag 箱の中で今までどおり動く
-    await userEvent.click(canvas.getByText('Second'));
-    expect(args.onSelectTab).toHaveBeenCalledWith('tab-2');
-    await userEvent.click(
-      canvas.getAllByRole('button', { name: 'Close tab' })[0],
-    );
-    expect(args.onCloseTab).toHaveBeenCalledWith('tab-1');
+    if (!closeButton) {
+      throw new Error('Expected a close-tab button');
+    }
+    await userEvent.click(closeButton);
+    expect(args.onCloseTab).toHaveBeenCalledWith(mockNoteTab.id);
+    expect(args.onSelectTab).toHaveBeenCalledTimes(1);
   },
 };
 
@@ -95,16 +84,10 @@ export const EmptyTabs: Story = {
     onCloseTab: fn(),
   },
   play: async ({ canvasElement }) => {
-    const header = getHeader(canvasElement);
-
-    // タブが無いとき、ヘッダー内の no-drag はメニューボタン側だけ。
-    // 残り幅は drag のままでウィンドウを移動できる。
-    expect(appRegion(header)).toBe('drag');
-    const noDrags = Array.from(
-      header.querySelectorAll<HTMLElement>('*'),
-    ).filter((el) => appRegion(el) === 'no-drag');
-    expect(noDrags).toHaveLength(1);
-    expect(noDrags[0].contains(header.querySelector('button'))).toBe(true);
+    const { menu, tabStrip } = getHeaderRegions(canvasElement);
+    expect(getAppRegion(menu)).toBe('no-drag');
+    expect(getAppRegion(tabStrip)).toBe('drag');
+    expect(tabStrip.childElementCount).toBe(0);
   },
 };
 
