@@ -1,0 +1,72 @@
+# Cross-review raw output (opencode subprocess, model opencode/nemotron-3.5-lightning-free)
+# Date: 2026-10-15  Branch: feat/graph-view  Base: main
+# Session: ses_ec0d5f783ffetzu0WXHw0l1L1o
+# diff size: 3084 lines
+
+## Adversarial Diff Review: feat/graph-view
+
+### Overall Verdict: **Largely solid** — the diff implements the graph view feature competently within its scoped non-goals, with no critical blockers. All 356 unit tests pass, typecheck passes, build passes, and storybook builds successfully. No new npm dependencies are added.
+
+However, several findings warrant attention before merge.
+
+---
+
+### HIGH Severity
+
+| # | File:Line | Issue | Impact |
+|---|-----------|-------|--------|
+| 1 | `src/main/index.ts:208-235` | `graph:get` IPC handler has **no try/catch**. If the SQLite query fails (database locked, corrupted), the error propagates uncaught, potentially crashing the renderer or leaving `graph:get` response undefined. | Could cause app crash or permanent stale graph data with no fallback |
+
+**Fix**: Wrap handler body in try/catch, return `{ nodes: [], edges: [] }` on failure, and log the error.
+
+---
+
+### MEDIUM Severity
+
+| # | File:Line | Issue | Impact |
+|---|-----------|-------|--------|
+| 2 | `src/main/graph/graph-data.ts:40-42` | `stripMarkdownExtension("md")` → `""` (empty string). A note/target named "md" would be resolved to empty, breaking link resolution. | Link resolution could silently break for notes named "md" |
+| 3 | `src/main/graph/wikilink.ts:29` | `FENCE_OPEN` regex uses `line.trimStart()`, which may miss fences with >3 leading spaces or text before the fence markers. Indented fences or fences after prose could leak `[[...]]` into link extraction. | Some links inside fences could incorrectly become edges, corrupting graph structure |
+| 4 | `src/renderer/src/App.tsx:232-238` | `refreshGraph` silently catches all errors — no logging, no user feedback, just keeps stale graph data. Transient failures (race conditions during window setup) would be invisible. | Users see no graph or empty state with no indication of why; recovery requires navigating away and back |
+
+**Fixes**:
+- #2: Add length guard: `value.length > 3 && value.toLowerCase().endsWith('.md') ? ...`
+- #3: Use `line.trim()` instead of `line.trimStart()` for fence detection, or add explicit whitespace handling
+- #4: Add `console.error` in catch block; optionally show transient status message
+
+---
+
+### LOW Severity
+
+| # | File:Line | Issue | Impact |
+|---|-----------|-------|--------|
+| 5 | `src/renderer/src/components/graph/GraphView.tsx` | No `onPointerCancel` on node drag buttons. If pointer is cancelled during drag, `dragRef` persists indefinitely. | Minor — node may appear "stuck" in drag state, but subsequent clicks correctly open the note |
+| 6 | `src/renderer/src/lib/graph-layout.ts:246-265` | `hitTestNode` doesn't account for device pixel ratio. On high-DPR displays, hit area is effectively smaller. | UX degradation on Retina displays — nodes feel harder to click/hover |
+| 7 | `src/main/graph/wikilink.ts:51-52` | `INLINE_CODE` regex `/(`+)([\s\S]*?)\1/g` has nested quantifiers that could theoretically cause backtracking on pathological input. | Unlikely in practice but could cause UI freeze on extreme markdown |
+| 8 | Test gap | No direct test of `graph:get` SQL query path. The `index.ts` row-mapping code bypassed by manual `GraphSourceNote` construction in tests. | If SQL schema changes, the mapping layer could break without detection |
+
+---
+
+### Key Observations
+
+- **Correctness**: The wikilink parser correctly handles all 4 syntax variants, code exclusion (fences + inline), case-insensitive matching, and deterministic tie-breaking (relPath → title → id). The `buildGraph` function correctly drops unresolved links, self-links, and collapses duplicate edges.
+
+- **Security**: No new npm dependencies. The `graph:get` handler is read-only (no filesystem writes). SQL query uses hardcoded columns — no injection risk. Wikilink extraction is pure (no code execution).
+
+- **Error handling**: The app has a reasonable pattern of `try/catch` keeping previous snapshots on failure (seen in `refreshGraph`, `handleVaultChanged`). The gap is specifically the `graph:get` handler lacking any error handling.
+
+- **Scope adherence**: All non-goals from the plan are respected — no preview/editor link rendering, no new dependencies, no tag/folder edges, no localSearch/filter. The O(n²) limitation is documented in README.
+
+- **Test coverage**: 356 tests pass including 54 new unit tests for `wikilink`, `graph-data`, and `graph-layout`. Storybook interaction tests (114 pass) cover the GraphView component, header toggle, and empty/no-edges states.
+
+---
+
+### Recommended Fixes Before Merge
+
+1. **Critical**: Add try/catch to `graph:get` IPC handler with graceful fallback
+2. **High**: Fix `stripMarkdownExtension` to avoid empty string production  
+3. **Medium**: Add error logging to `refreshGraph` in App.tsx
+4. **Low**: Add `onPointerCancel` handler on node buttons
+5. **Low**: Consider DPR awareness in `hitTestNode`
+
+All other findings are within the project's acknowledged constraints and scope. The diff is ready to merge with the above corrections.
