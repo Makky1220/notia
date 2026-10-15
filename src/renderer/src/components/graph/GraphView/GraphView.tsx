@@ -482,21 +482,33 @@ export const GraphView = ({ data, onOpenNote, seed = 1 }: GraphViewProps) => {
       kick();
     };
 
-  const handleNodePointerUp =
-    (nodeId: string) => (event: React.PointerEvent<HTMLButtonElement>) => {
-      const drag = dragRef.current;
-      if (!drag || drag.nodeId !== nodeId) return;
-      event.stopPropagation();
-      dragRef.current = null;
-      try {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-          event.currentTarget.releasePointerCapture(event.pointerId);
-        }
-      } catch {
-        // ignore
+  /** ドラッグを終了する。キャンセル時はノートを開かない。 */
+  const endNodeDrag = (
+    nodeId: string,
+    event: React.PointerEvent<HTMLButtonElement>,
+    open: boolean,
+  ) => {
+    const drag = dragRef.current;
+    if (!drag || drag.nodeId !== nodeId) return;
+    event.stopPropagation();
+    dragRef.current = null;
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
       }
-      if (!drag.moved) onOpenNote(nodeId);
-    };
+    } catch {
+      // ignore
+    }
+    if (open && !drag.moved) onOpenNote(nodeId);
+  };
+
+  const handleNodePointerUp =
+    (nodeId: string) => (event: React.PointerEvent<HTMLButtonElement>) =>
+      endNodeDrag(nodeId, event, true);
+
+  const handleNodePointerCancel =
+    (nodeId: string) => (event: React.PointerEvent<HTMLButtonElement>) =>
+      endNodeDrag(nodeId, event, false);
 
   const showEmpty = data.nodes.length === 0;
   const showHint = data.nodes.length > 0 && data.edges.length === 0;
@@ -536,6 +548,7 @@ export const GraphView = ({ data, onOpenNote, seed = 1 }: GraphViewProps) => {
                   onPointerDown={handleNodePointerDown(node.id)}
                   onPointerMove={handleNodePointerMove(node.id)}
                   onPointerUp={handleNodePointerUp(node.id)}
+                  onPointerCancel={handleNodePointerCancel(node.id)}
                   onPointerEnter={() => setHoveredId(node.id)}
                   onPointerLeave={() =>
                     setHoveredId((current) =>

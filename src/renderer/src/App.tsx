@@ -232,8 +232,9 @@ function App() {
   const refreshGraph = useCallback(async () => {
     try {
       setGraphData(await window.api.getGraph());
-    } catch {
+    } catch (error) {
       // keep the previous snapshot on failure
+      console.error('failed to refresh graph data', error);
     }
   }, []);
 
