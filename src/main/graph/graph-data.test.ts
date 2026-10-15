@@ -207,6 +207,55 @@ describe('buildGraph', () => {
     expect(edges).toEqual([{ source: 'a', target: 'b' }]);
   });
 
+  it('resolves a link to a Japanese-titled note', () => {
+    const notes = [
+      note({ id: 'src', title: 'Source', content: '[[日本語ノート]]' }),
+      note({ id: 'jp', title: '日本語ノート' }),
+    ];
+
+    const { nodes, edges } = buildGraph(notes);
+
+    expect(edges).toEqual([{ source: 'src', target: 'jp' }]);
+    expect(nodes.map((n) => n.degree)).toEqual([1, 1]);
+  });
+
+  it('resolves a link to an emoji-titled note', () => {
+    const notes = [
+      note({ id: 'src', title: 'Source', content: '[[メモ😀]]' }),
+      note({ id: 'memo', title: 'メモ😀' }),
+    ];
+
+    const { edges } = buildGraph(notes);
+
+    expect(edges).toEqual([{ source: 'src', target: 'memo' }]);
+  });
+
+  it('resolves a link through a relative path in a Japanese folder', () => {
+    const notes = [
+      note({ id: 'src', title: 'Source', content: '[[企画/方針]]' }),
+      note({ id: 'plan', title: '方針', relPath: '企画/方針.md' }),
+    ];
+
+    const { edges } = buildGraph(notes);
+
+    expect(edges).toEqual([{ source: 'src', target: 'plan' }]);
+  });
+
+  it('handles a very long body without throwing', () => {
+    const notes = [
+      note({
+        id: 'src',
+        title: 'Source',
+        content: `${'x'.repeat(200_000)}\n[[Target]]`,
+      }),
+      note({ id: 'target', title: 'Target' }),
+    ];
+
+    const { edges } = buildGraph(notes);
+
+    expect(edges).toEqual([{ source: 'src', target: 'target' }]);
+  });
+
   it('handles an empty title without crashing', () => {
     const notes = [
       note({ id: 'a', title: 'A', content: '[[whatever]]' }),

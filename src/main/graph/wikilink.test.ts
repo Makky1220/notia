@@ -153,6 +153,37 @@ describe('extractWikilinks', () => {
   });
 });
 
+describe('extractWikilinks with non-ASCII targets', () => {
+  it('extracts a Japanese target without optional keys', () => {
+    const [link] = extractWikilinks('[[日本語ノート]]');
+    expect(link).toEqual({ target: '日本語ノート', embed: false });
+    expect(Object.keys(link)).toEqual(['target', 'embed']);
+  });
+
+  it('extracts a Japanese target with a label containing an emoji', () => {
+    const [link] = extractWikilinks('[[企画/2026年計画|年間😀]]');
+    expect(link).toEqual({
+      target: '企画/2026年計画',
+      label: '年間😀',
+      embed: false,
+    });
+  });
+
+  it('marks an emoji target as an embed', () => {
+    const [link] = extractWikilinks('![[メモ😀]]');
+    expect(link).toEqual({ target: 'メモ😀', embed: true });
+  });
+
+  it('extracts a Japanese target with an emoji section', () => {
+    const [link] = extractWikilinks('[[タイトル#見出し😀]]');
+    expect(link).toEqual({
+      target: 'タイトル',
+      section: '見出し😀',
+      embed: false,
+    });
+  });
+});
+
 describe('stripCodeSegments', () => {
   it('returns an empty string for empty input', () => {
     expect(stripCodeSegments('')).toBe('');
