@@ -1,4 +1,4 @@
-import { Menu, X, FileText } from 'lucide-react';
+import { Menu, Network, X, FileText } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { type EditorTab } from '#preload/index.d';
 
@@ -12,6 +12,8 @@ interface Props {
   activeTabId: string | null;
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
+  mainView: 'note' | 'graph';
+  onToggleMainView: () => void;
 }
 
 export const Header = ({
@@ -21,6 +23,8 @@ export const Header = ({
   activeTabId,
   onSelectTab,
   onCloseTab,
+  mainView,
+  onToggleMainView,
 }: Props) => {
   const [isMac, setIsMac] = useState(false);
 
@@ -86,6 +90,21 @@ export const Header = ({
             ))}
           </div>
         )}
+      </div>
+      <div
+        style={{ WebkitAppRegion: 'no-drag' } as any}
+        className="flex shrink-0 items-center pr-1"
+      >
+        <Button
+          variant="icon"
+          size="sm"
+          onClick={onToggleMainView}
+          aria-pressed={mainView === 'graph'}
+          title="Graph view"
+          aria-label="Graph view"
+        >
+          <Network size={16} />
+        </Button>
       </div>
     </header>
   );

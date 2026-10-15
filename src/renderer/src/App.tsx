@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import { Header } from './components/layout/Header';
 import { MarkdownEditor } from './components/editor/MarkdownEditor';
+import { GraphView } from './components/graph/GraphView';
 import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { Button } from './components/ui/Button';
@@ -20,6 +21,7 @@ import {
 } from './plugins';
 import {
   type EditorTab,
+  type GraphData,
   type NoteMeta,
   type SearchResult,
   type Tag,
@@ -44,6 +46,7 @@ import {
 
 type ViewMode = 'editor' | 'split' | 'preview';
 type SidebarTab = 'file' | 'calendar' | 'tags' | 'trash';
+type MainView = 'note' | 'graph';
 interface DailyNoteEntry {
   date: string;
   noteId: string;
@@ -100,6 +103,11 @@ function App() {
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('file');
   const [viewMode, setViewMode] = useState<ViewMode>('editor');
+  const [mainView, setMainView] = useState<MainView>('note');
+  const [graphData, setGraphData] = useState<GraphData>({
+    nodes: [],
+    edges: [],
+  });
   const [tree, setTree] = useState<TreeItem[]>([]);
   const [openTabs, setOpenTabs] = useState<EditorTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
@@ -139,6 +147,9 @@ function App() {
   const [titleFocusRequest, setTitleFocusRequest] = useState(0);
   const [actionStatus, setActionStatus] = useState<string | null>(null);
   const actionStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const graphRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
 
@@ -216,6 +227,26 @@ function App() {
       setTagFilteredNotes([]);
     }
   }, []);
+
+  /** グラフデータを取り直す。失敗時は直前のスナップショットを保持する。 */
+  const refreshGraph = useCallback(async () => {
+    try {
+      setGraphData(await window.api.getGraph());
+    } catch {
+      // keep the previous snapshot on failure
+    }
+  }, []);
+
+  /** グラフ表示中のノート保存後にデバウンスしてグラフを取り直す。 */
+  const scheduleGraphRefresh = useCallback(() => {
+    if (mainView !== 'graph') return;
+    if (graphRefreshTimerRef.current)
+      clearTimeout(graphRefreshTimerRef.current);
+    graphRefreshTimerRef.current = setTimeout(() => {
+      graphRefreshTimerRef.current = null;
+      void refreshGraph();
+    }, 400);
+  }, [mainView, refreshGraph]);
 
   const bootstrap = useCallback(async () => {
     const loaded = await window.api.readSettings();
@@ -302,6 +333,14 @@ function App() {
     [openTabForNote],
   );
 
+  const handleOpenNoteFromGraph = useCallback(
+    (id: string) => {
+      setMainView('note');
+      void openTabForNote(id);
+    },
+    [openTabForNote],
+  );
+
   const handleCloseTab = useCallback(
     (tabId: string) => {
       setOpenTabs((prev) => {
@@ -330,8 +369,9 @@ function App() {
       const tab = openTabs.find((t) => t.id === tabId);
       if (!tab || tab.type !== 'note' || !tab.note) return;
       await window.api.saveNote(tab.note.id, content);
+      scheduleGraphRefresh();
     },
-    [openTabs],
+    [openTabs, scheduleGraphRefresh],
   );
 
   const handleCreateNote = useCallback(async () => {
@@ -459,6 +499,9 @@ function App() {
     async (_relPaths: string[]) => {
       await refreshTree();
       await refreshTrashedNotes().catch(() => {});
+      if (mainView === 'graph') {
+        await refreshGraph();
+      }
       const nextTags = await refreshTags().catch(() => tags);
       setSelectedTagIds((prev) =>
         prev.filter((id) => nextTags.some((t) => t.id === id)),
@@ -495,7 +538,9 @@ function App() {
     },
     [
       activeTabId,
+      mainView,
       openTabs,
+      refreshGraph,
       refreshNoteTags,
       refreshTagFilteredNotes,
       refreshTags,
@@ -513,6 +558,11 @@ function App() {
     });
     return () => off();
   }, [handleVaultChanged]);
+
+  // グラフビューを開いたときにデータを取り直す。
+  useEffect(() => {
+    if (mainView === 'graph') void refreshGraph();
+  }, [mainView, refreshGraph]);
 
   const handleToggleTag = useCallback((id: string) => {
     setSelectedTagIds((prev) =>
@@ -721,6 +771,8 @@ function App() {
     return () => {
       if (actionStatusTimerRef.current)
         clearTimeout(actionStatusTimerRef.current);
+      if (graphRefreshTimerRef.current)
+        clearTimeout(graphRefreshTimerRef.current);
     };
   }, []);
 
@@ -847,36 +899,44 @@ function App() {
           activeTabId={activeTabId}
           onSelectTab={setActiveTabId}
           onCloseTab={handleCloseTab}
+          mainView={mainView}
+          onToggleMainView={() =>
+            setMainView((v) => (v === 'graph' ? 'note' : 'graph'))
+          }
         />
         <div className="min-h-0 flex-1">
-          <MarkdownEditor
-            activeTab={activeTab}
-            viewMode={viewMode}
-            livePreview={livePreview}
-            onViewModeChange={setViewMode}
-            onContentChange={handleContentChange}
-            onSave={handleSaveNote}
-            saveRequest={saveRequest}
-            titleFocusRequest={titleFocusRequest}
-            onEditorViewReady={(view) => {
-              editorViewRef.current = view;
-            }}
-            onRename={(noteId, newTitle) => {
-              const tab = openTabs.find(
-                (t) => t.type === 'note' && t.note?.id === noteId,
-              );
-              if (tab && tab.note) {
-                void handleRenameNode(
-                  { ...tab.note, type: 'note' } as TreeItem,
-                  newTitle,
+          {mainView === 'graph' ? (
+            <GraphView data={graphData} onOpenNote={handleOpenNoteFromGraph} />
+          ) : (
+            <MarkdownEditor
+              activeTab={activeTab}
+              viewMode={viewMode}
+              livePreview={livePreview}
+              onViewModeChange={setViewMode}
+              onContentChange={handleContentChange}
+              onSave={handleSaveNote}
+              saveRequest={saveRequest}
+              titleFocusRequest={titleFocusRequest}
+              onEditorViewReady={(view) => {
+                editorViewRef.current = view;
+              }}
+              onRename={(noteId, newTitle) => {
+                const tab = openTabs.find(
+                  (t) => t.type === 'note' && t.note?.id === noteId,
                 );
-              }
-            }}
-            noteTags={noteTags}
-            allTags={tags}
-            onAddTag={handleAddNoteTag}
-            onRemoveTag={handleRemoveNoteTag}
-          />
+                if (tab && tab.note) {
+                  void handleRenameNode(
+                    { ...tab.note, type: 'note' } as TreeItem,
+                    newTitle,
+                  );
+                }
+              }}
+              noteTags={noteTags}
+              allTags={tags}
+              onAddTag={handleAddNoteTag}
+              onRemoveTag={handleRemoveNoteTag}
+            />
+          )}
         </div>
       </main>
       <SettingsModal

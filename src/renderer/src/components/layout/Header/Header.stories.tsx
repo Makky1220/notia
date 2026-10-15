@@ -56,6 +56,8 @@ export const WithTabs: Story = {
     activeTabId: mockNoteTab.id,
     onSelectTab: fn(),
     onCloseTab: fn(),
+    mainView: 'note',
+    onToggleMainView: fn(),
   },
   play: async ({ canvas, canvasElement, args }) => {
     const header = getHeader(canvasElement);
@@ -93,17 +95,19 @@ export const EmptyTabs: Story = {
     activeTabId: null,
     onSelectTab: fn(),
     onCloseTab: fn(),
+    mainView: 'note',
+    onToggleMainView: fn(),
   },
   play: async ({ canvasElement }) => {
     const header = getHeader(canvasElement);
 
-    // タブが無いとき、ヘッダー内の no-drag はメニューボタン側だけ。
+    // タブが無いとき、ヘッダー内の no-drag はメニューボタン側とグラフ切替ボタン側の 2 つ。
     // 残り幅は drag のままでウィンドウを移動できる。
     expect(appRegion(header)).toBe('drag');
     const noDrags = Array.from(
       header.querySelectorAll<HTMLElement>('*'),
     ).filter((el) => appRegion(el) === 'no-drag');
-    expect(noDrags).toHaveLength(1);
+    expect(noDrags).toHaveLength(2);
     expect(noDrags[0].contains(header.querySelector('button'))).toBe(true);
   },
 };
@@ -116,6 +120,8 @@ export const SidebarClosed: Story = {
     activeTabId: mockNoteTab.id,
     onSelectTab: fn(),
     onCloseTab: fn(),
+    mainView: 'note',
+    onToggleMainView: fn(),
   },
   play: async ({ canvas, canvasElement, args }) => {
     const header = getHeader(canvasElement);
@@ -137,5 +143,50 @@ export const SidebarClosed: Story = {
     // サイドバーが閉じていてもメニューボタンは押せる
     await userEvent.click(menuButton!);
     expect(args.onMenuClick).toHaveBeenCalled();
+  },
+};
+
+export const GraphToggle: Story = {
+  args: {
+    isOpen: true,
+    onMenuClick: fn(),
+    tabs: [mockNoteTab],
+    activeTabId: mockNoteTab.id,
+    onSelectTab: fn(),
+    onCloseTab: fn(),
+    mainView: 'note',
+    onToggleMainView: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    const graphButton = canvas.getByRole('button', { name: 'Graph view' });
+
+    // ノート表示中は aria-pressed が false、右端の no-drag の内側にある
+    expect(graphButton.getAttribute('aria-pressed')).toBe('false');
+    expect(closestNoDrag(graphButton)).not.toBeNull();
+
+    await userEvent.click(graphButton);
+    expect(args.onToggleMainView).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const GraphToggleActive: Story = {
+  args: {
+    isOpen: true,
+    onMenuClick: fn(),
+    tabs: [mockNoteTab],
+    activeTabId: mockNoteTab.id,
+    onSelectTab: fn(),
+    onCloseTab: fn(),
+    mainView: 'graph',
+    onToggleMainView: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    const graphButton = canvas.getByRole('button', { name: 'Graph view' });
+
+    // グラフ表示中は aria-pressed が true
+    expect(graphButton.getAttribute('aria-pressed')).toBe('true');
+
+    await userEvent.click(graphButton);
+    expect(args.onToggleMainView).toHaveBeenCalledTimes(1);
   },
 };
