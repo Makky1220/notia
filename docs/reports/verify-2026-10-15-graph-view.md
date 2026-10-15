@@ -72,3 +72,24 @@
 
 静的検証は **pass**。AC の未達は「format:check 全緑」のみで、これは本変更のスコープ外である
 既存の markdown ドリフトに起因する。ブロッキングな仕様未達は無し。
+
+## Cycle 2 re-verification (2026-10-16)
+
+Follow-up fixes for cross-review findings #3/#4/#5 were applied and re-verified.
+
+| Command                                      | Result       | Notes                                                                  |
+| -------------------------------------------- | ------------ | ---------------------------------------------------------------------- |
+| `./scripts/run-verify.sh`                    | pass         | lint + typecheck + test（356 pass）                                    |
+| `./scripts/run-static-verify.sh`             | pass         | oxlint + tsc                                                           |
+| `pnpm run build`                             | pass         | electron-vite build ✓ built in 430ms                                   |
+| `pnpm run build-storybook`                   | pass         | Storybook build completed successfully                                 |
+| `pnpm exec oxfmt --check`（変更 3 ファイル） | pass         | `README.md` / `App.tsx` / `GraphView.tsx` は clean                     |
+| `pnpm run format:check`（全体）              | fail（既存） | 依然 13 件の既存 markdown ドリフトのみ。今回の変更ファイルは含まれない |
+
+Spec compliance は cycle 1 と変わらず。追加で解消した cross-review 指摘:
+
+- #4: `refreshGraph` の失敗を `console.error` で記録（可観測性）。
+- #5: ノードボタンに `onPointerCancel` を追加（ドラッグ状態の取り残し防止）。
+- #3: ネストしたコードフェンスの制限を README に明記。
+
+Verdict: **pass**（cycle 1 から退行なし）。

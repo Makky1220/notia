@@ -48,3 +48,20 @@ CRITICAL / HIGH / MEDIUM の指摘は無し。ブロッキングな問題は検�
 
 - Merge: 可（ブロッキング指摘なし。`run-verify.sh` も pass）
 - Follow-ups: 上表の Low 項目とツリー操作時の再取得は、必要になった時点で対応する。
+
+## Cycle 2 re-review (2026-10-16)
+
+Cross-review triage selected 3 cheap WORTH_CONSIDERING fixes; reviewed the follow-up diff
+(`95b7f5b..HEAD`, 2 commits, 3 files):
+
+- `src/renderer/src/App.tsx` — added `console.error('failed to refresh graph data', error)` in
+  `refreshGraph`'s catch. Keeps the previous snapshot (behavior unchanged); improves diagnostics.
+  No new null-safety or security concerns.
+- `src/renderer/src/components/graph/GraphView/GraphView.tsx` — extracted `endNodeDrag(nodeId, event, open)`
+  shared by `handleNodePointerUp` (open=true) and the new `handleNodePointerCancel` (open=false).
+  Naming is grep-able; the `open` flag is documented by an inline comment. Cancel no longer opens a note
+  and still releases pointer capture. No debug code or leftovers.
+- `README.md` — documented that fence detection only looks at line-leading markers, so
+  list-nested fences are not recognized. Content-only; oxfmt-clean.
+
+No CRITICAL/HIGH/MEDIUM findings in the follow-up diff. Recommendation unchanged: **merge**.

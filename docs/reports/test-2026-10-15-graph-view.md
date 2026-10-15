@@ -65,3 +65,29 @@
 
 **ゲート判定: pass**（テストは緑。PR 作成へ進める）。上記の test gap は非ブロッキングで、
 実機での手動確認とカバレッジ導入をフォローアップとして残す。
+
+## Cycle 2 re-test (2026-10-16)
+
+| Suite / Command                            | Tests | Passed | Failed | Skipped | Duration |
+| ------------------------------------------ | ----- | ------ | ------ | ------- | -------- |
+| `./scripts/run-verify.sh`（unit 全件）     | 356   | 356    | 0      | 0       | 3.86s    |
+| `pnpm exec vitest run --project storybook` | 114   | 114    | 0      | 0       | ~5s      |
+
+- unit: 変更（`refreshGraph` のログ / `onPointerCancel` 追加）に対して退行なし。356 pass。
+- storybook: GraphView 4 ストーリー（Default / No Edges / Empty / Hover Highlights Neighbors）と
+  Header 追加 2 ストーリーを含め pass。
+
+### Known flakiness (pre-existing, unrelated)
+
+- `src/renderer/src/components/editor/Editor/Editor.stories.tsx > Emoji Completion` が
+  断続的に失敗する（`expected { status: 'pending' } to deeply equal { status: 'active' }`）。
+  約 3〜4 回に 1 回の頻度。この file は `main..HEAD` の diff に含まれず（editor は未変更）、
+  グラフビューとは無関係の既存フレーク。tech debt として記録:
+  `docs/tech-debt/2026-10-16-flaky-editor-emoji-completion-story.md`。
+- 再実行で pass することを複数回確認済み（fail→pass を観測）。
+
+### Verdict
+
+- Pass: unit 356 / storybook 114（フレーク再実行で pass）。
+- Fail: なし（ブロッキングなし）。
+- Blocked: なし。
