@@ -1,0 +1,265 @@
+/**
+ * 依存なし・決定的な力指向レイアウト（Fruchterman–Reingold 近似）と
+ * 画面座標への写像・ヒットテスト。
+ *
+ * すべて純関数として実装し、同じ入力 + 同じ seed なら同じ結果を返す。
+ * canvas 描画側（GraphView）はこのモジュールだけに依存する。
+ */
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+export interface LayoutNode {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+}
+
+/** `LayoutState.nodes` のインデックスを参照する辺。 */
+export interface LayoutEdge {
+  source: number;
+  target: number;
+}
+
+export interface LayoutState {
+  nodes: LayoutNode[];
+  edges: LayoutEdge[];
+  alpha: number;
+  width: number;
+  height: number;
+  seed: number;
+}
+
+/** 画面座標への写像: screen = world * scale + offset */
+export interface Viewport {
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+/** これ未満になったら収束済みとみなす。 */
+export const ALPHA_MIN = 0.005;
+
+/** レイアウト開始 / 再加熱時の alpha。 */
+export const ALPHA_START = 0.8;
+
+/** alpha の 1 ステップあたりの減衰率。 */
+const ALPHA_DECAY = 0.95;
+
+/**
+ * 理想エッジ長 k に掛ける係数。
+ *
+ * 全ペア反発では各ノードが非隣接ノードからも押されるため、平衡エッジ長は
+ * k より大きくなる。仕様の目安 0.9 では 10 ノードリングで平衡が初期配置より
+ * 長くなり縮まなかったため、実測で十分な余裕をもって収束する 0.6 に調整した
+ * （800×600 / seed 42 / 10 ノード + コードで初期平均 ≒ 236.8 → 300 ステップ後 ≒ 201.5）。
+ */
+const K_FACTOR = 0.6;
+
+/** 中心引力の強さ。 */
+const GRAVITY = 0.01;
+
+/**
+ * alpha を実移動量（px）へ写す温度係数。
+ *
+ * alpha 自体は正規化された [0, 1] の温度で、1 ステップの移動量は
+ * `alpha * TEMPERATURE_FACTOR * min(width, height)` を上限とする。
+ * FR の温度スケジュールを canvas サイズに合わせることで、300 ステップ程度で
+ * 理想エッジ長へ収束させつつ、alpha の減衰で終盤は滑らかに静止する。
+ */
+const TEMPERATURE_FACTOR = 0.1;
+
+/** ゼロ除算を避けるための微小値。 */
+const EPS = 1e-6;
+
+/**
+ * 決定的な PRNG（mulberry32）。同じ seed からは常に同じ数列を返す。
+ */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * seed 付き PRNG でノードを中心付近に散布し、初期状態を作る。
+ *
+ * 辺は id → index に解決して取り込む。存在しない id を参照する辺は
+ * 防御的に黙って捨てる（renderer には解決済みの辺が届く前提）。
+ */
+export function createLayoutState(
+  nodes: readonly { id: string }[],
+  edges: readonly { source: string; target: string }[],
+  options: { width: number; height: number; seed?: number },
+): LayoutState {
+  const { width, height } = options;
+  const seed = options.seed ?? 1;
+  const rand = mulberry32(seed);
+
+  const indexById = new Map<string, number>();
+  const layoutNodes: LayoutNode[] = nodes.map((node, index) => {
+    if (!indexById.has(node.id)) indexById.set(node.id, index);
+    return {
+      id: node.id,
+      x: width / 2 + (rand() - 0.5) * width * 0.6,
+      y: height / 2 + (rand() - 0.5) * height * 0.6,
+      vx: 0,
+      vy: 0,
+    };
+  });
+
+  const layoutEdges: LayoutEdge[] = [];
+  for (const edge of edges) {
+    const source = indexById.get(edge.source);
+    const target = indexById.get(edge.target);
+    if (source === undefined || target === undefined) continue;
+    layoutEdges.push({ source, target });
+  }
+
+  return {
+    nodes: layoutNodes,
+    edges: layoutEdges,
+    alpha: ALPHA_START,
+    width,
+    height,
+    seed,
+  };
+}
+
+/**
+ * 1 ステップだけシミュレーションを進め、同じ state を（in-place で）返す。
+ *
+ * FR の温度モデルに従い、1 ステップの移動量を温度（alpha を canvas サイズに
+ * 写した値）でクランプする。
+ */
+export function stepLayout(state: LayoutState): LayoutState {
+  const { nodes, edges } = state;
+  const n = nodes.length;
+
+  if (n <= 1) {
+    state.alpha = Math.max(0, state.alpha * ALPHA_DECAY);
+    return state;
+  }
+
+  const area = state.width * state.height;
+  const k = Math.max(Math.sqrt(area / n) * K_FACTOR, EPS);
+  const centerX = state.width / 2;
+  const centerY = state.height / 2;
+
+  const dispX = new Array<number>(n).fill(0);
+  const dispY = new Array<number>(n).fill(0);
+
+  // 全ペア反発（O(n²)）
+  for (let i = 0; i < n; i++) {
+    const a = nodes[i];
+    for (let j = i + 1; j < n; j++) {
+      const b = nodes[j];
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const dist = Math.max(Math.hypot(dx, dy), EPS);
+      const force = (k * k) / dist;
+      const fx = (dx / dist) * force;
+      const fy = (dy / dist) * force;
+      dispX[i] += fx;
+      dispY[i] += fy;
+      dispX[j] -= fx;
+      dispY[j] -= fy;
+    }
+  }
+
+  // エッジのバネ（引力）
+  for (const edge of edges) {
+    const a = nodes[edge.source];
+    const b = nodes[edge.target];
+    if (!a || !b) continue;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dist = Math.max(Math.hypot(dx, dy), EPS);
+    const force = (dist * dist) / k;
+    const fx = (dx / dist) * force;
+    const fy = (dy / dist) * force;
+    dispX[edge.source] += fx;
+    dispY[edge.source] += fy;
+    dispX[edge.target] -= fx;
+    dispY[edge.target] -= fy;
+  }
+
+  // 中心引力（非連結成分を画面内に留める）
+  for (let i = 0; i < n; i++) {
+    dispX[i] += GRAVITY * (centerX - nodes[i].x);
+    dispY[i] += GRAVITY * (centerY - nodes[i].y);
+  }
+
+  // 移動量を温度（alpha を canvas サイズに写した値）でクランプして適用
+  const alpha = state.alpha;
+  const temperature =
+    alpha * Math.min(state.width, state.height) * TEMPERATURE_FACTOR;
+  for (let i = 0; i < n; i++) {
+    const len = Math.hypot(dispX[i], dispY[i]);
+    if (len > 0) {
+      const scale = Math.min(len, temperature) / len;
+      nodes[i].x += dispX[i] * scale;
+      nodes[i].y += dispY[i] * scale;
+    }
+  }
+
+  state.alpha = Math.max(0, alpha * ALPHA_DECAY);
+  return state;
+}
+
+/** alpha が ALPHA_MIN 未満になったら true。 */
+export function isSettled(state: LayoutState): boolean {
+  return state.alpha < ALPHA_MIN;
+}
+
+/** ドラッグ等で alpha を引き上げて再加熱する。既定 alpha は ALPHA_START。 */
+export function reheatLayout(state: LayoutState, alpha = ALPHA_START): void {
+  state.alpha = alpha;
+}
+
+export function worldToScreen(point: Vec2, viewport: Viewport): Vec2 {
+  return {
+    x: point.x * viewport.scale + viewport.offsetX,
+    y: point.y * viewport.scale + viewport.offsetY,
+  };
+}
+
+export function screenToWorld(point: Vec2, viewport: Viewport): Vec2 {
+  return {
+    x: (point.x - viewport.offsetX) / viewport.scale,
+    y: (point.y - viewport.offsetY) / viewport.scale,
+  };
+}
+
+/**
+ * 画面座標に最も近く、screen 距離が radius 以内のノードを返す。
+ * 該当が無ければ null。同距離の場合は若いインデックスを優先する。
+ */
+export function hitTestNode(
+  state: LayoutState,
+  viewport: Viewport,
+  screenPoint: Vec2,
+  radius: number,
+): LayoutNode | null {
+  let best: LayoutNode | null = null;
+  let bestDist = Infinity;
+
+  for (const node of state.nodes) {
+    const screen = worldToScreen(node, viewport);
+    const dist = Math.hypot(screen.x - screenPoint.x, screen.y - screenPoint.y);
+    if (dist <= radius && dist < bestDist) {
+      best = node;
+      bestDist = dist;
+    }
+  }
+
+  return best;
+}
