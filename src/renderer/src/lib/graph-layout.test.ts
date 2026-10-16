@@ -46,6 +46,29 @@ function coordinates(state: LayoutState): { x: number; y: number }[] {
   return state.nodes.map((node) => ({ x: node.x, y: node.y }));
 }
 
+/** レイアウトの外接矩形のサイズ。端に張り付くと canvas いっぱいに近づく。 */
+function boundingBox(state: LayoutState): { width: number; height: number } {
+  const xs = state.nodes.map((node) => node.x);
+  const ys = state.nodes.map((node) => node.y);
+  return {
+    width: Math.max(...xs) - Math.min(...xs),
+    height: Math.max(...ys) - Math.min(...ys),
+  };
+}
+
+/** 最小のノード間距離。重なり・潰れの検出に使う。 */
+function minPairwiseDistance(state: LayoutState): number {
+  let min = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < state.nodes.length; i++) {
+    for (let j = i + 1; j < state.nodes.length; j++) {
+      const a = state.nodes[i];
+      const b = state.nodes[j];
+      min = Math.min(min, Math.hypot(a.x - b.x, a.y - b.y));
+    }
+  }
+  return min;
+}
+
 /** 全ノードがキャンバス（+ 微小な許容）内に収まっていることを検証する。 */
 function expectAllInFrame(
   state: LayoutState,
@@ -187,14 +210,18 @@ describe('stepLayout', () => {
 
     for (let i = 0; i < 300; i++) stepLayout(state);
 
+    // 中心引力を強めたことで、初期配置から明確に縮んで平衡へ収束する
+    // （実測: 236.8 → 137.7、理想エッジ長 k = 131.5）。
     expect(meanEdgeLength(state)).toBeLessThan(initial);
+    expect(meanEdgeLength(state)).toBeLessThan(initial * 0.7);
   });
 });
 
 describe('frame containment', () => {
-  // 全ペア反発は非連結 / 疎なグラフで中心引力に勝つため、位置をフレーム内に
-  // クランプしないとノードが画面外へ飛ぶ（回帰の実測: 孤立 10 ノードで
-  // 中心から約 1188px、全ノードがキャンバス外）。
+  // クランプは画面外への飛散を防ぐ安全網。以前は中心引力が弱く、これが唯一の
+  // 抑制手段だった（回帰の実測: クランプなしだと孤立 10 ノードが中心から約
+  // 1188px まで飛び、全ノードがキャンバス外）。現在は中心引力が主たる抑制で、
+  // クランプは最終防衛線として残す。
 
   it('keeps isolated nodes (no edges) inside the canvas', () => {
     const nodes = Array.from({ length: 10 }, (_, i) => ({ id: `n${i}` }));
@@ -247,6 +274,84 @@ describe('frame containment', () => {
       expect(Number.isFinite(node.y)).toBe(true);
     }
     expectAllInFrame(state, 10, 8);
+  });
+});
+
+describe('interior layout (centering)', () => {
+  // 中心引力（GRAVITY）が弱いと、外向きの全ペア反発に負けてノードがフレーム端
+  // （クランプ境界）に張り付く。GRAVITY を強めた現在は端に張り付かず中央付近に
+  // 収まることを固定する。しきい値は実測（isolated / sparse で bbox ≤ 74%、
+  // connected で bbox ≥ 43%、minPair ≥ 92）に十分な余裕をもたせている。
+
+  /** ノード半径は 6px なので、20px 以上あれば視覚的に重ならない。 */
+  const MIN_PAIR_DISTANCE = 20;
+
+  function buildGraph(fixture: GraphFixture, seed: number): LayoutState {
+    const state = createLayoutState(fixture.nodes, fixture.edges, {
+      ...OPTIONS,
+      seed,
+    });
+    for (let i = 0; i < 400; i++) stepLayout(state);
+    return state;
+  }
+
+  function expectInterior(state: LayoutState): void {
+    const box = boundingBox(state);
+    // 端に張り付くと外接矩形が canvas いっぱい（≒ 768x568）になる。
+    expect(box.width).toBeLessThan(OPTIONS.width * 0.85);
+    expect(box.height).toBeLessThan(OPTIONS.height * 0.85);
+    // 逆に中心引力が効きすぎて潰れていないこと。
+    expect(box.width).toBeGreaterThan(OPTIONS.width * 0.25);
+    expect(box.height).toBeGreaterThan(OPTIONS.height * 0.25);
+    expect(minPairwiseDistance(state)).toBeGreaterThan(MIN_PAIR_DISTANCE);
+  }
+
+  it('keeps isolated nodes (no edges) away from the frame edges', () => {
+    const fixture: GraphFixture = {
+      nodes: Array.from({ length: 10 }, (_, i) => ({ id: `n${i}` })),
+      edges: [],
+    };
+    expectInterior(buildGraph(fixture, 42));
+  });
+
+  it('keeps a sparse graph away from the frame edges', () => {
+    const fixture: GraphFixture = {
+      nodes: Array.from({ length: 12 }, (_, i) => ({ id: `n${i}` })),
+      edges: [
+        { source: 'n0', target: 'n1' },
+        { source: 'n2', target: 'n3' },
+      ],
+    };
+    expectInterior(buildGraph(fixture, 42));
+  });
+
+  it('keeps a connected graph interior instead of stretching edge-to-edge', () => {
+    expectInterior(buildGraph(connectedGraph(), 42));
+  });
+
+  it('centers the layout near the middle of the canvas', () => {
+    const fixtures: GraphFixture[] = [
+      {
+        nodes: Array.from({ length: 10 }, (_, i) => ({ id: `n${i}` })),
+        edges: [],
+      },
+      connectedGraph(),
+    ];
+
+    for (const fixture of fixtures) {
+      const state = buildGraph(fixture, 42);
+      const cx =
+        state.nodes.reduce((sum, node) => sum + node.x, 0) / state.nodes.length;
+      const cy =
+        state.nodes.reduce((sum, node) => sum + node.y, 0) / state.nodes.length;
+      // 中心引力は canvas 中心へ向かう線形バネなので、重心はほぼ中心に一致する。
+      expect(Math.abs(cx - OPTIONS.width / 2)).toBeLessThan(
+        OPTIONS.width * 0.1,
+      );
+      expect(Math.abs(cy - OPTIONS.height / 2)).toBeLessThan(
+        OPTIONS.height * 0.1,
+      );
+    }
   });
 });
 
