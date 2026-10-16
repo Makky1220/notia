@@ -72,6 +72,9 @@ const K_FACTOR = 0.6;
  * 2 にすると 2 ノード系の平衡エッジ長がちょうど理想長 k に一致し、連結グラフの
  * 平均エッジ長も k 近傍へ収束しつつ、孤立 / 疎なグラフでもノードがフレーム端に
  * 張り付かず中央付近に収まる（実測: 孤立 10 ノードの端張り付き 10/10 → 0/10）。
+ *
+ * この強さは減衰付きの更新（`VELOCITY_DECAY`）と組み合わせて初めて安定する。
+ * 減衰なしで力をそのまま位置へ足すと 1 を超える係数では振動するため。
  */
 const GRAVITY = 2;
 
@@ -84,6 +87,17 @@ const GRAVITY = 2;
  * 理想エッジ長へ収束させつつ、alpha の減衰で終盤は滑らかに静止する。
  */
 const TEMPERATURE_FACTOR = 0.1;
+
+/**
+ * 速度の減衰率（摩擦）。
+ *
+ * 力をそのまま位置へ足す減衰なしの更新では、平衡近傍で 1 ステップごとに移動方向が
+ * 反転するリミットサイクル（持続的な微小振動）が残る。速度に摩擦をかけて減衰
+ * させることで系が定常点へ収束し、ノードが震えず滑らかに静止する。
+ * 0.6 は収束の速さと滑らかさのバランスで選んだ（実測: 一定 alpha でも 50 ステップ
+ * 後の移動量が 0px に収束し、端張り付き・理想エッジ長も維持）。
+ */
+const VELOCITY_DECAY = 0.6;
 
 /** ゼロ除算を避けるための微小値。 */
 const EPS = 1e-6;
@@ -159,8 +173,9 @@ export function createLayoutState(
 /**
  * 1 ステップだけシミュレーションを進め、同じ state を（in-place で）返す。
  *
- * FR の温度モデルに従い、1 ステップの移動量を温度（alpha を canvas サイズに
- * 写した値）でクランプする。
+ * 力は速度（`vx` / `vy`）へ加えて摩擦で減衰させ、速度を温度（alpha を canvas
+ * サイズに写した値）でクランプして位置へ適用する。FR の温度スケジュールに
+ * 速度の減衰を加えることで、収束が滑らかになり、静止後の微小振動を避けられる。
  */
 export function stepLayout(state: LayoutState): LayoutState {
   const { nodes, edges } = state;
@@ -220,8 +235,11 @@ export function stepLayout(state: LayoutState): LayoutState {
     dispY[i] += GRAVITY * (centerY - nodes[i].y);
   }
 
-  // 移動量を温度（alpha を canvas サイズに写した値）でクランプして適用し、
-  // 位置を余白付きフレーム内に制限する（FR の frame 制約）。
+  // 力（disp）を速度へ加えて摩擦で減衰させ、速度を温度（alpha を canvas サイズに
+  // 写した値）でクランプして位置へ適用する。減衰なしで力をそのまま位置へ足すと、
+  // 平衡近傍で 1 ステップごとに移動方向が反転して振動が残る（リミットサイクル）が、
+  // 速度の摩擦（`VELOCITY_DECAY`）により系は定常点へ滑らかに収束する。
+  // 最後に位置を余白付きフレーム内へ制限する（FR の frame 制約 / 安全網）。
   const alpha = state.alpha;
   const temperature =
     alpha * Math.min(state.width, state.height) * TEMPERATURE_FACTOR;
@@ -232,15 +250,16 @@ export function stepLayout(state: LayoutState): LayoutState {
   const minY = marginY;
   const maxY = state.height - marginY;
   for (let i = 0; i < n; i++) {
-    const len = Math.hypot(dispX[i], dispY[i]);
-    if (len > 0) {
-      const scale = Math.min(len, temperature) / len;
-      nodes[i].x += dispX[i] * scale;
-      nodes[i].y += dispY[i] * scale;
-    }
+    const node = nodes[i];
+    node.vx = (node.vx + dispX[i]) * VELOCITY_DECAY;
+    node.vy = (node.vy + dispY[i]) * VELOCITY_DECAY;
+    const speed = Math.hypot(node.vx, node.vy);
+    const scale = speed > temperature ? temperature / speed : 1;
+    node.x += node.vx * scale;
+    node.y += node.vy * scale;
     // 反発のみを受けるノード（孤立 / 非連結）も画面内に留める。
-    nodes[i].x = Math.min(Math.max(nodes[i].x, minX), maxX);
-    nodes[i].y = Math.min(Math.max(nodes[i].y, minY), maxY);
+    node.x = Math.min(Math.max(node.x, minX), maxX);
+    node.y = Math.min(Math.max(node.y, minY), maxY);
   }
 
   state.alpha = Math.max(0, alpha * ALPHA_DECAY);

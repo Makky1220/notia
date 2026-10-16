@@ -355,6 +355,63 @@ describe('interior layout (centering)', () => {
   });
 });
 
+describe('smooth settling (damping)', () => {
+  // 力をそのまま位置へ足す減衰なしの更新では、平衡近傍で移動方向が 1 ステップごとに
+  // 反転し続ける（リミットサイクル = 見た目の振動 / 「挙動不審」）。速度に摩擦を
+  // かける（VELOCITY_DECAY）ことで系は滑らかに収束する。
+  //
+  // 滑らかさ = |p[i]-p[i-2]| / (|p[i]-p[i-1]| + |p[i-1]-p[i-2]|)。
+  // 同方向へ進む（滑らか）なら ≈ 1、振動なら ≈ 0 になる。実測: 減衰なしでは
+  // 孤立 / 連結いずれも ≈ 0.1、減衰ありでは孤立 ≈ 0.87 / 連結 ≈ 0.49。
+
+  /** レイアウトを収束まで進め、軌跡の滑らかさ（中央値）を返す。 */
+  function smoothness(state: LayoutState): number {
+    const tracks: { x: number; y: number }[][] = state.nodes.map(() => []);
+    while (!isSettled(state)) {
+      stepLayout(state);
+      state.nodes.forEach((node, i) => {
+        tracks[i].push({ x: node.x, y: node.y });
+      });
+    }
+
+    const ratios: number[] = [];
+    for (const track of tracks) {
+      for (let i = 2; i < track.length; i++) {
+        const d1 = Math.hypot(
+          track[i].x - track[i - 1].x,
+          track[i].y - track[i - 1].y,
+        );
+        const d0 = Math.hypot(
+          track[i - 1].x - track[i - 2].x,
+          track[i - 1].y - track[i - 2].y,
+        );
+        const net = Math.hypot(
+          track[i].x - track[i - 2].x,
+          track[i].y - track[i - 2].y,
+        );
+        if (d1 + d0 > 1) ratios.push(net / (d1 + d0));
+      }
+    }
+    ratios.sort((a, b) => a - b);
+    return ratios[Math.floor(ratios.length / 2)];
+  }
+
+  it('settles smoothly without residual vibration (isolated nodes)', () => {
+    const nodes = Array.from({ length: 10 }, (_, i) => ({ id: `n${i}` }));
+    const state = createLayoutState(nodes, [], { ...OPTIONS, seed: 42 });
+    expect(smoothness(state)).toBeGreaterThan(0.6);
+  });
+
+  it('settles smoothly without residual vibration (connected graph)', () => {
+    const graph = connectedGraph();
+    const state = createLayoutState(graph.nodes, graph.edges, {
+      ...OPTIONS,
+      seed: 42,
+    });
+    expect(smoothness(state)).toBeGreaterThan(0.35);
+  });
+});
+
 describe('alpha lifecycle', () => {
   it('decays monotonically and settles after enough steps', () => {
     const graph = connectedGraph();
