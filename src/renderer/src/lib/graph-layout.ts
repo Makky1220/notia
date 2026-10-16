@@ -77,6 +77,15 @@ const TEMPERATURE_FACTOR = 0.1;
 const EPS = 1e-6;
 
 /**
+ * 位置をフレーム内に制限する際の画面端からの余白（px）。
+ *
+ * 全ペア反発は非連結 / 疎なグラフで中心引力（`GRAVITY`）に勝つため、位置を
+ * 制限しないとノードが画面外まで飛び続けて見えなくなる。本来の
+ * Fruchterman–Reingold と同じく各ステップで位置をフレーム内へクランプする。
+ */
+const FRAME_MARGIN = 16;
+
+/**
  * 決定的な PRNG（mulberry32）。同じ seed からは常に同じ数列を返す。
  */
 function mulberry32(seed: number): () => number {
@@ -198,10 +207,17 @@ export function stepLayout(state: LayoutState): LayoutState {
     dispY[i] += GRAVITY * (centerY - nodes[i].y);
   }
 
-  // 移動量を温度（alpha を canvas サイズに写した値）でクランプして適用
+  // 移動量を温度（alpha を canvas サイズに写した値）でクランプして適用し、
+  // 位置を余白付きフレーム内に制限する（FR の frame 制約）。
   const alpha = state.alpha;
   const temperature =
     alpha * Math.min(state.width, state.height) * TEMPERATURE_FACTOR;
+  const marginX = Math.min(FRAME_MARGIN, state.width / 2);
+  const marginY = Math.min(FRAME_MARGIN, state.height / 2);
+  const minX = marginX;
+  const maxX = state.width - marginX;
+  const minY = marginY;
+  const maxY = state.height - marginY;
   for (let i = 0; i < n; i++) {
     const len = Math.hypot(dispX[i], dispY[i]);
     if (len > 0) {
@@ -209,6 +225,9 @@ export function stepLayout(state: LayoutState): LayoutState {
       nodes[i].x += dispX[i] * scale;
       nodes[i].y += dispY[i] * scale;
     }
+    // 反発のみを受けるノード（孤立 / 非連結）も画面内に留める。
+    nodes[i].x = Math.min(Math.max(nodes[i].x, minX), maxX);
+    nodes[i].y = Math.min(Math.max(nodes[i].y, minY), maxY);
   }
 
   state.alpha = Math.max(0, alpha * ALPHA_DECAY);

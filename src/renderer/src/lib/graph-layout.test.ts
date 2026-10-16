@@ -46,6 +46,20 @@ function coordinates(state: LayoutState): { x: number; y: number }[] {
   return state.nodes.map((node) => ({ x: node.x, y: node.y }));
 }
 
+/** 全ノードがキャンバス（+ 微小な許容）内に収まっていることを検証する。 */
+function expectAllInFrame(
+  state: LayoutState,
+  width: number,
+  height: number,
+): void {
+  for (const node of state.nodes) {
+    expect(node.x).toBeGreaterThanOrEqual(0);
+    expect(node.x).toBeLessThanOrEqual(width);
+    expect(node.y).toBeGreaterThanOrEqual(0);
+    expect(node.y).toBeLessThanOrEqual(height);
+  }
+}
+
 const OPTIONS = { width: 800, height: 600 };
 
 describe('createLayoutState', () => {
@@ -174,6 +188,65 @@ describe('stepLayout', () => {
     for (let i = 0; i < 300; i++) stepLayout(state);
 
     expect(meanEdgeLength(state)).toBeLessThan(initial);
+  });
+});
+
+describe('frame containment', () => {
+  // 全ペア反発は非連結 / 疎なグラフで中心引力に勝つため、位置をフレーム内に
+  // クランプしないとノードが画面外へ飛ぶ（回帰の実測: 孤立 10 ノードで
+  // 中心から約 1188px、全ノードがキャンバス外）。
+
+  it('keeps isolated nodes (no edges) inside the canvas', () => {
+    const nodes = Array.from({ length: 10 }, (_, i) => ({ id: `n${i}` }));
+    const state = createLayoutState(nodes, [], { ...OPTIONS, seed: 42 });
+
+    for (let i = 0; i < 400; i++) stepLayout(state);
+
+    expectAllInFrame(state, OPTIONS.width, OPTIONS.height);
+  });
+
+  it('keeps a sparse graph (few edges, many nodes) inside the canvas', () => {
+    const nodes = Array.from({ length: 12 }, (_, i) => ({ id: `n${i}` }));
+    const state = createLayoutState(
+      nodes,
+      [
+        { source: 'n0', target: 'n1' },
+        { source: 'n2', target: 'n3' },
+      ],
+      { ...OPTIONS, seed: 42 },
+    );
+
+    for (let i = 0; i < 400; i++) stepLayout(state);
+
+    expectAllInFrame(state, OPTIONS.width, OPTIONS.height);
+  });
+
+  it('keeps a connected graph inside the canvas', () => {
+    const graph = connectedGraph();
+    const state = createLayoutState(graph.nodes, graph.edges, {
+      ...OPTIONS,
+      seed: 42,
+    });
+
+    for (let i = 0; i < 400; i++) stepLayout(state);
+
+    expectAllInFrame(state, OPTIONS.width, OPTIONS.height);
+  });
+
+  it('handles a canvas smaller than twice the frame margin', () => {
+    const state = createLayoutState(
+      [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+      [],
+      { width: 10, height: 8, seed: 42 },
+    );
+
+    for (let i = 0; i < 400; i++) stepLayout(state);
+
+    for (const node of state.nodes) {
+      expect(Number.isFinite(node.x)).toBe(true);
+      expect(Number.isFinite(node.y)).toBe(true);
+    }
+    expectAllInFrame(state, 10, 8);
   });
 });
 
