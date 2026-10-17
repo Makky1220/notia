@@ -428,9 +428,41 @@ describe('smooth settling (damping)', () => {
     return maxStep;
   }
 
+  /**
+   * 「揺れ」の指標。各ノードが最終位置から 5px 以内に入ったあと、再び離れた
+   * 最大距離（px）。大きいほど平衡点を行き過ぎて揺れ戻っている。
+   */
+  function overshoot(state: LayoutState): number {
+    const tracks: { x: number; y: number }[][] = state.nodes.map(() => []);
+    while (!isSettled(state)) {
+      stepLayout(state);
+      state.nodes.forEach((node, i) => {
+        tracks[i].push({ x: node.x, y: node.y });
+      });
+    }
+
+    let total = 0;
+    for (const track of tracks) {
+      const final = track[track.length - 1];
+      const entered = track.findIndex(
+        (point) => Math.hypot(point.x - final.x, point.y - final.y) <= 5,
+      );
+      if (entered < 0) continue;
+      let max = 0;
+      for (let i = entered; i < track.length; i++) {
+        max = Math.max(
+          max,
+          Math.hypot(track[i].x - final.x, track[i].y - final.y),
+        );
+      }
+      total += max;
+    }
+    return total / tracks.length;
+  }
+
   it('starts gently so nodes glide instead of jumping', () => {
-    // 初速は alpha * TEMPERATURE_FACTOR * min(w, h) = 0.8 * 0.04 * 600 ≒ 19px。
-    // ノード径 12px の 2 倍未満に抑え、数フレームで飛んで「カクッ」と見えるのを防ぐ。
+    // 初速は alpha * TEMPERATURE_FACTOR * min(w, h) = 0.8 * 0.03 * 600 ≒ 14px。
+    // ノード径 12px と同程度に抑え、数フレームで飛んで「カクッ」と見えるのを防ぐ。
     const fixtures: GraphFixture[] = [
       {
         nodes: Array.from({ length: 10 }, (_, i) => ({ id: `n${i}` })),
@@ -443,7 +475,32 @@ describe('smooth settling (damping)', () => {
         ...OPTIONS,
         seed: 42,
       });
-      expect(maxStepPerFrame(state)).toBeLessThan(25);
+      expect(maxStepPerFrame(state)).toBeLessThan(16);
+    }
+  });
+
+  it('keeps swaying modest so nodes do not overshoot their rest position', () => {
+    // TEMPERATURE_FACTOR が大きいと平衡点を大きく行き過ぎて揺れ戻る
+    // （「揺れすぎ」）。以前の 0.1 では孤立 / 連結いずれも 20px 前後の
+    // 行き過ぎが出ていた。複数 seed の平均で評価する。
+    const fixtures: GraphFixture[] = [
+      {
+        nodes: Array.from({ length: 10 }, (_, i) => ({ id: `n${i}` })),
+        edges: [],
+      },
+      connectedGraph(),
+    ];
+    const seeds = [1, 7, 42, 3, 11];
+    for (const fixture of fixtures) {
+      let total = 0;
+      for (const seed of seeds) {
+        const state = createLayoutState(fixture.nodes, fixture.edges, {
+          ...OPTIONS,
+          seed,
+        });
+        total += overshoot(state);
+      }
+      expect(total / seeds.length).toBeLessThan(12);
     }
   });
 });
