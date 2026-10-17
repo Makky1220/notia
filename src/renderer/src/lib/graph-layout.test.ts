@@ -410,6 +410,42 @@ describe('smooth settling (damping)', () => {
     });
     expect(smoothness(state)).toBeGreaterThan(0.35);
   });
+
+  /** アニメーション中の 1 フレーム最大移動量（= 初速の指標）。 */
+  function maxStepPerFrame(state: LayoutState): number {
+    let maxStep = 0;
+    while (!isSettled(state)) {
+      const before = coordinates(state);
+      stepLayout(state);
+      const after = coordinates(state);
+      for (let i = 0; i < before.length; i++) {
+        maxStep = Math.max(
+          maxStep,
+          Math.hypot(after[i].x - before[i].x, after[i].y - before[i].y),
+        );
+      }
+    }
+    return maxStep;
+  }
+
+  it('starts gently so nodes glide instead of jumping', () => {
+    // 初速は alpha * TEMPERATURE_FACTOR * min(w, h) = 0.8 * 0.04 * 600 ≒ 19px。
+    // ノード径 12px の 2 倍未満に抑え、数フレームで飛んで「カクッ」と見えるのを防ぐ。
+    const fixtures: GraphFixture[] = [
+      {
+        nodes: Array.from({ length: 10 }, (_, i) => ({ id: `n${i}` })),
+        edges: [],
+      },
+      connectedGraph(),
+    ];
+    for (const fixture of fixtures) {
+      const state = createLayoutState(fixture.nodes, fixture.edges, {
+        ...OPTIONS,
+        seed: 42,
+      });
+      expect(maxStepPerFrame(state)).toBeLessThan(25);
+    }
+  });
 });
 
 describe('alpha lifecycle', () => {
