@@ -1,44 +1,40 @@
 import type { CodeLanguageDisplay } from '#renderer/lib/code-language';
-import {
-  LANGUAGE_BADGE_COLOR,
-  badgeTextColor,
-} from '#renderer/lib/code-language';
 import { languageIcon } from '#renderer/lib/language-icons';
 
 interface Props {
   language: CodeLanguageDisplay;
 }
 
+/**
+ * Header mark for a fenced code block: the language's logo, or the monogram
+ * when simple-icons has no brand-accurate logo. No chip and no visible label —
+ * the glyph is painted in the theme's primary text color (4.86:1 or better on
+ * the code block background in all nine bundled themes) so it follows light
+ * and dark themes, and the language name stays available to screen readers and
+ * to the native tooltip.
+ */
 export const LanguageBadge = ({ language }: Props) => {
   const icon = languageIcon(language.id);
-  const textColor = badgeTextColor(LANGUAGE_BADGE_COLOR);
+
+  if (!icon) {
+    return (
+      <span className="text-xs font-semibold text-app-text-primary">
+        <span aria-hidden="true">{language.mono}</span>
+        <span className="sr-only">{language.label}</span>
+      </span>
+    );
+  }
 
   return (
-    <span className="inline-flex items-center gap-2">
-      <span
-        aria-hidden="true"
-        className="inline-flex h-4 w-6 items-center justify-center rounded text-[9px] font-semibold leading-none tracking-tight"
-        style={{
-          backgroundColor: LANGUAGE_BADGE_COLOR,
-          color: textColor,
-        }}
-      >
-        {icon ? (
-          <svg
-            viewBox="0 0 24 24"
-            className="h-3 w-3"
-            fill="currentColor"
-            focusable="false"
-          >
-            <path d={icon.path} />
-          </svg>
-        ) : (
-          language.mono
-        )}
-      </span>
-      <span className="text-xs font-medium text-app-text-secondary">
-        {language.label}
-      </span>
-    </span>
+    <svg
+      viewBox="0 0 24 24"
+      role="img"
+      focusable="false"
+      className="h-4 w-4 text-app-text-primary"
+      fill="currentColor"
+    >
+      <title>{language.label}</title>
+      <path d={icon.path} />
+    </svg>
   );
 };
