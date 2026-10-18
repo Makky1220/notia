@@ -132,9 +132,21 @@ export function badgeTextColor(color: string): string {
   const match = /^#?([0-9a-f]{6})$/i.exec(color);
   if (!match) return '#ffffff';
   const value = Number.parseInt(match[1], 16);
-  const r = (value >> 16) & 0xff;
-  const g = (value >> 8) & 0xff;
-  const b = value & 0xff;
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.6 ? '#111111' : '#ffffff';
+  // White keeps the existing badge look whenever it stays readable; otherwise
+  // fall back to dark text so the badge clears the WCAG 3:1 non-text minimum
+  // (badge glyphs are graphics, not text). One of the two always clears 3:1.
+  return contrastAgainstWhite(value) >= 3 ? '#ffffff' : '#111111';
+}
+
+function contrastAgainstWhite(rgb: number): number {
+  const channel = (c: number): number => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance =
+    0.2126 * channel((rgb >> 16) & 0xff) +
+    0.7152 * channel((rgb >> 8) & 0xff) +
+    0.0722 * channel(rgb & 0xff);
+  // contrast of the background against white (white relative luminance is 1)
+  return 1.05 / (luminance + 0.05);
 }

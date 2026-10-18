@@ -70,11 +70,24 @@ describe('resolveCodeLanguage', () => {
 describe('badgeTextColor', () => {
   it('returns dark text for light backgrounds', () => {
     expect(badgeTextColor('#f7df1e')).toBe('#111111');
+    expect(badgeTextColor('#ffffff')).toBe('#111111');
   });
 
   it('returns white text for dark backgrounds', () => {
     expect(badgeTextColor('#3178c6')).toBe('#ffffff');
     expect(badgeTextColor('#111111')).toBe('#ffffff');
+  });
+
+  it('switches to dark text when white falls below 3:1', () => {
+    // brand colors where white text was unreadable (WCAG non-text minimum)
+    expect(badgeTextColor('#41b883')).toBe('#111111'); // vue green
+    expect(badgeTextColor('#e38c00')).toBe('#111111'); // sql orange
+    expect(badgeTextColor('#00add8')).toBe('#111111'); // go cyan
+  });
+
+  it('keeps white for mid-tone backgrounds that still clear 3:1', () => {
+    expect(badgeTextColor('#cc6699')).toBe('#ffffff'); // sass
+    expect(badgeTextColor('#2496ed')).toBe('#ffffff'); // docker
   });
 
   it('defaults to white for unparseable colors', () => {
