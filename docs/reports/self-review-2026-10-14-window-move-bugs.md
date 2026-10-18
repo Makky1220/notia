@@ -14,10 +14,10 @@
 
 ## Findings
 
-| Severity | Area | Finding | Evidence | Recommendation |
-| -------- | ---- | ------- | -------- | -------------- |
-| LOW | maintainability | `getBoundingClientRect().width` comparison in the `play` assertions depends on the Storybook viewport being wider than the one/two tab chips. A very narrow viewport could make the tab column fill the wrapper and fail. | `Header.stories.tsx` (3 play functions) | Acceptable for the fixed `layout: 'fullscreen'` preview; if it ever flakes, add an explicit `parameters.viewport` or a `minWidth` guard. |
-| LOW | readability | `tabColumn!` / `dragWrapper!` non-null assertions rely on the preceding `expect(...).not.toBeNull()`. Non-null assertions do not narrow types. | `Header.stories.tsx` play functions | Fine for test code; a small `if (!tabColumn) throw ...` helper would remove the assertions if this grows. |
+| Severity | Area            | Finding                                                                                                                                                                                                                   | Evidence                                | Recommendation                                                                                                                           |
+| -------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| LOW      | maintainability | `getBoundingClientRect().width` comparison in the `play` assertions depends on the Storybook viewport being wider than the one/two tab chips. A very narrow viewport could make the tab column fill the wrapper and fail. | `Header.stories.tsx` (3 play functions) | Acceptable for the fixed `layout: 'fullscreen'` preview; if it ever flakes, add an explicit `parameters.viewport` or a `minWidth` guard. |
+| LOW      | readability     | `tabColumn!` / `dragWrapper!` non-null assertions rely on the preceding `expect(...).not.toBeNull()`. Non-null assertions do not narrow types.                                                                            | `Header.stories.tsx` play functions     | Fine for test code; a small `if (!tabColumn) throw ...` helper would remove the assertions if this grows.                                |
 
 No CRITICAL, HIGH, or MEDIUM findings.
 
@@ -33,7 +33,7 @@ No CRITICAL, HIGH, or MEDIUM findings.
 
 | Debt item | Impact | Why deferred | Trigger to pay down | Related plan/report |
 | --------- | ------ | ------------ | ------------------- | ------------------- |
-| _(none)_ | | | | |
+| _(none)_  |        |              |                     |                     |
 
 ## Recommendation
 

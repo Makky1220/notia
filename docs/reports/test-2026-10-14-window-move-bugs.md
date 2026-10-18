@@ -8,10 +8,10 @@
 
 ## Test execution
 
-| Suite / Command | Tests | Passed | Failed | Skipped | Duration |
-| --------------- | ----- | ------ | ------ | ------- | -------- |
-| `./scripts/run-test.sh` (unit, scope=changed, `vitest run --project unit`) | 285 | 285 | 0 | 0 | 3.92s |
-| `pnpm exec vitest run --project storybook src/renderer/src/components/layout/Header/Header.stories.tsx` (chromium) | 3 | 3 | 0 | 0 | 1.08s |
+| Suite / Command                                                                                                    | Tests | Passed | Failed | Skipped | Duration |
+| ------------------------------------------------------------------------------------------------------------------ | ----- | ------ | ------ | ------- | -------- |
+| `./scripts/run-test.sh` (unit, scope=changed, `vitest run --project unit`)                                         | 285   | 285    | 0      | 0       | 3.92s    |
+| `pnpm exec vitest run --project storybook src/renderer/src/components/layout/Header/Header.stories.tsx` (chromium) | 3     | 3      | 0      | 0       | 1.08s    |
 
 ## Coverage
 
@@ -22,19 +22,19 @@
 
 ## Failure analysis
 
-| Test | Error | Root cause | Proposed fix |
-| ---- | ----- | ---------- | ------------ |
-| _(none)_ | | | |
+| Test     | Error | Root cause | Proposed fix |
+| -------- | ----- | ---------- | ------------ |
+| _(none)_ |       |            |              |
 
 ## Regression checks
 
-| Previously broken behavior | Status | Evidence |
-| -------------------------- | ------ | -------- |
-| Header empty space did not drag the window when ≥1 tab was open (full-width `no-drag` tab column) | Covered by automated DOM assertions | `WithTabs` / `SidebarClosed` play: `tabColumn.width < dragWrapper.width` and `dragWrapper` is `drag`. |
-| `no-drag` leaking across the whole header when tabs are open | Covered | `EmptyTabs` play: exactly one `no-drag` in `<header>`; `WithTabs` play: `no-drag` column is narrower than its wrapper. |
-| Tab select / close regressed by the markup change | Covered | `WithTabs` play: click chip → `onSelectTab('tab-2')`; click close → `onCloseTab('tab-1')`. |
-| Menu button unreachable after markup change | Covered | `SidebarClosed` play: click menu → `onMenuClick` called. |
-| Existing unit suite | Pass | 285/285 unit tests still pass. |
+| Previously broken behavior                                                                        | Status                              | Evidence                                                                                                               |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Header empty space did not drag the window when ≥1 tab was open (full-width `no-drag` tab column) | Covered by automated DOM assertions | `WithTabs` / `SidebarClosed` play: `tabColumn.width < dragWrapper.width` and `dragWrapper` is `drag`.                  |
+| `no-drag` leaking across the whole header when tabs are open                                      | Covered                             | `EmptyTabs` play: exactly one `no-drag` in `<header>`; `WithTabs` play: `no-drag` column is narrower than its wrapper. |
+| Tab select / close regressed by the markup change                                                 | Covered                             | `WithTabs` play: click chip → `onSelectTab('tab-2')`; click close → `onCloseTab('tab-1')`.                             |
+| Menu button unreachable after markup change                                                       | Covered                             | `SidebarClosed` play: click menu → `onMenuClick` called.                                                               |
+| Existing unit suite                                                                               | Pass                                | 285/285 unit tests still pass.                                                                                         |
 
 ## Test gaps
 

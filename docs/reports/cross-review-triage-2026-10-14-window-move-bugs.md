@@ -26,20 +26,20 @@
 
 ## ACTION_REQUIRED
 
-| #   | Reviewer finding | Triage rationale | Affected file(s) |
-| --- | ---------------- | ---------------- | ---------------- |
-| _(none)_ | | | |
+| #        | Reviewer finding | Triage rationale | Affected file(s) |
+| -------- | ---------------- | ---------------- | ---------------- |
+| _(none)_ |                  |                  |                  |
 
 ## WORTH_CONSIDERING
 
-| #   | Reviewer finding | Triage rationale | Affected file(s) |
-| --- | ---------------- | ---------------- | ---------------- |
-| _(none)_ | | | |
+| #        | Reviewer finding | Triage rationale | Affected file(s) |
+| -------- | ---------------- | ---------------- | ---------------- |
+| _(none)_ |                  |                  |                  |
 
 ## DISMISSED
 
-| #   | Reviewer finding | Dismissal reason | Category |
-| --- | ---------------- | ---------------- | -------- |
-| 1 | `style={{ WebkitAppRegion: 'drag' } as any}` (and `'no-drag'`) casts bypass CSS type checking (`Header.tsx`, 3 occurrences). | The reviewer itself framed this as justified. It matches the established repo convention (`NoteSidebar.tsx:184-190` uses the identical cast) and `-webkit-app-region` is not in React's `CSSProperties`. The two new casts follow the exact pattern of the surrounding code; a typed helper would be a repo-wide refactor outside this plan's scope. | style-preference |
+| #   | Reviewer finding                                                                                                             | Dismissal reason                                                                                                                                                                                                                                                                                                                                     | Category         |
+| --- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| 1   | `style={{ WebkitAppRegion: 'drag' } as any}` (and `'no-drag'`) casts bypass CSS type checking (`Header.tsx`, 3 occurrences). | The reviewer itself framed this as justified. It matches the established repo convention (`NoteSidebar.tsx:184-190` uses the identical cast) and `-webkit-app-region` is not in React's `CSSProperties`. The two new casts follow the exact pattern of the surrounding code; a typed helper would be a repo-wide refactor outside this plan's scope. | style-preference |
 
 Categories: false-positive, already-addressed, style-preference, out-of-scope, context-aware-safe

@@ -19,7 +19,7 @@ Unit / regression tests in `apps/desktop/src/main/vault/watcher.test.ts`:
    root throws a message matching `/recursive filesystem watcher/` **and**
    naming the offending root.
 2. `fails synchronously for a missing root even when the platform watcher
-starts asynchronously` — stubs `fs.watch` to return a watcher (the Linux
+   starts asynchronously` — stubs `fs.watch` to return a watcher (the Linux
    behaviour) and asserts the call still throws synchronously. **This test
    fails without the source fix**, so it reproduces the CI failure on any
    platform.
