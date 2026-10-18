@@ -37,6 +37,29 @@ export const TypeScript: Story = {
   },
 };
 
+export const LanguageIcon: Story = {
+  args: {
+    inline: false,
+    className: 'language-python',
+    children: [
+      'def greet(name: str) -> str:',
+      '    return f"Hello, {name}"',
+    ].join('\n'),
+  },
+};
+
+export const MonogramFallback: Story = {
+  args: {
+    inline: false,
+    className: 'language-java',
+    children: [
+      'public class Main {',
+      '    public static void main(String[] args) {}',
+      '}',
+    ].join('\n'),
+  },
+};
+
 export const PlainCode: Story = {
   args: {
     inline: false,
