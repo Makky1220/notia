@@ -1,0 +1,34 @@
+# Cross-review raw output (cycle 2, opencode subprocess, model opencode/nemotron-3.5-lightning-free)
+# Date: 2026-10-16  Branch: feat/graph-view  Base: main
+# diff size: 3361 lines
+
+## Adversarial Diff Review: feat/graph-view
+
+### 🔴 HIGH — `graph:get` IPC handler lacks try/catch
+- **File**: `src/main/index.ts:208-235`
+- **What**: Async handler has no try/catch; SQLite failure (DB locked/corrupted) throws uncaught
+- **Why**: Electron `ipcMain.handle` async throw rejects the renderer's promise; renderer's `refreshGraph` catch keeps previous snapshot, but main-process error is unlogged
+- **Impact**: Graph stays stale with no diagnostic; user sees empty graph, no idea why
+- **Fix**: Wrap handler body in try/catch, return `{nodes: [], edges: []}` on failure, `console.error`
+
+### 🟡 MEDIUM — No test coverage for `graph:get` SQL mapping path
+- **File**: `src/main/index.ts:208-235` (row-mapping logic)
+- **What**: Tests manually construct `GraphSourceNote` literals, bypassing actual `db.prepare(...).all()` mapping
+- **Why**: `buildGraph` unit tests focus on the pure function; the IPC/SQL row-mapping integration is untested
+- **Impact**: SQL schema change would break `graph:get` silently; graph data would have missing/incorrect fields
+- **Fix**: Add integration test exercising the real SQL→mapping path, or extract mapping into a testable pure function
+
+### 🟢 LOW — Wikilink parser fence detection only checks line-start
+- **File**: `src/main/graph/wikilink.ts:29`
+- **What**: `FENCE_OPEN` regex uses `line.trimStart()` — only detects fences at line beginning; indented/nested fences are invisible
+- **Why**: Intentional design (zero new deps, no Markdown parser); `trimStart()` handles leading whitespace but not mid‑line fences
+- **Impact**: `[[...]]` inside list‑nested fences could incorrectly become edges
+- **Fix**: Limitation already documented in `README.md`; accepted trade‑off for no-new-dependencies goal
+
+### 🟢 LOW (Confirmed False Positive) — `stripMarkdownExtension("md")` returning `""`
+- **File**: `src/main/graph/graph-data.ts:40-42`
+- **Earlier report claimed** `"md"` note resolves to `""`; testing confirms `"md".endsWith(".md")` is `false` (2-char string vs 3-char suffix), so function correctly returns `"md"` unchanged
+- **Impact**: None — implementation is correct; earlier triage dismissal was valid
+
+### ✅ Overall
+The diff is **largely solid**. All AC met: 356 unit tests + 114 storybook tests pass, build and typecheck pass, no new dependencies. The three actionable findings are real but contained; none are blockers. Recommended: (1) add try/catch to `graph:get` handler, (2) add SQL‑mapping test coverage, (3) the fence‑detection limitation is already documented.

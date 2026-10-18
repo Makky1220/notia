@@ -9,6 +9,7 @@ const api = {
   updateSettings: (partial: Record<string, unknown>) =>
     ipcRenderer.invoke('settings:set', partial),
   getTree: () => ipcRenderer.invoke('tree:get'),
+  getGraph: () => ipcRenderer.invoke('graph:get'),
   createNote: (input?: { title?: string; folderId?: string | null }) =>
     ipcRenderer.invoke('note:create', input),
   readNote: (id: string) => ipcRenderer.invoke('note:read', id),
