@@ -98,6 +98,9 @@
   シルエットに置き換え。塗り色は既存のブランド近似 hex + `badgeTextColor` をそのまま流用し、
   ロゴの無い言語（Java / C# / Shell / SQL など）は従来どおりモノグラムでフォールバック。
   詳細は `src/renderer/src/lib/language-icons.ts` を参照。
+  → **2026-10-19 追記**: ユーザー選択により言語ごとのブランド色をやめ、全バッジを単色
+  (`LANGUAGE_BADGE_COLOR = '#5b6470'`) に統一。`LanguageSpec.color` は削除し、チップ色は
+  バッジ側の定数、中のロゴ / モノグラムは `badgeTextColor` が白（同色で 5.99:1）を返す。
 - **バッジの表示形式**: アイコン + 言語名ラベル (ヘッダー行)。ユーザー選択。
 - **補完データ源**: CodeMirror 言語パッケージが持つ組み込み補完に委譲する
   (`languageDataAt('autocomplete', pos)`)。ユーザー選択。HTML / CSS など

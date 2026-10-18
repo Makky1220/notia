@@ -1,5 +1,8 @@
 import type { CodeLanguageDisplay } from '#renderer/lib/code-language';
-import { badgeTextColor } from '#renderer/lib/code-language';
+import {
+  LANGUAGE_BADGE_COLOR,
+  badgeTextColor,
+} from '#renderer/lib/code-language';
 import { languageIcon } from '#renderer/lib/language-icons';
 
 interface Props {
@@ -8,7 +11,7 @@ interface Props {
 
 export const LanguageBadge = ({ language }: Props) => {
   const icon = languageIcon(language.id);
-  const textColor = badgeTextColor(language.color);
+  const textColor = badgeTextColor(LANGUAGE_BADGE_COLOR);
 
   return (
     <span className="inline-flex items-center gap-2">
@@ -16,7 +19,7 @@ export const LanguageBadge = ({ language }: Props) => {
         aria-hidden="true"
         className="inline-flex h-4 w-6 items-center justify-center rounded text-[9px] font-semibold leading-none tracking-tight"
         style={{
-          backgroundColor: language.color,
+          backgroundColor: LANGUAGE_BADGE_COLOR,
           color: textColor,
         }}
       >

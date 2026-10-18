@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   badgeTextColor,
-  NEUTRAL_BADGE_COLOR,
+  LANGUAGE_BADGE_COLOR,
   resolveCodeLanguage,
 } from './code-language';
 
@@ -51,12 +51,11 @@ describe('resolveCodeLanguage', () => {
     expect(resolveCodeLanguage('{.python}')).toMatchObject({ id: 'python' });
   });
 
-  it('falls back to a neutral badge for unknown languages', () => {
+  it('falls back to a plain badge for unknown languages', () => {
     expect(resolveCodeLanguage('foobar')).toEqual({
       id: 'foobar',
       label: 'foobar',
       mono: 'FOO',
-      color: NEUTRAL_BADGE_COLOR,
       known: false,
     });
     expect(resolveCodeLanguage('MyLang')).toMatchObject({
@@ -68,6 +67,12 @@ describe('resolveCodeLanguage', () => {
 });
 
 describe('badgeTextColor', () => {
+  it('draws the unified badge chip color in white', () => {
+    // every badge uses LANGUAGE_BADGE_COLOR, so this is the pairing the app
+    // actually renders — white clears the WCAG 3:1 non-text minimum on it
+    expect(badgeTextColor(LANGUAGE_BADGE_COLOR)).toBe('#ffffff');
+  });
+
   it('returns dark text for light backgrounds', () => {
     expect(badgeTextColor('#f7df1e')).toBe('#111111');
     expect(badgeTextColor('#ffffff')).toBe('#111111');
@@ -79,15 +84,14 @@ describe('badgeTextColor', () => {
   });
 
   it('switches to dark text when white falls below 3:1', () => {
-    // brand colors where white text was unreadable (WCAG non-text minimum)
-    expect(badgeTextColor('#41b883')).toBe('#111111'); // vue green
-    expect(badgeTextColor('#e38c00')).toBe('#111111'); // sql orange
-    expect(badgeTextColor('#00add8')).toBe('#111111'); // go cyan
+    expect(badgeTextColor('#41b883')).toBe('#111111');
+    expect(badgeTextColor('#e38c00')).toBe('#111111');
+    expect(badgeTextColor('#00add8')).toBe('#111111');
   });
 
   it('keeps white for mid-tone backgrounds that still clear 3:1', () => {
-    expect(badgeTextColor('#cc6699')).toBe('#ffffff'); // sass
-    expect(badgeTextColor('#2496ed')).toBe('#ffffff'); // docker
+    expect(badgeTextColor('#cc6699')).toBe('#ffffff');
+    expect(badgeTextColor('#2496ed')).toBe('#ffffff');
   });
 
   it('defaults to white for unparseable colors', () => {
