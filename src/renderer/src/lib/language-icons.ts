@@ -35,7 +35,7 @@ import {
  * Code language id (`code-language.ts` `LanguageSpec.id`) → simple-icons logo.
  *
  * Only languages with a brand-accurate icon are listed; every other id falls
- * back to the monogram badge in `LanguageBadge`. Deliberate omissions:
+ * back to the monogram text in `LanguageBadge`. Deliberate omissions:
  * - `java` / `csharp` / `sql` / `ini` / `diff` / `text` — no icon in simple-icons.
  * - `shell` — simple-icons' `shell` slug is the Shell oil brand, not the shell.
  *

@@ -23,7 +23,11 @@ export const LanguageBadge = ({ language }: Props) => {
 
   if (!icon) {
     return (
-      <span className="text-xs font-semibold text-app-text-primary">
+      // no logo to carry a <title>, so the monogram gets a native tooltip
+      <span
+        className="text-xs font-semibold text-app-text-primary"
+        title={language.label}
+      >
         <span aria-hidden="true">{language.mono}</span>
         <span className="sr-only">{language.label}</span>
       </span>
