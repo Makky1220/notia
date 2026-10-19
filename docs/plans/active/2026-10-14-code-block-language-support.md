@@ -106,6 +106,11 @@
   (`text-app-text-primary`、同梱9テーマでコードブロック背景に対し 4.86:1 以上を実測) で描画し、
   言語名は `<title>`（ツールチップ / スクリーンリーダー）と `sr-only` に移設。
   チップ前提の `LANGUAGE_BADGE_COLOR` / `badgeTextColor` は未使用のため削除。
+  → **2026-10-19 追記3**: ユーザー要望でロゴを「もう少し暗め」に。ロゴの色を
+  `color-mix(in srgb, var(--app-text-primary) 80%, #000)` に変更（例: ダークデフォルト
+  `#f5f5f7` → `#c4c4c6`、ライトは `#1d1d1f` → `#171719`）。ロゴは非テキストなので 3:1 基準で
+  同梱9テーマ中 3.24:1（solarized-dark）以上を確認。モノグラムはテキストのため
+  満亮度の `text-app-text-primary` のまま（4.86:1 以上）。
 - **バッジの表示形式**: アイコン + 言語名ラベル (ヘッダー行)。ユーザー選択。
 - **補完データ源**: CodeMirror 言語パッケージが持つ組み込み補完に委譲する
   (`languageDataAt('autocomplete', pos)`)。ユーザー選択。HTML / CSS など
