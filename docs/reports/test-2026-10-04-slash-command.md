@@ -13,6 +13,7 @@
 ## Test results
 
 All existing unit tests continue to pass:
+
 - Renderer unit tests: 17 passed (markdown-commands.test.ts, note-title.test.ts)
 - Full unit test suite (project unit): 72 passed across all unit tests
 - No new tests added in this change set; implementation integrates with existing command infrastructure

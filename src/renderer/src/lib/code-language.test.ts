@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  badgeTextColor,
-  NEUTRAL_BADGE_COLOR,
-  resolveCodeLanguage,
-} from './code-language';
+import { resolveCodeLanguage } from './code-language';
 
 describe('resolveCodeLanguage', () => {
   it('returns null for empty, blank, or missing info', () => {
@@ -51,12 +47,16 @@ describe('resolveCodeLanguage', () => {
     expect(resolveCodeLanguage('{.python}')).toMatchObject({ id: 'python' });
   });
 
-  it('falls back to a neutral badge for unknown languages', () => {
+  it('carries no per-language color — badges paint with theme text color', () => {
+    expect(resolveCodeLanguage('typescript')).not.toHaveProperty('color');
+    expect(resolveCodeLanguage('foobar')).not.toHaveProperty('color');
+  });
+
+  it('falls back to a plain badge for unknown languages', () => {
     expect(resolveCodeLanguage('foobar')).toEqual({
       id: 'foobar',
       label: 'foobar',
       mono: 'FOO',
-      color: NEUTRAL_BADGE_COLOR,
       known: false,
     });
     expect(resolveCodeLanguage('MyLang')).toMatchObject({
@@ -64,20 +64,5 @@ describe('resolveCodeLanguage', () => {
       mono: 'MYL',
       known: false,
     });
-  });
-});
-
-describe('badgeTextColor', () => {
-  it('returns dark text for light backgrounds', () => {
-    expect(badgeTextColor('#f7df1e')).toBe('#111111');
-  });
-
-  it('returns white text for dark backgrounds', () => {
-    expect(badgeTextColor('#3178c6')).toBe('#ffffff');
-    expect(badgeTextColor('#111111')).toBe('#ffffff');
-  });
-
-  it('defaults to white for unparseable colors', () => {
-    expect(badgeTextColor('rebeccapurple')).toBe('#ffffff');
   });
 });

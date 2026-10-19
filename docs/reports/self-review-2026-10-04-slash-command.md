@@ -28,15 +28,19 @@
 ## Findings
 
 ### CRITICAL
+
 None.
 
 ### HIGH
+
 None.
 
 ### MEDIUM
+
 None.
 
 ### LOW
+
 None.
 
 ## Verdict

@@ -88,7 +88,7 @@ receipts / 役割雛形)を使うため、手順は共通。
   この skill の動詞リファレンスに従って `ralph org` を実行し座席を編成する。
   ユーザーとの対話を続けながら編成できるため、通常はこちらを使う。
 - **(B) headless**: `ralph org start --org-id X --cwd . --scope "<担当範囲>"
-"<task>"` で lead 座席を herdr pane 内の常駐セッションとして起動する
+  "<task>"` で lead 座席を herdr pane 内の常駐セッションとして起動する
   (`--scope` は他の座席と同じ AC-2b ゲートの対象。省略したい場合のみ
   `--allow-unscoped` を明示する)。`ralph` バイナリに埋め込まれた lead 用の
   役割プロンプト雛形にタスクとエンベロープ要約が展開され、起動した lead が
