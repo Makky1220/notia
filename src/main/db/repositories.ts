@@ -351,7 +351,18 @@ export function storeSettings(
   partial: Record<string, unknown>,
 ): AppSettings {
   const current = getStoredSettings(db);
-  const next = mergeSettings({ ...current, ...partial });
+  // `graph` だけは深いマージにする。浅マージ（`{ ...current, ...partial }`）だと
+  // セクション全体が置換され、`{ graph: { gravity } }` のような部分更新で
+  // 兄弟の `linkDistance` が既定値へ戻ってしまう。他のセクションは従来どおり。
+  const partialGraph =
+    typeof partial.graph === 'object' && partial.graph !== null
+      ? (partial.graph as Record<string, unknown>)
+      : {};
+  const next = mergeSettings({
+    ...current,
+    ...partial,
+    graph: { ...current.graph, ...partialGraph },
+  });
   const timestamp = now();
   db.prepare(
     `INSERT INTO settings (user_id, data, updated_at)

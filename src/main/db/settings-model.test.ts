@@ -127,3 +127,72 @@ describe('mergeSettings editor', () => {
     expect(merged.keymap).toEqual({});
   });
 });
+
+describe('mergeSettings graph', () => {
+  it('defaults the graph section', () => {
+    expect(DEFAULT_SETTINGS.graph).toEqual({
+      linkDistance: 0.6,
+      gravity: 2,
+    });
+    expect(mergeSettings({}).graph).toEqual({
+      linkDistance: 0.6,
+      gravity: 2,
+    });
+    expect(mergeSettings({ graph: {} }).graph).toEqual({
+      linkDistance: 0.6,
+      gravity: 2,
+    });
+  });
+
+  it('round-trips valid values', () => {
+    const merged = mergeSettings({
+      graph: { linkDistance: 1.25, gravity: 4.5 },
+    });
+    expect(merged.graph.linkDistance).toBe(1.25);
+    expect(merged.graph.gravity).toBe(4.5);
+  });
+
+  it('clamps out-of-range values', () => {
+    expect(
+      mergeSettings({ graph: { linkDistance: 99 } }).graph.linkDistance,
+    ).toBe(2);
+    expect(mergeSettings({ graph: { gravity: 999 } }).graph.gravity).toBe(10);
+    expect(
+      mergeSettings({ graph: { linkDistance: 0 } }).graph.linkDistance,
+    ).toBe(0.1);
+    expect(mergeSettings({ graph: { gravity: -1 } }).graph.gravity).toBe(0);
+  });
+
+  it('falls back to the defaults when graph is not an object', () => {
+    expect(mergeSettings({ graph: 'nope' }).graph).toEqual({
+      linkDistance: 0.6,
+      gravity: 2,
+    });
+    expect(mergeSettings({ graph: null }).graph).toEqual({
+      linkDistance: 0.6,
+      gravity: 2,
+    });
+  });
+
+  it('does not disturb the other settings', () => {
+    const merged = mergeSettings({
+      themeId: 'custom',
+      disabledPlugins: ['p1'],
+      trash: { retentionDays: 7 },
+      vault: { path: '/notes/vault' },
+      appearance: { transparentBackground: true },
+      editor: { livePreview: true },
+      graph: { linkDistance: 1.5, gravity: 3 },
+    });
+
+    expect(merged.themeId).toBe('custom');
+    expect(merged.disabledPlugins).toEqual(['p1']);
+    expect(merged.trash).toEqual({ retentionDays: 7 });
+    expect(merged.vault).toEqual({ path: '/notes/vault' });
+    expect(merged.appearance.transparentBackground).toBe(true);
+    expect(merged.editor.livePreview).toBe(true);
+    expect(merged.graph).toEqual({ linkDistance: 1.5, gravity: 3 });
+    expect(merged.fontSettings).toEqual(DEFAULT_SETTINGS.fontSettings);
+    expect(merged.keymap).toEqual({});
+  });
+});
