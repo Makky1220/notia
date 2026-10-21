@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GraphData } from '#preload/index.d';
+import {
+  DEFAULT_GRAPH_SETTINGS,
+  type GraphSettings,
+} from '#shared/graph-settings';
 
 import { displayNoteTitle } from '../../../lib/note-title';
 import {
@@ -19,6 +23,8 @@ export interface GraphViewProps {
   onOpenNote: (id: string) => void;
   /** 初期レイアウト seed（テストで固定するため）。既定 1。 */
   seed?: number;
+  /** レイアウトの力学パラメータ。未指定なら既定値を使う。 */
+  settings?: GraphSettings;
 }
 
 /** ズーム倍率の下限 / 上限。 */
@@ -92,7 +98,12 @@ function resolveColors(element: HTMLElement): GraphColors {
  * - ノードごとに透明な `<button>` をオーバーレイし、クリック・ホバーを DOM で検証可能にする
  *   （canvas のピクセルは検査できないため、テストの seam として機能する）。
  */
-export const GraphView = ({ data, onOpenNote, seed = 1 }: GraphViewProps) => {
+export const GraphView = ({
+  data,
+  onOpenNote,
+  seed = 1,
+  settings = DEFAULT_GRAPH_SETTINGS,
+}: GraphViewProps) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -121,6 +132,14 @@ export const GraphView = ({ data, onOpenNote, seed = 1 }: GraphViewProps) => {
   } | null>(null);
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  /**
+   * 力学パラメータは primitive に分解して使う。
+   *
+   * settings オブジェクトの同一性ではなく値的变化を effect の依存にすることで、
+   * 同じ値を渡す親の再描画ではレイアウトを作り直さない。
+   */
+  const { linkDistance, gravity } = settings;
 
   /** ホバー中ノードの隣接集合（両方向）。描画と data 属性の両方で使う。 */
   const neighbors = useMemo(() => {
@@ -248,7 +267,7 @@ export const GraphView = ({ data, onOpenNote, seed = 1 }: GraphViewProps) => {
     }
   }, [frame]);
 
-  // データ変更: ノード集合が同じなら位置を保って辺だけ張り替える。
+  // データ / 力学パラメータ変更: ノード集合が同じなら位置を保って張り替える。
   useEffect(() => {
     const element = containerRef.current;
     const rect = element?.getBoundingClientRect();
@@ -278,6 +297,8 @@ export const GraphView = ({ data, onOpenNote, seed = 1 }: GraphViewProps) => {
         width,
         height,
         seed,
+        linkDistance,
+        gravity,
       });
     } else {
       const indexById = new Map<string, number>();
@@ -292,10 +313,14 @@ export const GraphView = ({ data, onOpenNote, seed = 1 }: GraphViewProps) => {
       current.edges = edges;
       current.width = width;
       current.height = height;
+      // 力学パラメータだけが変わった場合もノード位置は保ったまま再加熱し、
+      // 新しいパラメータへアニメーションで収束させる。
+      current.linkDistance = linkDistance;
+      current.gravity = gravity;
       reheatLayout(current);
     }
     kick();
-  }, [data, seed, kick]);
+  }, [data, seed, linkDistance, gravity, kick]);
 
   // ホバー状態と隣接集合を ref に同期し、再描画する。
   useEffect(() => {

@@ -4,8 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { findMissingFontFamilies } from '#renderer/lib/font-availability';
 import { type FontSettings } from '#renderer/lib/fonts';
 import { getEnabledThemes } from '#renderer/plugins';
+import {
+  DEFAULT_GRAPH_SETTINGS,
+  type GraphSettings as GraphSettingsValue,
+} from '#shared/graph-settings';
 import { Button } from '../../ui/Button';
 import { FontInput } from '../../ui/FontInput';
+import { GraphSettings } from '../GraphSettings';
 import { KeymapSettings } from '../KeymapSettings';
 import { PluginManager } from '../PluginManager';
 
@@ -27,6 +32,9 @@ interface Props {
   keymapOverrides?: Record<string, string>;
   onChangeKeymap?: (next: Record<string, string>) => void;
   onKeymapCaptureChange?: (capturing: boolean) => void;
+  /** グラフビューの力学パラメータ（リンク距離・中心引力）。 */
+  graphSettings?: GraphSettingsValue;
+  onChangeGraphSettings?: (next: GraphSettingsValue) => void;
   vaultPath: string | null;
   /** Whether system git is available (auto-commit enabled). */
   gitEnabled: boolean;
@@ -51,6 +59,8 @@ export const SettingsModal = ({
   keymapOverrides = {},
   onChangeKeymap = () => {},
   onKeymapCaptureChange = () => {},
+  graphSettings = DEFAULT_GRAPH_SETTINGS,
+  onChangeGraphSettings = () => {},
   vaultPath,
   gitEnabled,
   onChooseVault,
@@ -225,6 +235,14 @@ export const SettingsModal = ({
               <span className="text-xs text-app-text-secondary">Enabled</span>
             </label>
           </div>
+
+          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+            Graph
+          </p>
+          <GraphSettings
+            value={graphSettings}
+            onChange={onChangeGraphSettings}
+          />
 
           <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
             Font

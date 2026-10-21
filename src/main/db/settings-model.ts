@@ -1,5 +1,12 @@
 import { normalizeCombo } from '#shared/keymap';
 import { KEYMAP_ACTION_IDS } from '#shared/keymap';
+import {
+  DEFAULT_GRAPH_SETTINGS,
+  clampGraphSettings,
+  type GraphSettings,
+} from '#shared/graph-settings';
+
+export type { GraphSettings };
 
 export interface FontSettings {
   ui: string;
@@ -43,6 +50,7 @@ export interface AppSettings {
   vault: VaultSettings;
   appearance: AppearanceSettings;
   editor: EditorSettings;
+  graph: GraphSettings;
 }
 
 export const MIN_FONT_SIZE = 6;
@@ -70,6 +78,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   editor: {
     livePreview: false,
   },
+  graph: { ...DEFAULT_GRAPH_SETTINGS },
 };
 
 function sanitizeFontName(value: unknown, fallback: string): string {
@@ -172,5 +181,6 @@ export function mergeSettings(value: unknown): AppSettings {
     vault: mergeVaultSettings(raw.vault),
     appearance: mergeAppearanceSettings(raw.appearance),
     editor: mergeEditorSettings(raw.editor),
+    graph: clampGraphSettings(raw.graph),
   };
 }

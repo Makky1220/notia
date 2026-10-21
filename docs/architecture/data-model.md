@@ -55,7 +55,7 @@ SQLite の FK はどのテーブルにも宣言しません（整合性は repos
 | ----------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `folders`   | vault ディレクトリの派生インデックス（`parent_id` は POSIX 相対パスの祖先性） | `id` PK（=`rel パス`）, `name`, `parent_id`, `created_at`, `updated_at`, `deleted_at`          |
 | `notes`     | vault `.md` の派生インデックス（本文・FTS もここ）                            | `id` PK, `folder_id`, `title`, `content`, `created_at`, `updated_at`, `deleted_at`, `rel_path` |
-| `settings`  | 設定 JSON（`local` 行 1 つ。`vault.path` を含む）                             | `user_id` PK, `data`, `updated_at`                                                             |
+| `settings`  | 設定 JSON（`local` 行 1 つ。`vault.path` と `graph` セクションを含む）        | `user_id` PK, `data`, `updated_at`                                                             |
 | `note_fts`  | FTS5 全文検索用仮想表（`tokenize = 'trigram'`、external content = `notes`）   | `title`, `content`（`rowid` が `notes.rowid` と対応）                                          |
 | `tags`      | タグの派生インデックス                                                        | `id` PK（=`tag:<小文字名>`）, `name`, `created_at`, `updated_at`, `deleted_at`                 |
 | `note_tags` | ノート⇄タグ関連の派生インデックス                                             | `id` PK（`${noteId}:${tagId}`）, `note_id`, `tag_id`, `created_at`, `updated_at`, `deleted_at` |
@@ -86,6 +86,13 @@ SQLite の FK はどのテーブルにも宣言しません（整合性は repos
 - **外部編集の反映**: `vault/watcher.ts`（`fs.watch` recursive）が変更を検出して該当ファイルを再読込し、インデックスを更新して `vault:changed` IPC を発行します（アプリ自身の書き込みと `.git/` 内部はエコー抑制）
 - **再構築**: `rebuildVaultIndex` は vault 全体を走査して `notes` / `folders` / `tags` / `note_tags` / FTS5 を再構築します（起動時と大きな構造変化時に実行）
 - **検索**: `searchNotes` は FTS5 trigram（3 文字未満は LIKE フォールバック）。生存ノートのみ返します
+
+## 設定セクション（`settings` 行の JSON）
+
+- `settings` 行（`user_id = 'local'`）の `data` 列は設定 JSON です。`graph` セクションのキーパスは `graph.linkDistance` / `graph.gravity` で、**既定値は 0.6 / 2.0**、許容範囲は `linkDistance` 0.1–2.0（刻み 0.05）/ `gravity` 0–10（刻み 0.1）です
+- `storeSettings` は **`graph` セクションだけ深いマージ**します。`{ graph: { gravity } }` のような部分更新では兄弟の `linkDistance` を保持します（他のセクションは従来どおり浅いマージ）
+- 値は保存時・読み込み時の両方でクランプ / サニタイズされます。範囲外の値は範囲内へ丸められ、欠落・不正な値は既定値へフォールバックします
+- **スキーマ変更・マイグレーションは不要**です。キーは既存の JSON blob の中に収まります
 
 ## ノート間リンク（グラフのエッジ）
 
