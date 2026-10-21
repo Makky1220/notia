@@ -14,6 +14,17 @@
 
 現状 `editor` も `appearance` もフィールドは 1 つだけなので実害はない。
 
+## 更新（2026-10-21 / graph レイアウト設定）
+
+`graph` は 2 つ目のフィールド（`linkDistance` / `gravity`）を持つ最初のグループで、
+この tech-debt の「Trigger to pay down」が実際に発火した。`storeSettings` で
+**`graph` だけ深いマージ**にすることで、`{ graph: { gravity } }` のような部分更新でも
+兄弟の `linkDistance` が保持されるようになった（`src/main/db/repositories.ts`）。
+
+残るのは `editor` / `appearance` など他のグループで、同様にフィールドが増えた
+ときの同種の課題。`graph` で行った「グループ単位の deep merge」を一般化して
+適用するか、フラットなパッチ API へ移すかは未決。
+
 ## Impact
 
 - 将来 `editor` や `appearance` に 2 つ目のフィールドを追加したとき、

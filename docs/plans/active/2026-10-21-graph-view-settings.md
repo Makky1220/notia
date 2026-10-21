@@ -1,6 +1,6 @@
 # グラフビューのレイアウト設定（リンク距離・中心引力）
 
-- Status: Draft
+- Status: In progress
 - Owner: opencode
 - Date: 2026-10-21
 - Related request: ユーザー依頼「graph view に関する設定を追加したい」
@@ -222,7 +222,7 @@ Critical forks: None（spec フェーズで全て解消済み）
 
 - [x] Plan reviewed
 - [x] Branch created
-- [ ] Implementation started
+- [x] Implementation started
 - [ ] Review artifact created
 - [ ] Verification artifact created
 - [ ] Test artifact created
