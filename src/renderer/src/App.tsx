@@ -29,6 +29,10 @@ import {
   type TreeItem,
 } from '#preload/index.d';
 import { resolveKeymap } from '#shared/keymap';
+import {
+  DEFAULT_GRAPH_SETTINGS,
+  type GraphSettings,
+} from '#shared/graph-settings';
 import { type EditorView } from '@codemirror/view';
 
 import { useKeymapDispatcher } from './hooks/useKeymapDispatcher';
@@ -120,6 +124,9 @@ function App() {
   );
   const [transparentBackground, setTransparentBackground] = useState(false);
   const [livePreview, setLivePreview] = useState(false);
+  const [graphSettings, setGraphSettings] = useState<GraphSettings>(
+    DEFAULT_GRAPH_SETTINGS,
+  );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -267,6 +274,13 @@ function App() {
     setKeymapOverrides(loaded.keymap ?? {});
     setTransparentBackground(loaded.appearance.transparentBackground);
     setLivePreview(loaded.editor.livePreview);
+    // 保存済みの値と既定値が同じときは参照を保って不要な再保存を避ける
+    setGraphSettings((current) =>
+      current.linkDistance === loaded.graph.linkDistance &&
+      current.gravity === loaded.graph.gravity
+        ? current
+        : loaded.graph,
+    );
     await refreshTree();
     // タグ取得が失敗しても例外を投げない（投げると下の catch がツリーを消してしまう）
     await refreshTags().catch(() => {
@@ -755,6 +769,15 @@ function App() {
   }, [livePreview]);
 
   useEffect(() => {
+    // スライダーの連続操作で DB へ毎回書き込まないようデバウンスする
+    if (!settingsReadyRef.current) return;
+    const timer = setTimeout(() => {
+      void window.api.updateSettings({ graph: graphSettings });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [graphSettings]);
+
+  useEffect(() => {
     if (!syncedSettingsRef.current) return;
     // 上の永続化 effect が今回のコミットで走った後にフラグを解除する
     const timer = setTimeout(() => {
@@ -955,6 +978,8 @@ function App() {
         keymapOverrides={keymapOverrides}
         onChangeKeymap={setKeymapOverrides}
         onKeymapCaptureChange={setIsKeymapCapturing}
+        graphSettings={graphSettings}
+        onChangeGraphSettings={setGraphSettings}
         vaultPath={vaultPath}
         gitEnabled={gitEnabled}
         onChooseVault={handleChooseVault}
