@@ -6,6 +6,8 @@
  * canvas 描画側（GraphView）はこのモジュールだけに依存する。
  */
 
+import { DEFAULT_GRAPH_SETTINGS } from '#shared/graph-settings';
+
 export interface Vec2 {
   x: number;
   y: number;
@@ -32,6 +34,38 @@ export interface LayoutState {
   width: number;
   height: number;
   seed: number;
+  /**
+   * リンク距離係数（理想エッジ長 k の倍率）。
+   *
+   * 全ペア反発では各ノードが非隣接ノードからも押されるため、平衡エッジ長は
+   * k より大きくなる。仕様の目安 0.9 では 10 ノードリングで平衡が初期配置より
+   * 長くなり縮まなかったため、実測で十分な余裕をもって収束する 0.6 に調整した
+   * （800×600 / seed 42 / 10 ノード + コードで初期平均 ≒ 236.8 → 300 ステップ後 ≒ 137.7）。
+   *
+   * ユーザー設定で変更できるようになったため、この既定値 0.6 は共有モジュールの
+   * `DEFAULT_GRAPH_SETTINGS.linkDistance` が単一の情報源。
+   */
+  linkDistance: number;
+  /**
+   * 中心引力（canvas 中央へ引き寄せる力）。
+   *
+   * 反発は全ペアの `k² / dist` の総和で、ノード数とともに強くなる一方、引力は
+   * `gravity * 中心からの距離` でしか効かない。以前は 0.01 と反発に対して桁違いに
+   * 弱かったため、内向きの力が外向きの反発に負け、ノードは際限なく外へ進んで
+   * フレーム端（クランプ後）に張り付いていた。平衡半径は `k * sqrt(m / gravity)`
+   * で、800×600 / 10 ノード / m = 9 では約 3940px となり canvas を大きく超える。
+   *
+   * 2 にすると 2 ノード系の平衡エッジ長がちょうど理想長 k に一致し、連結グラフの
+   * 平均エッジ長も k 近傍へ収束しつつ、孤立 / 疎なグラフでもノードがフレーム端に
+   * 張り付かず中央付近に収まる（実測: 孤立 10 ノードの端張り付き 10/10 → 0/10）。
+   *
+   * この強さは減衰付きの更新（`VELOCITY_DECAY`）と組み合わせて初めて安定する。
+   * 減衰なしで力をそのまま位置へ足すと 1 を超える係数では振動するため。
+   *
+   * ユーザー設定で変更できるようになったため、この既定値 2 は共有モジュールの
+   * `DEFAULT_GRAPH_SETTINGS.gravity` が単一の情報源。
+   */
+  gravity: number;
 }
 
 /** 画面座標への写像: screen = world * scale + offset */
@@ -58,34 +92,6 @@ export const ALPHA_START = 0.8;
  * 連結グラフが広がりきらない。
  */
 const ALPHA_DECAY = 0.96;
-
-/**
- * 理想エッジ長 k に掛ける係数。
- *
- * 全ペア反発では各ノードが非隣接ノードからも押されるため、平衡エッジ長は
- * k より大きくなる。仕様の目安 0.9 では 10 ノードリングで平衡が初期配置より
- * 長くなり縮まなかったため、実測で十分な余裕をもって収束する 0.6 に調整した
- * （800×600 / seed 42 / 10 ノード + コードで初期平均 ≒ 236.8 → 300 ステップ後 ≒ 137.7）。
- */
-const K_FACTOR = 0.6;
-
-/**
- * 中心引力（各ノードを canvas 中心へ引く力）の強さ。
- *
- * 反発は全ペアの `k² / dist` の総和で、ノード数とともに強くなる一方、引力は
- * `GRAVITY * 中心からの距離` でしか効かない。以前は 0.01 と反発に対して桁違いに
- * 弱かったため、内向きの力が外向きの反発に負け、ノードは際限なく外へ進んで
- * フレーム端（クランプ後）に張り付いていた。平衡半径は `k * sqrt(m / GRAVITY)`
- * で、800×600 / 10 ノード / m = 9 では約 3940px となり canvas を大きく超える。
- *
- * 2 にすると 2 ノード系の平衡エッジ長がちょうど理想長 k に一致し、連結グラフの
- * 平均エッジ長も k 近傍へ収束しつつ、孤立 / 疎なグラフでもノードがフレーム端に
- * 張り付かず中央付近に収まる（実測: 孤立 10 ノードの端張り付き 10/10 → 0/10）。
- *
- * この強さは減衰付きの更新（`VELOCITY_DECAY`）と組み合わせて初めて安定する。
- * 減衰なしで力をそのまま位置へ足すと 1 を超える係数では振動するため。
- */
-const GRAVITY = 2;
 
 /**
  * alpha を実移動量（px）へ写す温度係数。
@@ -124,7 +130,7 @@ const EPS = 1e-6;
 /**
  * 位置をフレーム内に制限する際の画面端からの余白（px）。
  *
- * 通常は中心引力（`GRAVITY`）がノードを中央付近に留めるため、このクランプには
+ * 通常は中心引力（`gravity`）がノードを中央付近に留めるため、このクランプには
  * 達しない。ただし極端な入力やドラッグ後の再加熱などでもノードが画面外へ
  * 出ないよう、本来の Fruchterman–Reingold と同じく各ステップで位置をフレーム内へ
  * クランプする（安全網）。
@@ -153,10 +159,21 @@ function mulberry32(seed: number): () => number {
 export function createLayoutState(
   nodes: readonly { id: string }[],
   edges: readonly { source: string; target: string }[],
-  options: { width: number; height: number; seed?: number },
+  options: {
+    width: number;
+    height: number;
+    seed?: number;
+    /** 理想エッジ長 k の倍率。未指定なら `DEFAULT_GRAPH_SETTINGS.linkDistance`。 */
+    linkDistance?: number;
+    /** 中心引力（canvas 中央へ引き寄せる力）。未指定なら `DEFAULT_GRAPH_SETTINGS.gravity`。 */
+    gravity?: number;
+  },
 ): LayoutState {
   const { width, height } = options;
   const seed = options.seed ?? 1;
+  const linkDistance =
+    options.linkDistance ?? DEFAULT_GRAPH_SETTINGS.linkDistance;
+  const gravity = options.gravity ?? DEFAULT_GRAPH_SETTINGS.gravity;
   const rand = mulberry32(seed);
 
   const indexById = new Map<string, number>();
@@ -186,6 +203,8 @@ export function createLayoutState(
     width,
     height,
     seed,
+    linkDistance,
+    gravity,
   };
 }
 
@@ -206,7 +225,7 @@ export function stepLayout(state: LayoutState): LayoutState {
   }
 
   const area = state.width * state.height;
-  const k = Math.max(Math.sqrt(area / n) * K_FACTOR, EPS);
+  const k = Math.max(Math.sqrt(area / n) * state.linkDistance, EPS);
   const centerX = state.width / 2;
   const centerY = state.height / 2;
 
@@ -250,8 +269,8 @@ export function stepLayout(state: LayoutState): LayoutState {
 
   // 中心引力（非連結成分を画面内に留める）
   for (let i = 0; i < n; i++) {
-    dispX[i] += GRAVITY * (centerX - nodes[i].x);
-    dispY[i] += GRAVITY * (centerY - nodes[i].y);
+    dispX[i] += state.gravity * (centerX - nodes[i].x);
+    dispY[i] += state.gravity * (centerY - nodes[i].y);
   }
 
   // 力（disp）を速度へ加えて摩擦で減衰させ、速度を温度（alpha を canvas サイズに

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { DEFAULT_GRAPH_SETTINGS } from '#shared/graph-settings';
 import {
   ALPHA_MIN,
   ALPHA_START,
@@ -594,5 +595,109 @@ describe('hitTestNode', () => {
     state.nodes[0].y = 0;
     const viewport = { scale: 1, offsetX: 0, offsetY: 0 };
     expect(hitTestNode(state, viewport, { x: 500, y: 500 }, 10)).toBeNull();
+  });
+});
+
+describe('layout parameters (linkDistance / gravity)', () => {
+  // 力学パラメータはモジュール定数ではなく LayoutState から読む（ユーザー設定で
+  // 差し替えられる）。既定値は共有モジュールの DEFAULT_GRAPH_SETTINGS（0.6 / 2）で、
+  // 従来のモジュール定数 K_FACTOR / GRAVITY と同一なので既定の挙動は変わらない。
+
+  /** パラメータの影響を測るためのステップ数（既存の回帰テストと同じ 300）。 */
+  const SETTLE_STEPS = 300;
+
+  /** ノード群の canvas 中心からの平均距離。 */
+  function meanCenterDistance(state: LayoutState): number {
+    const cx = state.width / 2;
+    const cy = state.height / 2;
+    const total = state.nodes.reduce(
+      (sum, node) => sum + Math.hypot(node.x - cx, node.y - cy),
+      0,
+    );
+    return total / state.nodes.length;
+  }
+
+  /** パラメータを指定して一定回数だけシミュレーションを進める。 */
+  function settle(
+    fixture: GraphFixture,
+    options: { linkDistance?: number; gravity?: number },
+  ): LayoutState {
+    const state = createLayoutState(fixture.nodes, fixture.edges, {
+      ...OPTIONS,
+      seed: 42,
+      ...options,
+    });
+    for (let i = 0; i < SETTLE_STEPS; i++) stepLayout(state);
+    return state;
+  }
+
+  /** 孤立ノードだけのグラフ（中心引力の効きを素直に観測できる）。 */
+  function isolatedGraph(): GraphFixture {
+    return {
+      nodes: Array.from({ length: 10 }, (_, i) => ({ id: `n${i}` })),
+      edges: [],
+    };
+  }
+
+  it('stores the given linkDistance and gravity on the state', () => {
+    const state = createLayoutState([{ id: 'a' }], [], {
+      ...OPTIONS,
+      linkDistance: 1.25,
+      gravity: 3.5,
+    });
+
+    expect(state.linkDistance).toBe(1.25);
+    expect(state.gravity).toBe(3.5);
+  });
+
+  it('falls back to the shared defaults when the parameters are omitted', () => {
+    const state = createLayoutState([{ id: 'a' }], [], OPTIONS);
+
+    expect(state.linkDistance).toBe(DEFAULT_GRAPH_SETTINGS.linkDistance);
+    expect(state.gravity).toBe(DEFAULT_GRAPH_SETTINGS.gravity);
+  });
+
+  it('lays out identically with omitted and explicit default parameters', () => {
+    const graph = connectedGraph();
+    const implicit = createLayoutState(graph.nodes, graph.edges, {
+      ...OPTIONS,
+      seed: 42,
+    });
+    const explicit = createLayoutState(graph.nodes, graph.edges, {
+      ...OPTIONS,
+      seed: 42,
+      linkDistance: DEFAULT_GRAPH_SETTINGS.linkDistance,
+      gravity: DEFAULT_GRAPH_SETTINGS.gravity,
+    });
+
+    for (let i = 0; i < SETTLE_STEPS; i++) {
+      stepLayout(implicit);
+      stepLayout(explicit);
+    }
+
+    expect(coordinates(implicit)).toEqual(coordinates(explicit));
+  });
+
+  it('stretches the edges when linkDistance is larger', () => {
+    const graph = connectedGraph();
+    const tight = settle(graph, { linkDistance: 0.3 });
+    const loose = settle(graph, { linkDistance: 1.5 });
+
+    // 実測: linkDistance 0.3 → 平均辺長 68.8px、1.5 → 396.8px（≒ 5.8 倍）。
+    expect(meanEdgeLength(loose)).toBeGreaterThan(meanEdgeLength(tight) * 1.3);
+  });
+
+  it('pulls nodes toward the canvas centre when gravity is larger', () => {
+    const fixtures: GraphFixture[] = [connectedGraph(), isolatedGraph()];
+
+    for (const fixture of fixtures) {
+      const weak = settle(fixture, { gravity: 0.5 });
+      const strong = settle(fixture, { gravity: 8 });
+
+      // 実測: 中心からの平均距離は連結で 185.6px → 89.4px、孤立で 366.3px → 94.0px。
+      expect(meanCenterDistance(strong)).toBeLessThan(
+        meanCenterDistance(weak) * 0.7,
+      );
+    }
   });
 });
