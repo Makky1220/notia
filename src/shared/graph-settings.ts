@@ -37,7 +37,9 @@ export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
  * 数値を範囲へ丸め、刻みへそろえる。
  *
  * `Number(null)` は 0 になるため、null / undefined は「未指定」として
- * 既定値へフォールバックさせる。丸め後は `toFixed` で小数点以下 4 桁へ
+ * 既定値へフォールバックさせる。boolean / 空文字列も非数値として扱い
+ * 既定値へフォールバックする（`Number(true)` = 1, `Number('')` = 0 の
+ * 暗黙の型変換を防ぐ）。丸め後は `toFixed` で小数点以下 4 桁へ
  * 丸め、`0.6000000000000001` のような浮動小数点ノイズを防ぐ。
  */
 function clampNumber(
@@ -48,6 +50,7 @@ function clampNumber(
   fallback: number,
 ): number {
   if (value === null || value === undefined) return fallback;
+  if (typeof value === 'boolean' || value === '') return fallback;
   const parsed = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(parsed)) return fallback;
   const clamped = Math.min(max, Math.max(min, parsed));
