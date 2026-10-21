@@ -930,7 +930,11 @@ function App() {
         />
         <div className="min-h-0 flex-1">
           {mainView === 'graph' ? (
-            <GraphView data={graphData} onOpenNote={handleOpenNoteFromGraph} />
+            <GraphView
+              data={graphData}
+              onOpenNote={handleOpenNoteFromGraph}
+              settings={graphSettings}
+            />
           ) : (
             <MarkdownEditor
               activeTab={activeTab}
