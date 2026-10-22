@@ -17,9 +17,10 @@ cleanup() {
 trap cleanup EXIT HUP INT TERM
 
 find_project_roots() {
-  # Turbo workspaces: root scripts orchestrate all packages. Verifying every
-  # nested package.json would double-run lint/typecheck/test.
-  if [ -f ./turbo.json ]; then
+  # Monorepo workspaces: root scripts orchestrate all packages (Turbo or the
+  # pnpm workspace root scripts). Verifying every nested package.json would
+  # double-run lint/typecheck/test.
+  if [ -f ./turbo.json ] || [ -f ./pnpm-workspace.yaml ]; then
     printf '%s\n' .
     return 0
   fi
@@ -76,6 +77,19 @@ root_selected() {
     selected="${selected#./}"
     [ -n "$selected" ] || selected="."
     [ "$root" = "$selected" ] && return 0
+
+    # Workspace roots own the recursive scripts, so a selected package root is
+    # already covered by verifying `.` once.
+    if [ -f ./turbo.json ] || [ -f ./pnpm-workspace.yaml ]; then
+      case "$selected" in
+        .) return 0 ;;
+        *)
+          if [ -f "./$selected/package.json" ]; then
+            return 0
+          fi
+          ;;
+      esac
+    fi
   done
   return 1
 }

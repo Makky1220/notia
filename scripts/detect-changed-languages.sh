@@ -297,6 +297,13 @@ nearest_project_root() {
     return 0
   fi
 
+  # Workspace root scripts run every package, so changed TypeScript files map
+  # to `.` to avoid verifying the same package twice.
+  if [ "$lang" = "typescript" ] && [ -f ./pnpm-workspace.yaml ]; then
+    printf '%s\n' .
+    return 0
+  fi
+
   while :; do
     if has_project_marker "$lang" "$dir"; then
       printf '%s\n' "$dir"
