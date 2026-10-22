@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { createDatabase } from './database';
 import {
+  LOCAL_USER_ID,
   getNote,
   getNoteTags,
   getStoredSettings,
@@ -229,6 +230,37 @@ describe('settings', () => {
     });
     expect(settings.keymap['app.save-note']).toBe('mod+s');
     expect(settings.keymap['not-a-real-action']).toBeUndefined();
+  });
+
+  it('keeps the sibling graph field on a partial graph update', () => {
+    const db = openDb();
+    storeSettings(db, { graph: { linkDistance: 1.2 } });
+    storeSettings(db, { graph: { gravity: 5 } });
+
+    const stored = getStoredSettings(db);
+    expect(stored.graph.linkDistance).toBe(1.2);
+    expect(stored.graph.gravity).toBe(5);
+  });
+
+  it('leaves the graph section untouched for unrelated partial updates', () => {
+    const db = openDb();
+    storeSettings(db, { graph: { linkDistance: 1.2, gravity: 5 } });
+    storeSettings(db, { themeId: 'theme-kanagawa' });
+
+    const stored = getStoredSettings(db);
+    expect(stored.graph).toEqual({ linkDistance: 1.2, gravity: 5 });
+    expect(stored.themeId).toBe('theme-kanagawa');
+  });
+
+  it('clamps an out-of-range graph value stored in the database', () => {
+    const db = openDb();
+    db.prepare(
+      `INSERT INTO settings (user_id, data, updated_at) VALUES (?, ?, ?)`,
+    ).run(LOCAL_USER_ID, JSON.stringify({ graph: { linkDistance: 99 } }), at);
+
+    const stored = getStoredSettings(db);
+    expect(stored.graph.linkDistance).toBe(2);
+    expect(stored.graph.gravity).toBe(2);
   });
 });
 

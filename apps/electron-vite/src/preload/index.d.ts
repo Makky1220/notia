@@ -1,4 +1,5 @@
 import { ElectronAPI } from '@electron-toolkit/preload';
+import type { GraphSettings } from '#shared/graph-settings';
 
 export interface NoteMeta {
   id: string;
@@ -141,6 +142,7 @@ export interface AppSettings {
   vault: SettingsVault;
   appearance: SettingsAppearance;
   editor: SettingsEditor;
+  graph: GraphSettings;
 }
 
 declare global {

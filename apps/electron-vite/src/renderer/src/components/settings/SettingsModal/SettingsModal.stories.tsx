@@ -175,3 +175,33 @@ export const Keybindings: Story = {
     expect(canvas.getByText('Reset all')).toBeTruthy();
   },
 };
+
+export const GraphSection: Story = {
+  args: {
+    open: true,
+    onClose: fn(),
+    themeId: 'one-dark',
+    onSelectTheme: fn(),
+    fontSettings: DEFAULT_FONT_SETTINGS,
+    onChangeFontSettings: fn(),
+    graphSettings: { linkDistance: 1.2, gravity: 4 },
+    onChangeGraphSettings: fn(),
+    vaultPath: '/Users/me/Notes',
+    gitEnabled: true,
+    onChooseVault: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    expect(canvas.getByText('Graph')).toBeTruthy();
+    expect(canvas.getByRole('slider', { name: /Link distance/i })).toBeTruthy();
+    expect(
+      canvas.getByRole('slider', { name: /Center gravity/i }),
+    ).toBeTruthy();
+    expect(
+      canvas.getByRole('button', { name: 'Reset to defaults' }),
+    ).toBeTruthy();
+    // 渡した値が数値表示に反映されている
+    expect(canvas.getByText('1.20')).toBeTruthy();
+    expect(canvas.getByText('4.0')).toBeTruthy();
+  },
+};
