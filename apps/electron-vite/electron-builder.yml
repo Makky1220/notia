@@ -1,0 +1,52 @@
+appId: com.note-app.app
+productName: note-app
+directories:
+  buildResources: build
+# The app directory is apps/electron-vite, so only app-local metadata needs to
+# be excluded. Patterns are negations: electron-builder prepends `**/*`.
+files:
+  - '!**/.vscode/*'
+  - '!**/.DS_Store'
+  - '!src/*'
+  - '!public/*'
+  - '!.storybook/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!vite.config.{js,ts,mjs,cjs}'
+  - '!electron-builder.yml'
+  - '!{README.md,CHANGELOG.md}'
+  - '!{.env,.env.*}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!{coverage,storybook-static}/*'
+  - '!debug-storybook.log'
+asarUnpack:
+  - resources/**
+afterSign: build/notarize.js
+win:
+  executableName: vue-ts
+nsis:
+  artifactName: ${productName}-${version}-setup.${ext}
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}
+  createDesktopShortcut: always
+mac:
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    - NSCameraUsageDescription: Application requests access to the device's camera.
+    - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
+    - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
+    - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
+dmg:
+  artifactName: ${productName}-${version}.${ext}
+linux:
+  target:
+    - AppImage
+    - snap
+    - deb
+  maintainer: electronjs.org
+  category: Utility
+appImage:
+  artifactName: ${productName}-${version}.${ext}
+npmRebuild: false
+publish:
+  provider: generic
+  url: https://example.com/auto-updates

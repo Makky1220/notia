@@ -52,7 +52,7 @@ Electron 製の Markdown ノートアプリ。ノートはユーザーが選ん�
 - **コードブロック内の言語別補完**: フェンス付きコードブロックの中では、その言語パッケージが提供する補完候補を表示します（例: `html` フェンス内のタグ名、`css` フェンス内のプロパティ名）。補完データを同梱する言語パッケージ（HTML / CSS など）だけが対象で、独自キーワード辞書は持たないため JavaScript / TypeScript / Python / JSON などは対象外です
 - **ライブプレビュー**: 設定 → Editor の「Live preview」トグルで、編集中のマークダウンをその場で整形表示します（既定 OFF）。カーソル・選択のある行は生の記法を表示します。見出し / 強調 / リンク / 箇条書き / 引用 / タスクのチェックボックスを整形し、打ち消し線とインラインコードは自前のスタイルを当てます
 - 設定は `settings.editor.livePreview` に保存されます。トグルはエディタを再マウントせず `Compartment` で即時反映します。editor / split のエディタペインにのみ適用し、表示モードや split 右ペインの従来プレビューは変わりません
-- **コードブロックの言語アイコン（プレビュー）**: split 右ペインのプレビューでは、フェンス付きコードブロックの先頭に言語アイコンのヘッダー行を表示します。言語指定のないフェンスとインラインコードにはヘッダーを付けません（`mermaid` は図として描画）。アイコンは simple-icons 由来のブランドロゴ（`src/renderer/src/lib/language-icons.ts`、devDependencies に追加し必要なアイコンのみバンドル）を**テーマのプライマリテキスト色を 20% 黒に寄せた色**（`color-mix(in srgb, var(--app-text-primary) 80%, #000)` — ダークテーマでロゴが白熱するのを抑えるため。同梱9テーマでコントラスト 3.24:1 以上を実測）で描画し、背景チップと言語名ラベルは付けません（言語名は `<title>` としてツールチップとスクリーンリーダーにだけ出ます）。ロゴのない言語（Java / C# / Shell / SQL など）や未知の言語は同じ系統のモノグラム文字（`JV` / `FOO` など、テキストなので満亮度の `text-app-text-primary`）でフォールバックします。ライブプレビューには表示しません
+- **コードブロックの言語アイコン（プレビュー）**: split 右ペインのプレビューでは、フェンス付きコードブロックの先頭に言語アイコンのヘッダー行を表示します。言語指定のないフェンスとインラインコードにはヘッダーを付けません（`mermaid` は図として描画）。アイコンは simple-icons 由来のブランドロゴ（`apps/electron-vite/src/renderer/src/lib/language-icons.ts`、devDependencies に追加し必要なアイコンのみバンドル）を**テーマのプライマリテキスト色を 20% 黒に寄せた色**（`color-mix(in srgb, var(--app-text-primary) 80%, #000)` — ダークテーマでロゴが白熱するのを抑えるため。同梱9テーマでコントラスト 3.24:1 以上を実測）で描画し、背景チップと言語名ラベルは付けません（言語名は `<title>` としてツールチップとスクリーンリーダーにだけ出ます）。ロゴのない言語（Java / C# / Shell / SQL など）や未知の言語は同じ系統のモノグラム文字（`JV` / `FOO` など、テキストなので満亮度の `text-app-text-primary`）でフォールバックします。ライブプレビューには表示しません
 - 非目標: 画像・数式（KaTeX）・Mermaid・テーブルのインライン描画（現状 vault 相対パスのアセット配信機構がないため）。これらは split 右ペインのプレビューで表示します
 - 非目標: `[[ウィキリンク]]` をエディタ / プレビューでクリック可能なリンクとして描画すること。今回はグラフビューでの可視化に留めます
 
@@ -75,7 +75,7 @@ Electron 製の Markdown ノートアプリ。ノートはユーザーが選ん�
 - レイアウトは macOS ネイティブ風（角丸・ハイラインの区切り線・システムフォント準拠）。ウィンドウ上部のタブバーとサイドバー上部は連続したドラッグ領域で、macOS のトラフィックライトと整合します。起動直後の白フラッシュを避けるため、透過オフ時のみ `BrowserWindow` に `backgroundColor`（既定ダーク色）を設定します（透過オン時は Electron が WebContents 背景を透明化するため指定しません）
 - サイドバーは右端のハンドルをドラッグしてリサイズできます（200–420px にクランプ、ハンドルをダブルクリックで既定 256px に戻る）。幅はセッション内の React state のみで、設定には永続化しません
 - テーマは `plugins/theme-defaults/` の `default-dark` / `default-light` が macOS のシステム配色（systemBlue など）を持ちます。他の同梱テーマ（nord / kanagawa×3 / solarized / one-dark）の配色は変更していません
-- テーマトークンは `--app-*` CSS 変数として定義し、`src/renderer/src/index.css` の `@theme` ブロックで Tailwind の `bg-app-*` / `text-app-*` / `border-app-*` / `ring-app-*` ユーティリティに対応付けています（`@theme` を外すとこれらのユーティリティが生成されません）。新トークンは `:root` で既存トークンを `var()` 参照するため、未対応テーマでも自動的にフォールバックします
+- テーマトークンは `--app-*` CSS 変数として定義し、`apps/electron-vite/src/renderer/src/index.css` の `@theme` ブロックで Tailwind の `bg-app-*` / `text-app-*` / `border-app-*` / `ring-app-*` ユーティリティに対応付けています（`@theme` を外すとこれらのユーティリティが生成されません）。新トークンは `:root` で既存トークンを `var()` 参照するため、未対応テーマでも自動的にフォールバックします
 - 主なトークン: `--app-window` / `--app-bg` / `--app-surface` / `--app-sidebar` / `--app-border` / `--app-text-*` / `--app-accent*` / `--app-selection` / `--app-editor-*` / `--app-syntax-*`
 - **透過背景（Transparent background）**: 設定 → Appearance のトグルで、macOS は vibrancy（`under-window`）、Windows は acrylic（`backgroundMaterial: 'acrylic'`）を有効にします（Windows は 11 22H2+、Linux は非対応でトグル無効）。設定は `settings.appearance.transparentBackground` に保存され、実行時に `setVibrancy` / `setBackgroundMaterial` + `setBackgroundColor` で即時反映されます。レンダラー側は `<html data-transparent="true">` を付与するだけで、注入済みの `[data-theme][data-transparent='true']` ルールが各テーマの面トークン（`--app-window` / `--app-surface` / `--app-editor-bg` 等）を `color-mix(in srgb, <元の値> <alpha>, transparent)` で半透明化します。文字色・ボーダーは不透明のまま、可読性優先でクローム 55% / 面 72%、ライトテーマはより高め（68% / 80%）です
 - UI コンポーネントは Storybook で確認できます（`pnpm run storybook` / ビルドは `pnpm run build-storybook`）
@@ -112,12 +112,14 @@ rules all still describe this loop.
 
 ## Architecture
 
-単一パッケージ構成（pnpm workspace / Turbo は使わない）。Electron アプリ本体と、main / renderer 双方から使うキーマップ純関数を 1 つの package.json に同居させ、キーマップは `#shared/keymap` エイリアスで参照する。
+pnpm workspace のモノレポ構成。ルートは Vite+（`vite-plus`）の lint / fmt / check / staged とワークスペース全体のスクリプトを持つツールチェーン専用パッケージで、Electron アプリ本体は `apps/electron-vite`（`@note-app/desktop`）に置く。main / renderer 双方から使うキーマップ純関数はアプリ内の `src/shared/` に同居させ、`#shared/keymap` エイリアスで参照する。
 
-- `src/main/db/` — SQLite（スキーマ / 読み取り専用インデックスリポジトリ）
-- `src/main/vault/` — vault 層の本体（frontmatter パーサ、`.md` 読み書き、インデックス再構築、ファイルウォッチ、vault サービス、system git `git.ts`、移行・インポート）
-- `src/main/graph/` — ウィキリンク解析（`wikilink.ts`）とグラフ構築（`graph-data.ts`）の純関数。読み取り専用の `graph:get` IPC から使います
-- `src/main/import-export.ts` — インデックス → Markdown 書き出し（補助）
-- `src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
-- `src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / TrashList / SettingsModal / vault 選択 UI / グラフビュー `components/graph/GraphView/`）
-- `src/shared/keymap/` — キーマップ純関数（`#shared/keymap`）
+- `apps/electron-vite/src/main/db/` — SQLite（スキーマ / 読み取り専用インデックスリポジトリ）
+- `apps/electron-vite/src/main/vault/` — vault 層の本体（frontmatter パーサ、`.md` 読み書き、インデックス再構築、ファイルウォッチ、vault サービス、system git `git.ts`、移行・インポート）
+- `apps/electron-vite/src/main/graph/` — ウィキリンク解析（`wikilink.ts`）とグラフ構築（`graph-data.ts`）の純関数。読み取り専用の `graph:get` IPC から使います
+- `apps/electron-vite/src/main/import-export.ts` — インデックス → Markdown 書き出し（補助）
+- `apps/electron-vite/src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
+- `apps/electron-vite/src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / TrashList / SettingsModal / vault 選択 UI / グラフビュー `components/graph/GraphView/`）
+- `apps/electron-vite/src/shared/keymap/` — キーマップ純関数（`#shared/keymap`）
+
+ルートの `pnpm run <task>` は `vp -C apps/electron-vite run <task>` でアプリへ委譲します。アプリ単体の作業は `vp -C apps/electron-vite <command>`（例: `vp -C apps/electron-vite dev`）でも実行できます。

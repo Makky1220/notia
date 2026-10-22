@@ -13,5 +13,6 @@ Customize this pack if your repo uses:
 - turbo, nx, or custom monorepo commands
 - vitest, jest, playwright, or framework-specific tools
 
-When a root `turbo.json` is present, this pack verifies only `.` so Turbo
-orchestrates workspace packages once (avoids double-running leaf scripts).
+When a root `turbo.json` or `pnpm-workspace.yaml` is present, this pack verifies
+only `.` so the workspace root scripts orchestrate packages once (avoids
+double-running leaf scripts).

@@ -76,3 +76,38 @@ Electron アプリを `apps/desktop`、Cloudflare Worker を `apps/backend`、�
 3. ルート `package.json` の `pnpm.onlyBuiltDependencies` から死んだ `workerd`（Cloudflare Workers 由来、依存削除済み）を削除した。旧 `pnpm-workspace.yaml` にあったビルド許可の根拠はここに一本化される（残る `esbuild` は vite が必要）。
 4. `docs/plans/active/2026-09-29-untitled-note-title-focus.md` の `apps/desktop/` パス 19 箇所をフラット化後の `src/` に更新し、`apps/backend` への参照を削除した。
 5. `#shared` エイリアスの配線ドリフトを防ぐため、`src/shared/alias-wiring.test.ts` を追加した（electron-vite / vitest / Storybook / tsconfig.node / tsconfig.web の 5 設定が `#shared` を登録していることを検証）。
+
+## 2026-10-22: Vite+ 前提の pnpm workspace モノレポへ再分割する
+
+- 記録日: 2026-10-22
+- 対象ブランチ: `feat/migration-vite-plus`
+- 状態: 実装済み・検証済み（typecheck / lint / format / test 371 件 / build / build-storybook / run-verify が green）
+- 前提変化: Vite+（`vite-plus`）への移行で、Turbo なしでも `vp run` / `vp -C` によるワークスペース実行とキャッシュが使えるようになった。
+
+### 決定
+
+Electron アプリ一式（`src` / `.storybook` / `electron.vite.config.ts` / `electron-builder.yml` / tsconfig）を `apps/electron-vite` へ移し、package name を `@note-app/desktop` にする。ルートは Vite+ の lint / fmt / check / staged とワークスペース全体のスクリプトだけを持つ private パッケージにし、アプリの実行は `vp -C apps/electron-vite run <script>` で委譲する。共有コード（`src/shared/keymap`）は今回パッケージ化せず、アプリ内に残す。
+
+### 選択肢
+
+| 選択肢                                                              | 採否 | 理由                                                                                                                            |
+| ------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 単一パッケージのまま Vite+ だけ導入                                 | 棄却 | アプリとリポジトリのツールチェーンが同じ package.json に混在し、`apps/` 配下にアプリを置く今回の要件を満たさない                |
+| pnpm workspace + Turbo                                              | 棄却 | Vite+ の `vp run` がキャッシュ・依存順序・再帰実行を持つため、turbo を別途維持する利得がない                                    |
+| `packages/keymap` も切り出す                                        | 棄却 | 現在の共有相手は desktop アプリだけで、境界を増やすとエイリアス・tsconfig・テストの変更だけが増える。必要になった時点で切り出す |
+| ルートを Vite+ ツールチェーン、アプリを `apps/electron-vite` に置く | 採用 | lint / fmt / check をルートに集約しつつ、アプリ固有の electron-vite / Storybook / Vitest 設定をアプリ側に閉じ込められる         |
+
+### 証拠
+
+1. `pnpm install` は 2 workspace projects を解決し、lockfile の importer は `.` と `apps/electron-vite` になった。アプリの `postinstall`（`install-electron`）は pnpm がワークスペース package の script として実行するため、ルートに重複させると同一バイナリの展開が競合した（`File exists (os error 17)`）。ルートの postinstall は削除した。
+2. `pnpm run typecheck` / `pnpm run lint` / `pnpm run format:check` / `pnpm run test` は green（unit 371 件、27 files）。`pnpm run build` は `apps/electron-vite/out` を生成し、`pnpm run build-storybook` も成功した。
+3. ルートの `vp check` は `apps/electron-vite` の tsconfig を参照して型チェックまで実行できた。`allowImportingTsExtensions` の tsconfig エラーは、アプリの tsconfig に `noEmit: true` を追加して解消した。`.storybook/preview.tsx` の CSS import は tsconfig.web の include に `.storybook/**/*` を追加して解消した。
+4. `docs/evidence/*.mts` の probe は type-aware lint の対象外にした（証拠ログ用スクリプトで、アプリの型環境を持たないため）。
+5. `packs/languages/typescript/verify.sh` と `scripts/detect-changed-languages.sh` は `pnpm-workspace.yaml` を Turbo と同じ「ルートが全 package を実行する」マーカーとして扱うようにした。`./scripts/run-verify.sh` は lint / typecheck / test をそれぞれ 1 回だけ実行して green。
+
+### 影響
+
+- ルートの `pnpm run <task>` は `vp -C apps/electron-vite run <task>` に委譲する。アプリ単体は `vp -C apps/electron-vite dev` などで直接実行できる。
+- `vitest.config.ts` は Vite+ の推奨に合わせて `apps/electron-vite/vite.config.ts` の `test` ブロックへ統合した。Storybook は同じディレクトリの `.storybook/` を使う。
+- `electron-builder.yml` の artifactName は scoped package name（`@note-app/desktop`）をファイル名に使わないよう `${productName}` に変更した。
+- ハーネスの TypeScript verifier は pnpm workspace ルートを 1 プロジェクトとして扱うため、将来 `apps/*` や `packages/*` が増えてもルートスクリプトが fan-out する限り二重実行しない。

@@ -1,7 +1,7 @@
 {
   "files": [],
   "references": [
-    { "path": "./tsconfig.web.json" },
-    { "path": "./tsconfig.node.json" }
+    { "path": "./apps/electron-vite/tsconfig.node.json" },
+    { "path": "./apps/electron-vite/tsconfig.web.json" }
   ]
 }

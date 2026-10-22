@@ -96,3 +96,5 @@ docs/evidence/*.json
 # Auto-generated pipeline execution logs
 docs/reports/pipeline-execution-*.json
 # END RALPH MANAGED
+.vitest/
+.vite-hooks/

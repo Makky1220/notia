@@ -7,7 +7,7 @@
 1. **ソース・オブ・トゥルース = vault 内の `.md` ファイル**（ユーザーが選んだフォルダ）
 2. **派生インデックス = ローカル SQLite**（`app.getPath('userData')/notes.db`、WAL モード）
 
-正はそれぞれ `src/main/vault/`（frontmatter / vault-store / vault-index / vault-repository）と `src/main/db/`（schema / repositories）です。記載時点で SQLite スキーマは `SCHEMA_VERSION = 6`（= `PRAGMA user_version = 6`）。SQLite 側は検索・一覧・設定キャッシュに使い、**DB を消しても vault から再構築できます**。
+正はそれぞれ `apps/electron-vite/src/main/vault/`（frontmatter / vault-store / vault-index / vault-repository）と `apps/electron-vite/src/main/db/`（schema / repositories）です。記載時点で SQLite スキーマは `SCHEMA_VERSION = 6`（= `PRAGMA user_version = 6`）。SQLite 側は検索・一覧・設定キャッシュに使い、**DB を消しても vault から再構築できます**。
 
 時刻はすべて Epoch ミリ秒の INTEGER です。
 
@@ -90,7 +90,7 @@ SQLite の FK はどのテーブルにも宣言しません（整合性は repos
 ## ノート間リンク（グラフのエッジ）
 
 - ノート間のリンクは**本文中の `[[ウィキリンク]]` だけ**が真実です（`[[target]]` / `[[target|label]]` / `[[target#section]]` / `![[target]]`、いずれもグラフ上は同じ扱い）。frontmatter にも SQLite のスキーマにもリンク用の列・テーブルはありません
-- リンクは**派生データで、保存しません**。読み取り専用の `graph:get` IPC がリクエストのたびに `notes.content` を再解析し、`buildGraph`（`src/main/graph/`）でノード / エッジを組み立てます。**スキーマ変更・マイグレーションは不要**で、vault の `.md` が唯一のソース・オブ・トゥルースのままです
+- リンクは**派生データで、保存しません**。読み取り専用の `graph:get` IPC がリクエストのたびに `notes.content` を再解析し、`buildGraph`（`apps/electron-vite/src/main/graph/`）でノード / エッジを組み立てます。**スキーマ変更・マイグレーションは不要**で、vault の `.md` が唯一のソース・オブ・トゥルースのままです
 - 解決規則は決定的です: (1) `.md` を除いた相対パスの大小文字無視一致（`notes.rel_path` を使用）→ (2) タイトル（ファイル名 stem）の大小文字無視一致。複数一致したときは `rel_path` 昇順 → `id` 昇順の先頭を採用します
 - フェンス付きコードブロック（``` / ~~~）とインラインコード（`…`）内の `[[…]]` はリンクとして扱いません
 - 未解決リンクと自己リンクは破棄し（ghost ノードは作りません）、同じペアへの複数リンクは 1 本の無向エッジに集約します（重みは持ちません）
