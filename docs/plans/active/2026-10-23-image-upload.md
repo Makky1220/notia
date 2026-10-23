@@ -281,7 +281,7 @@ Critical forks: 解消済み（保存先 / 閲覧範囲 / 挿入経路はユー�
 
 - [x] Plan reviewed
 - [x] Branch created
-- [ ] Implementation started
+- [x] Implementation started
 - [ ] Review artifact created (`docs/reports/self-review-2026-10-23-image-upload.md`)
 - [ ] Verification artifact created (`docs/reports/verify-2026-10-23-image-upload.md`)
 - [ ] Test artifact created (`docs/reports/test-2026-10-23-image-upload.md`)
