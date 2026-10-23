@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent } from 'storybook/test';
 
 import { MarkdownToolbar } from './MarkdownToolbar';
 
@@ -37,5 +37,18 @@ export const PreviewMode: Story = {
     editorView: undefined,
     viewMode: 'preview',
     onViewModeChange: fn(),
+  },
+};
+
+export const PickImage: Story = {
+  args: {
+    editorView: undefined,
+    viewMode: 'editor',
+    onViewModeChange: fn(),
+    onPickImages: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    await userEvent.click(canvas.getByTitle('Insert image'));
+    expect(args.onPickImages).toHaveBeenCalledTimes(1);
   },
 };

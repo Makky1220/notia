@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent } from 'storybook/test';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { type EditorTab } from '#preload/index.d';
@@ -63,6 +63,58 @@ export const NoTabSelected: Story = {
     ...baseArgs,
     activeTab: null,
     viewMode: 'split',
+  },
+};
+
+export const DropImage: Story = {
+  args: {
+    ...baseArgs,
+    activeTab: mockNoteTab,
+    viewMode: 'editor',
+    onAttachImage: fn().mockResolvedValue({
+      relPath: 'assets/dropped.png',
+      linked: false,
+    }),
+    getPathForFile: () => '',
+    onImageError: fn(),
+  },
+  // Storybook restores mocks before each story by default, which would wipe
+  // the `mockResolvedValue` set above. Re-apply it inside the play function.
+  parameters: {
+    test: { restoreMocks: false },
+  },
+  play: async ({ canvasElement, args }) => {
+    const attachImage = args.onAttachImage as unknown as ReturnType<typeof fn>;
+    attachImage.mockResolvedValue({
+      relPath: 'assets/dropped.png',
+      linked: false,
+    });
+
+    const content = await waitFor(() => {
+      const element = canvasElement.querySelector<HTMLElement>('.cm-content');
+      expect(element).not.toBeNull();
+      return element as HTMLElement;
+    });
+
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(
+      new File(['x'], 'dropped.png', { type: 'image/png' }),
+    );
+
+    content.dispatchEvent(
+      new DragEvent('drop', {
+        dataTransfer,
+        clientX: 20,
+        clientY: 20,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(content.textContent).toContain('![dropped](assets/dropped.png)');
+    });
+    expect(args.onAttachImage).toHaveBeenCalledTimes(1);
   },
 };
 
