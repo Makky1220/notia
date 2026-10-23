@@ -34,6 +34,17 @@ body text
 - CRLF・UTF-8 BOM の読み取りは許容、書出しは常に LF。本文はバイト単位で保持
 - 不正な frontmatter は `{ ok: false }` を返し、本文を改変しない
 
+## 画像アセット（`assets/`）
+
+画像は vault 直下の `assets/` に置きます。ノート本文の Markdown からは**vault ルート相対の POSIX パス**（`![name](assets/name.png)`）で参照するため、ノートを移動・改名してもリンクは壊れません。
+
+- `assets/` は**最初の画像挿入時にだけ遅延作成**されます。画像が 1 枚も無い vault に空ディレクトリは作りません（`.gitkeep` は作りません）。この点は空フォルダを `.gitkeep` で保持する通常フォルダの規則と明確に異なります
+- `assets/` は note index / folder index の対象外です（`.md` でも `.gitkeep` でもないため、サイドバーのフォルダ一覧には現れません）
+- vault の auto-commit は `git add -A` 相当なので、`assets/` に保存された画像も `chore: autosave ...` のコミットに含まれます
+- 保存は main の `image:attach` IPC（`attachImage`）が行います。外部ファイルは `assets/` へコピーし、一意名（重複は `name (2).png`）・拡張子検証・25 MiB 上限を適用します。vault 内の既存画像は**複製せず**、その vault 相対パスをリンクします
+- 配信は独自プロトコル `note-asset://vault/<path>` です。main の protocol handler が `readAsset` を呼び、`resolveWithinVault` による traversal / 絶対パス拒否、画像拡張子の whitelist、`realpath` による symlink の vault 境界確認を行います。失敗は 404 で、レンダラーへ例外を投げません
+- ソース・オブ・トゥルースは `apps/electron-vite/src/shared/image.ts`（対応形式・MIME・上限の定数）と `apps/electron-vite/src/main/vault/assets.ts`（保存・読み出し・境界検証）です
+
 ## フォルダ・タグの id 規則
 
 SQLite の FK はどのテーブルにも宣言しません（整合性は repository / vault-repository 層で担保）。

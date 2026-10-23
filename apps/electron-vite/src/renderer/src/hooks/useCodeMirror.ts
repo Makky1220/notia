@@ -23,6 +23,7 @@ import {
 } from '#renderer/components/editor/editor-theme';
 import { languageCompletionSource } from '#renderer/lib/code-block-completion';
 import { emojiCompletionSource } from '#renderer/lib/emoji-completion';
+import { imageFilesFrom } from '#renderer/lib/image-insert';
 import {
   livePreviewCompartment,
   livePreviewExtension,
@@ -33,6 +34,7 @@ interface Props {
   initialDoc: string;
   onChange?: (state: EditorState) => void;
   livePreview?: boolean;
+  onDropFiles?: (files: File[], pos: number) => void;
 }
 
 const useCodeMirror = (props: Props) => {
@@ -42,11 +44,18 @@ const useCodeMirror = (props: Props) => {
   const onChangeRef = useRef<((state: EditorState) => void) | undefined>(
     props.onChange,
   );
+  const onDropFilesRef = useRef<
+    ((files: File[], pos: number) => void) | undefined
+  >(props.onDropFiles);
   const suppressOnChangeRef = useRef(false);
 
   useEffect(() => {
     onChangeRef.current = props.onChange;
   }, [props.onChange]);
+
+  useEffect(() => {
+    onDropFilesRef.current = props.onDropFiles;
+  }, [props.onDropFiles]);
 
   useEffect(() => {
     if (editor.current) {
@@ -84,6 +93,31 @@ const useCodeMirror = (props: Props) => {
             props.livePreview ? livePreviewExtension : [],
           ),
           EditorView.lineWrapping,
+          EditorView.domEventHandlers({
+            dragover(event) {
+              if (imageFilesFrom(event.dataTransfer).length === 0) return false;
+              event.preventDefault();
+              if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+              return true;
+            },
+            drop(event, view) {
+              const files = imageFilesFrom(event.dataTransfer);
+              if (files.length === 0) return false;
+              event.preventDefault();
+              const pos =
+                view.posAtCoords({ x: event.clientX, y: event.clientY }) ??
+                view.state.selection.main.head;
+              onDropFilesRef.current?.(files, pos);
+              return true;
+            },
+            paste(event, view) {
+              const files = imageFilesFrom(event.clipboardData);
+              if (files.length === 0) return false;
+              event.preventDefault();
+              onDropFilesRef.current?.(files, view.state.selection.main.head);
+              return true;
+            },
+          }),
           EditorView.updateListener.of((update) => {
             if (update.changes && !suppressOnChangeRef.current) {
               const onChange = onChangeRef.current;

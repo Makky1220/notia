@@ -1,11 +1,18 @@
 import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron';
-import { join } from 'path';
+import { basename, join } from 'path';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
+import {
+  IMAGE_EXTENSIONS,
+  type AttachImageInput,
+  type PickImagesResult,
+} from '#shared/image';
 import icon from '../../resources/icon.png?asset';
+import { installAssetProtocol, registerAssetScheme } from './asset-protocol';
 import { getDatabase } from './db/database';
 import * as repo from './db/repositories';
 import { buildGraph } from './graph/graph-data';
 import { exportMarkdownDirectory } from './import-export';
+import { attachImage } from './vault/assets';
 import * as vault from './vault/vault-repository';
 import { createVaultService } from './vault/vault-service';
 import { importMarkdownIntoVault } from './vault/vault-import';
@@ -14,6 +21,9 @@ import {
   backdropForPlatform,
   FALLBACK_BACKGROUND,
 } from './window-backdrop';
+
+// The custom protocol must be registered before `app.whenReady()`.
+registerAssetScheme();
 
 const db = getDatabase();
 const vaultService = createVaultService({
@@ -282,6 +292,36 @@ function createWindow(): void {
     return exportMarkdownDirectory(db, result.filePaths[0]);
   });
 
+  // ---- images (vault assets) ----
+  ipcMain.handle('image:attach', async (_, input?: AttachImageInput) => {
+    return attachImage(vaultRoot(), input ?? {});
+  });
+
+  ipcMain.handle('image:pick', async (): Promise<PickImagesResult | null> => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) return null;
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Insert images',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Images', extensions: [...IMAGE_EXTENSIONS] }],
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+
+    const root = vaultRoot();
+    const relPaths: string[] = [];
+    const errors: string[] = [];
+    for (const filePath of result.filePaths) {
+      try {
+        const attached = await attachImage(root, { sourcePath: filePath });
+        relPaths.push(attached.relPath);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        errors.push(`${basename(filePath)}: ${message}`);
+      }
+    }
+    return { relPaths, errors };
+  });
+
   // ---- window ----
   ipcMain.handle('resize-window', async (_, width: number, height: number) => {
     const win = BrowserWindow.getAllWindows()[0];
@@ -355,6 +395,9 @@ app.whenReady().then(async () => {
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window);
   });
+
+  // Serve vault images to the renderer before the window loads.
+  installAssetProtocol(() => vaultService.getRoot());
 
   createWindow();
 

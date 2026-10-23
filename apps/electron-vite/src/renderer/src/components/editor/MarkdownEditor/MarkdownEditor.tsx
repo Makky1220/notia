@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Tag as TagIcon, X } from 'lucide-react';
 import { type EditorView } from '@codemirror/view';
 import { type EditorTab, type Tag, type ViewMode } from '#preload/index.d';
+import { type AttachImageInput, type AttachImageResult } from '#shared/image';
 
+import { attachInputForFile, insertImages } from '#renderer/lib/image-insert';
 import { Button } from '../../ui/Button';
 import { Editor } from '../Editor';
 import { MarkdownToolbar } from '../MarkdownToolbar';
@@ -10,6 +12,13 @@ import { Preview } from '../Preview';
 
 /** `noteTags` 未指定時に使う空配列（毎レンダーで作り直すと useMemo の依存が揺れる）。 */
 const NO_TAGS: Tag[] = [];
+
+/** 添付失敗の理由を 1 行の通知メッセージにする。 */
+function imageErrorMessage(reason: unknown): string {
+  if (typeof reason === 'string' && reason !== '') return reason;
+  if (reason instanceof Error && reason.message !== '') return reason.message;
+  return 'Failed to insert image';
+}
 
 interface Props {
   activeTab: EditorTab | null;
@@ -28,6 +37,14 @@ interface Props {
   allTags?: Tag[];
   onAddTag?: (tagId: string) => void;
   onRemoveTag?: (tagId: string) => void;
+  /** 画像ファイルを vault へ保存する（main の `image:attach`）。 */
+  onAttachImage?: (input: AttachImageInput) => Promise<AttachImageResult>;
+  /** ツールバー / スラッシュコマンドからファイル選択を開く。 */
+  onPickImages?: () => void;
+  /** dropped / pasted `File` の絶対パスを解決する。 */
+  getPathForFile?: (file: File) => string;
+  /** 画像挿入の失敗をユーザーへ通知する。 */
+  onImageError?: (message: string) => void;
 }
 
 export const MarkdownEditor = ({
@@ -45,6 +62,10 @@ export const MarkdownEditor = ({
   allTags,
   onAddTag,
   onRemoveTag,
+  onAttachImage,
+  onPickImages,
+  getPathForFile,
+  onImageError,
 }: Props) => {
   const [editorView, setEditorView] = useState<EditorView | undefined>(
     undefined,
@@ -107,6 +128,37 @@ export const MarkdownEditor = ({
       onContentChange(activeTab.id, content);
     },
     [activeTab, onContentChange],
+  );
+
+  /**
+   * ドロップ / 貼り付けされた画像を main で保存し、成功分だけ元の順序で
+   * 挿入する。1 枚の失敗が他の画像をブロックしないよう allSettled を使う。
+   */
+  const handleAttachFiles = useCallback(
+    async (files: File[], pos: number) => {
+      if (!onAttachImage) return;
+      const view = editorView;
+      if (!view || !view.dom.isConnected) return;
+
+      const settled = await Promise.allSettled(
+        files.map(async (file) => {
+          const input = await attachInputForFile(file, getPathForFile);
+          return onAttachImage(input);
+        }),
+      );
+
+      const relPaths: string[] = [];
+      for (const result of settled) {
+        if (result.status === 'fulfilled') {
+          relPaths.push(result.value.relPath);
+        } else {
+          onImageError?.(imageErrorMessage(result.reason));
+        }
+      }
+
+      if (relPaths.length > 0) insertImages(view, relPaths, pos);
+    },
+    [editorView, getPathForFile, onAttachImage, onImageError],
   );
 
   const handleTitleBlur = useCallback(() => {
@@ -349,6 +401,7 @@ export const MarkdownEditor = ({
         editorView={editorView}
         viewMode={viewMode}
         onViewModeChange={onViewModeChange}
+        onPickImages={onPickImages}
       />
       <div className="flex min-h-0 flex-1">
         {(viewMode === 'editor' || viewMode === 'split') && (
@@ -358,6 +411,7 @@ export const MarkdownEditor = ({
               initialDoc={activeTab.content ?? ''}
               livePreview={livePreview}
               onChange={handleContentChange}
+              onDropFiles={handleAttachFiles}
               onViewReady={(view) => {
                 setEditorView(view);
                 onEditorViewReady?.(view);

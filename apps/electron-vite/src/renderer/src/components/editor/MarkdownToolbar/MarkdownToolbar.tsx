@@ -21,6 +21,8 @@ interface Props {
   editorView: EditorView | undefined;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
+  /** 画像ツールクリック時のファイル選択。未指定なら従来の Markdown 挿入。 */
+  onPickImages?: () => void;
 }
 
 interface ToolbarButton {
@@ -29,6 +31,8 @@ interface ToolbarButton {
   before: string;
   after: string;
   placeholder?: string;
+  /** 画像ボタン: `onPickImages` があればそちらを優先する。 */
+  pickImage?: true;
 }
 
 const basicTools: ToolbarButton[] = [
@@ -86,6 +90,7 @@ const insertTools: ToolbarButton[] = [
     before: '![',
     after: '](url)',
     placeholder: 'alt text',
+    pickImage: true,
   },
   {
     icon: Code,
@@ -121,6 +126,7 @@ export const MarkdownToolbar = ({
   editorView,
   viewMode,
   onViewModeChange,
+  onPickImages,
 }: Props) => {
   const viewButtonClass = (active: boolean) =>
     active ? 'bg-app-info/20 text-app-info' : '';
@@ -168,6 +174,10 @@ export const MarkdownToolbar = ({
           key={tool.tooltip}
           {...tool}
           onClick={() => {
+            if (tool.pickImage && onPickImages) {
+              onPickImages();
+              return;
+            }
             if (!editorView) return;
             wrapSelection(
               editorView,

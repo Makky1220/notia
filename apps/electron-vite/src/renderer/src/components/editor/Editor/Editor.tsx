@@ -10,6 +10,8 @@ interface Props {
   onViewReady?: (view: EditorView) => void;
   /** 編集中のマークダウンをインライン整形表示する。 */
   livePreview?: boolean;
+  /** 画像ファイルのドロップ / 貼り付けを受け取る（挿入位置付き）。 */
+  onDropFiles?: (files: File[], pos: number) => void;
 }
 
 export const Editor = ({
@@ -17,6 +19,7 @@ export const Editor = ({
   onChange,
   onViewReady,
   livePreview = false,
+  onDropFiles,
 }: Props) => {
   const handleChange = useCallback(
     (state: any) => onChange(state.doc.toString()),
@@ -27,6 +30,7 @@ export const Editor = ({
     initialDoc: initialDoc,
     onChange: handleChange,
     livePreview,
+    onDropFiles,
   });
 
   useEffect(() => {
