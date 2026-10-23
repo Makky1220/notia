@@ -29,13 +29,13 @@ None.
 
 The reviewer executed the full verification pipeline against the diff (main → HEAD):
 
-| Check | Result |
-|-------|--------|
-| `pnpm run lint` | ✅ Pass (warnings only, no errors) |
-| `pnpm run typecheck` | ✅ Pass |
-| `pnpm run format:check` | ✅ Pass (after formatting reports) |
-| `pnpm run test` | ✅ 469 unit tests + 127 Storybook tests pass |
-| `pnpm run build` | ✅ Build succeeds |
+| Check                   | Result                                       |
+| ----------------------- | -------------------------------------------- |
+| `pnpm run lint`         | ✅ Pass (warnings only, no errors)           |
+| `pnpm run typecheck`    | ✅ Pass                                      |
+| `pnpm run format:check` | ✅ Pass (after formatting reports)           |
+| `pnpm run test`         | ✅ 469 unit tests + 127 Storybook tests pass |
+| `pnpm run build`        | ✅ Build succeeds                            |
 
 No correctness issues, security concerns, error handling gaps, logic errors, or missing test coverage were identified.
 

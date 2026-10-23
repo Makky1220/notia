@@ -129,7 +129,7 @@ describe('attachImage (data)', () => {
       'assets/note (3).png',
     ]);
     expect(
-      await fs.readFile(path.join(root, 'assets/note (2).png'), 'utf-8'),
+      await fs.readFile(path.join(root, 'assets/Note (2).png'), 'utf-8'),
     ).toBe('2');
   });
 
