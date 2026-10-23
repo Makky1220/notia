@@ -1,5 +1,10 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { electronAPI } from '@electron-toolkit/preload';
+import type {
+  AttachImageInput,
+  AttachImageResult,
+  PickImagesResult,
+} from '#shared/image';
 
 // Custom APIs for renderer
 const api = {
@@ -44,6 +49,11 @@ const api = {
     ipcRenderer.invoke('daily:get-or-create', dateStr),
   importMarkdown: () => ipcRenderer.invoke('import:markdown'),
   exportMarkdown: () => ipcRenderer.invoke('export:markdown'),
+  attachImage: (input: AttachImageInput): Promise<AttachImageResult> =>
+    ipcRenderer.invoke('image:attach', input),
+  pickImages: (): Promise<PickImagesResult | null> =>
+    ipcRenderer.invoke('image:pick'),
+  getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   resizeWindow: (width: number, height: number) =>
     ipcRenderer.invoke('resize-window', width, height),
 

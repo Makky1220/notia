@@ -1,4 +1,9 @@
 import { ElectronAPI } from '@electron-toolkit/preload';
+import type {
+  AttachImageInput,
+  AttachImageResult,
+  PickImagesResult,
+} from '#shared/image';
 import type { GraphSettings } from '#shared/graph-settings';
 
 export interface NoteMeta {
@@ -190,6 +195,9 @@ declare global {
       }>;
       importMarkdown: () => Promise<ImportSummary | null>;
       exportMarkdown: () => Promise<ExportSummary | null>;
+      attachImage: (input: AttachImageInput) => Promise<AttachImageResult>;
+      pickImages: () => Promise<PickImagesResult | null>;
+      getPathForFile: (file: File) => string;
       resizeWindow: (width: number, height: number) => Promise<void>;
       // vault
       getVault: () => Promise<{
