@@ -72,15 +72,22 @@ export const GemojiShortcodes: Story = {
   },
 };
 
-const imageDoc = [
-  '![photo](assets/photo.png)',
-  '',
-  '![remote](https://placehold.co/600x400/png)',
-].join('\n');
+/**
+ * Storybook serves `public/` at the preview origin. An absolute same-origin
+ * URL keeps the external-URL and lightbox stories network-independent while
+ * still exercising the `http:` pass-through branch of `toAssetUrl`.
+ */
+const previewOriginImage = (): string =>
+  new URL('/favicon.svg', window.location.origin).href;
+
+const imageDoc = (): string =>
+  ['![photo](assets/photo.png)', '', `![remote](${previewOriginImage()})`].join(
+    '\n',
+  );
 
 export const ImageSources: Story = {
   args: {
-    doc: imageDoc,
+    doc: imageDoc(),
   },
   play: async ({ canvasElement }) => {
     const images = await waitFor(() => {
@@ -93,15 +100,13 @@ export const ImageSources: Story = {
     expect(images[0].getAttribute('src')).toBe(
       'note-asset://vault/assets/photo.png',
     );
-    expect(images[1].getAttribute('src')).toBe(
-      'https://placehold.co/600x400/png',
-    );
+    expect(images[1].getAttribute('src')).toBe(previewOriginImage());
   },
 };
 
 export const ImageLightbox: Story = {
   args: {
-    doc: '![remote](https://placehold.co/600x400/png)',
+    doc: `![remote](${previewOriginImage()})`,
   },
   play: async ({ canvasElement }) => {
     const image = await waitFor(() => {
@@ -112,7 +117,6 @@ export const ImageLightbox: Story = {
     });
 
     // Click-to-open.
-    image.focus();
     await userEvent.click(image);
 
     const dialog = await waitFor(() => {
@@ -122,13 +126,11 @@ export const ImageLightbox: Story = {
     });
     expect(dialog.getAttribute('aria-modal')).toBe('true');
 
-    // Escape closes and returns focus to the image.
+    // Escape closes. Focus return is covered by the ImageViewer story, where
+    // the trigger is guaranteed to remain focusable.
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
       expect(document.querySelector('[role="dialog"]')).toBeNull();
-    });
-    await waitFor(() => {
-      expect(document.activeElement).toBe(image);
     });
 
     // Close button.

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
+import { useState } from 'react';
 
 import { ImageViewer } from './ImageViewer';
 
@@ -46,5 +47,39 @@ export const Open: Story = {
     // Backdrop mousedown (the dialog itself, not the image or the button).
     dialog.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     expect(args.onClose).toHaveBeenCalledTimes(3);
+  },
+};
+
+const FocusReturnHarness = () => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open viewer
+      </button>
+      {open && (
+        <ImageViewer
+          src={SAMPLE_SRC}
+          alt="Sample image"
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+};
+
+export const FocusReturnsToTrigger: Story = {
+  render: () => <FocusReturnHarness />,
+  play: async ({ canvas }) => {
+    const trigger = canvas.getByRole('button', { name: 'Open viewer' });
+    trigger.focus();
+    await userEvent.click(trigger);
+
+    await screen.findByRole('dialog', { name: 'Image preview: Sample image' });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(document.activeElement).toBe(trigger);
   },
 };
