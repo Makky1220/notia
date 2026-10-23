@@ -1,6 +1,10 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+# electron-vite resolves `electron` from its own package directory, which is
+# outside the workspace package's node_modules under pnpm's isolated layout.
+publicHoistPattern:
+  - electron
 allowBuilds:
   electron-winstaller: true
   esbuild: true
