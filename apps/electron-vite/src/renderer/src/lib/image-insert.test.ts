@@ -65,9 +65,12 @@ describe('markdownForImage', () => {
     );
   });
 
-  it('keeps balanced parentheses readable while encoding spaces', () => {
+  it('encodes parentheses so an unmatched one cannot close the destination', () => {
     expect(markdownForImage('assets/pic (2).png')).toBe(
-      '![pic (2)](assets/pic%20(2).png)',
+      '![pic (2)](assets/pic%20%282%29.png)',
+    );
+    expect(markdownForImage('assets/photo).png')).toBe(
+      '![photo)](assets/photo%29.png)',
     );
   });
 

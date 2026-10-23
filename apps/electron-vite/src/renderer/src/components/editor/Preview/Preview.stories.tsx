@@ -149,7 +149,7 @@ export const ImageLightbox: Story = {
       expect(document.querySelector('[role="dialog"]')).toBeNull();
     });
 
-    // Backdrop mousedown (the image itself must not close it).
+    // Backdrop click (the image itself must not close it).
     await userEvent.click(image);
     const backdropDialog = await waitFor(() => {
       const found = document.querySelector<HTMLElement>('[role="dialog"]');
@@ -160,12 +160,10 @@ export const ImageLightbox: Story = {
       '.image-viewer-image',
     );
     expect(viewerImage).not.toBeNull();
-    viewerImage?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    viewerImage?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
 
-    backdropDialog.dispatchEvent(
-      new MouseEvent('mousedown', { bubbles: true }),
-    );
+    backdropDialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await waitFor(() => {
       expect(document.querySelector('[role="dialog"]')).toBeNull();
     });

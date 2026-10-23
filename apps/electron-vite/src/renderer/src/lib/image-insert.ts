@@ -20,6 +20,17 @@ function lastSegment(relPath: string): string {
 }
 
 /**
+ * Encode one destination segment. `encodeURIComponent` leaves parentheses
+ * unescaped, but an unmatched `)` would terminate the Markdown destination
+ * early, so encode both explicitly.
+ */
+function encodePathSegment(segment: string): string {
+  return encodeURIComponent(segment).replace(/[()]/g, (char) =>
+    char === '(' ? '%28' : '%29',
+  );
+}
+
+/**
  * Turn a vault-relative image path into Markdown.
  *
  * The alt text is the percent-decoded file name stem (bracket and line-break
@@ -35,7 +46,7 @@ export function markdownForImage(relPath: string): string {
     .filter((ch) => ch !== '[' && ch !== ']' && ch !== '\r' && ch !== '\n')
     .join('');
   const alt = stem === '' ? ALT_FALLBACK : stem;
-  const destination = relPath.split('/').map(encodeURIComponent).join('/');
+  const destination = relPath.split('/').map(encodePathSegment).join('/');
   return `![${alt}](${destination})`;
 }
 

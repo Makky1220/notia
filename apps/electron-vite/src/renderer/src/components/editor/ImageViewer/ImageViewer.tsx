@@ -12,9 +12,9 @@ export interface ImageViewerProps {
  * Fullscreen image overlay.
  *
  * Rendered through a portal on `document.body` so it escapes the preview's
- * scroll container. Closes on Escape, a backdrop mousedown (never a click on
- * the image itself), or the close button, and restores focus to the element
- * that opened it.
+ * scroll container. Closes on Escape, a backdrop click (never a click on the
+ * image itself), or the close button, and restores focus to the element that
+ * opened it.
  */
 export const ImageViewer = ({ src, alt = '', onClose }: ImageViewerProps) => {
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -57,7 +57,7 @@ export const ImageViewer = ({ src, alt = '', onClose }: ImageViewerProps) => {
       role="dialog"
       aria-modal="true"
       aria-label={label}
-      onMouseDown={(event) => {
+      onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >

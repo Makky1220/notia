@@ -133,6 +133,29 @@ describe('attachImage (data)', () => {
     ).toBe('2');
   });
 
+  it('numbers duplicate names attached concurrently', async () => {
+    const results = await Promise.all(
+      ['1', '2', '3'].map((content) =>
+        attachImage(root, {
+          name: 'same.png',
+          data: bufferOf(content),
+        }),
+      ),
+    );
+
+    const relPaths = results.map((result) => result.relPath).sort();
+    expect(relPaths).toEqual([
+      'assets/same (2).png',
+      'assets/same (3).png',
+      'assets/same.png',
+    ]);
+
+    const contents = await Promise.all(
+      relPaths.map((relPath) => fs.readFile(path.join(root, relPath), 'utf-8')),
+    );
+    expect(contents.sort()).toEqual(['1', '2', '3']);
+  });
+
   it('keeps unicode and spaces in the stored name', async () => {
     const result = await attachImage(root, {
       name: '会議 メモ.png',

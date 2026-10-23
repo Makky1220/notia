@@ -44,8 +44,8 @@ export const Open: Story = {
     await userEvent.keyboard('{Escape}');
     expect(args.onClose).toHaveBeenCalledTimes(2);
 
-    // Backdrop mousedown (the dialog itself, not the image or the button).
-    dialog.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    // Backdrop click (the dialog itself, not the image or the button).
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(args.onClose).toHaveBeenCalledTimes(3);
   },
 };

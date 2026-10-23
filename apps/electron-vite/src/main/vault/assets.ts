@@ -195,16 +195,35 @@ async function publishAsset(
   const dir = resolveWithinVault(root, ASSETS_DIR);
   await fs.mkdir(dir, { recursive: true });
 
-  const name = await uniqueAssetName(dir, stem, ext);
-  const target = path.join(dir, name);
+  let name = await uniqueAssetName(dir, stem, ext);
+  let target = path.join(dir, name);
   const temp = path.join(dir, `.${name}.${randomUUID()}.tmp`);
 
   let reserved = false;
   try {
     await fill(temp);
-    const handle = await fs.open(target, 'wx');
-    await handle.close();
-    reserved = true;
+
+    // A concurrent attach (e.g. a multi-file drop) can choose the same
+    // unique name between the directory scan and the exclusive create.
+    // Re-scan and retry instead of failing that image.
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const handle = await fs.open(target, 'wx');
+        reserved = true;
+        await handle.close();
+        break;
+      } catch (error) {
+        if (
+          (error as NodeJS.ErrnoException).code !== 'EEXIST' ||
+          attempt >= 100
+        ) {
+          throw error;
+        }
+        name = await uniqueAssetName(dir, stem, ext);
+        target = path.join(dir, name);
+      }
+    }
+
     await fs.rename(temp, target);
   } catch (error) {
     if (reserved) {
