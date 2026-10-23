@@ -1,5 +1,6 @@
 import { type EditorView } from '@codemirror/view';
 
+import { insertImages } from './image-insert';
 import {
   blockquote,
   bold,
@@ -19,6 +20,29 @@ export interface SlashCommandOption {
   description?: string;
   command: MarkdownCommand;
 }
+
+/**
+ * Prefer the native file picker (main copies the chosen images) and fall back
+ * to the plain `![alt](url)` scaffold when the preload bridge is unavailable
+ * (e.g. unit tests / Storybook).
+ */
+const pickImage: MarkdownCommand = (view) => {
+  const api = typeof window === 'undefined' ? undefined : window.api;
+  if (!api?.pickImages) return insertImage(view);
+
+  void (async () => {
+    try {
+      const result = await api.pickImages();
+      if (!result || result.relPaths.length === 0) return;
+      insertImages(view, result.relPaths);
+    } catch {
+      // Picker failures must not break the editor; per-file errors are
+      // reported by the caller that owns the status line.
+    }
+  })();
+
+  return true;
+};
 
 export const SLASH_COMMANDS: SlashCommandOption[] = [
   {
@@ -64,7 +88,7 @@ export const SLASH_COMMANDS: SlashCommandOption[] = [
   {
     name: 'image',
     description: 'Insert an image',
-    command: insertImage,
+    command: pickImage,
   },
 ];
 

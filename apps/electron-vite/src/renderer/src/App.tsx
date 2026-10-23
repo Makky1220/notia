@@ -41,12 +41,12 @@ import {
   bold,
   bulletList,
   codeBlock,
-  insertImage,
   insertLink,
   italic,
   orderedList,
   strikethrough,
 } from './lib/markdown-commands';
+import { insertImages } from '#renderer/lib/image-insert';
 
 type ViewMode = 'editor' | 'split' | 'preview';
 type SidebarTab = 'file' | 'calendar' | 'tags' | 'trash';
@@ -506,6 +506,21 @@ function App() {
     flashStatus(`Exported ${result.exported}, skipped ${result.skipped}`);
   }, [flashStatus]);
 
+  /** ファイル選択で画像を挿入する（ツールバー / `editor.insert-image`）。 */
+  const handlePickImages = useCallback(async () => {
+    const view = editorViewRef.current;
+    if (!view || !view.dom.isConnected) return;
+
+    try {
+      const result = await window.api.pickImages();
+      if (!result) return;
+      for (const message of result.errors) flashStatus(message);
+      if (result.relPaths.length > 0) insertImages(view, result.relPaths);
+    } catch {
+      flashStatus('Failed to insert image');
+    }
+  }, [flashStatus]);
+
   /**
    * vault で外部変更（ウォッチ）が起きたときの再読込。
    * ツリー / タグ / ゴミ箱 / 検索対象を取り直し、開いているタブの内容も更新する。
@@ -860,7 +875,7 @@ function App() {
       if (editorViewRef.current) insertLink(editorViewRef.current);
     },
     'editor.insert-image': () => {
-      if (editorViewRef.current) insertImage(editorViewRef.current);
+      void handlePickImages();
     },
   };
 
@@ -963,6 +978,10 @@ function App() {
               allTags={tags}
               onAddTag={handleAddNoteTag}
               onRemoveTag={handleRemoveNoteTag}
+              onAttachImage={(input) => window.api.attachImage(input)}
+              onPickImages={() => void handlePickImages()}
+              getPathForFile={(file) => window.api.getPathForFile(file)}
+              onImageError={flashStatus}
             />
           )}
         </div>
