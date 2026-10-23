@@ -120,30 +120,30 @@ Critical forks: 解消済み（保存先 / 閲覧範囲 / 挿入経路はユー�
 
 ## Acceptance criteria
 
-- [ ] Given vault を開いたノートで画像をエディタへ D&D する, When ドロップする,
+- [x] Given vault を開いたノートで画像をエディタへ D&D する, When ドロップする,
       Then `assets/` が無ければ作成され、画像が一意名で保存され、ドロップ位置に
       `![name](assets/name.png)` が挿入される
-- [ ] Given 同名の画像が既に `assets/` にある, When 別の画像を同じ名前で挿入する,
+- [x] Given 同名の画像が既に `assets/` にある, When 別の画像を同じ名前で挿入する,
       Then `name (2).png` になり、既存ファイルは上書きされない
-- [ ] Given スクリーンショットをクリップボードに持っている, When エディタで貼り付ける,
+- [x] Given スクリーンショットをクリップボードに持っている, When エディタで貼り付ける,
       Then 同じ保存経路で画像が挿入される
-- [ ] Given ツールバーの画像ボタンまたは `editor.insert-image` を実行する,
+- [x] Given ツールバーの画像ボタンまたは `editor.insert-image` を実行する,
       When 画像を選択する, Then 画像が保存・挿入される。キャンセル時は本文が変わらない
-- [ ] Given vault 内の既存画像を D&D する, When ドロップする, Then 複製されず、
+- [x] Given vault 内の既存画像を D&D する, When ドロップする, Then 複製されず、
       その vault 相対パスがリンクされる
-- [ ] Given Markdown に `![alt](assets/pic.png)` がある, When プレビューを開く,
+- [x] Given Markdown に `![alt](assets/pic.png)` がある, When プレビューを開く,
       Then 画像がインライン表示される
-- [ ] Given プレビューの画像をクリックする, When ビューアが開く, Then 全画面で表示され、
+- [x] Given プレビューの画像をクリックする, When ビューアが開く, Then 全画面で表示され、
       Esc / 背景クリック / 閉じるボタンで閉じ、元の画像へフォーカスが戻る
-- [ ] Given `https://...` の画像, When プレビューを開く, Then 従来どおり表示され、
+- [x] Given `https://...` の画像, When プレビューを開く, Then 従来どおり表示され、
       `note-asset://` に書き換えられない
-- [ ] Given 対応外拡張子・25 MiB 超・vault 外を指す `note-asset` URL,
+- [x] Given 対応外拡張子・25 MiB 超・vault 外を指す `note-asset` URL,
       When 挿入または表示を試みる, Then 拒否され、アプリは落ちない
-- [ ] Given 画像を挿入した, When サイドバーを見る, Then `assets/` フォルダは
+- [x] Given 画像を挿入した, When サイドバーを見る, Then `assets/` フォルダは
       フォルダ一覧に表示されない
-- [ ] 既存の Markdown プレビュー（見出し・リンク・コードブロック・KaTeX・
+- [x] 既存の Markdown プレビュー（見出し・リンク・コードブロック・KaTeX・
       チェックボックス・絵文字）に回帰がない
-- [ ] `pnpm run lint` / `pnpm run typecheck` / `pnpm run format:check` /
+- [x] `pnpm run lint` / `pnpm run typecheck` / `pnpm run format:check` /
       `pnpm run test` が緑
 
 ## Implementation outline
@@ -282,7 +282,7 @@ Critical forks: 解消済み（保存先 / 閲覧範囲 / 挿入経路はユー�
 - [x] Plan reviewed
 - [x] Branch created
 - [x] Implementation started
-- [ ] Review artifact created (`docs/reports/self-review-2026-10-23-image-upload.md`)
-- [ ] Verification artifact created (`docs/reports/verify-2026-10-23-image-upload.md`)
-- [ ] Test artifact created (`docs/reports/test-2026-10-23-image-upload.md`)
+- [x] Review artifact created (`docs/reports/self-review-2026-10-23-image-upload.md`)
+- [x] Verification artifact created (`docs/reports/verify-2026-10-23-image-upload.md`)
+- [x] Test artifact created (`docs/reports/test-2026-10-23-image-upload.md`)
 - [ ] PR created
