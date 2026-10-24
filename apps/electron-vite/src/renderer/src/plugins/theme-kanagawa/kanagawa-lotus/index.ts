@@ -55,4 +55,16 @@ export const kanagawaLotus: ThemePlugin = toThemePlugin(pkg, {
   '--app-syntax-inline-code-bg': '#e5ddd0',
   '--app-syntax-inline-code-fg': '#c84053',
   '--app-syntax-code-block-bg': '#eae0c5',
+
+  '--pele-bg': '#f2ecbc',
+  '--pele-fg': '#545464',
+  '--pele-muted': '#8a8a7f',
+  '--pele-line': '#6c6c74',
+  '--pele-surface': '#fdf6e3',
+  '--pele-surface-alt': '#f1e8d8',
+  '--pele-border': '#c8c093',
+  '--pele-accent': '#2d4f67',
+  '--pele-font': 'var(--app-font-editor)',
+  '--pele-font-mono': 'var(--app-font-editor)',
+  '--pele-radius': '6px',
 });

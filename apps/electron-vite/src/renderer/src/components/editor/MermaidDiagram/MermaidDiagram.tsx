@@ -1,65 +1,44 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 
-import { getThemeAppearance } from '#renderer/plugins';
+import { render, PeleError } from 'pele';
 
 const svgCache = new Map<string, string>();
 const CACHE_LIMIT = 30;
 
 let lastRenderedSvg = '';
 
-function pickMermaidTheme(): 'dark' | 'neutral' {
-  const theme = document.documentElement.dataset.theme;
-  return theme && getThemeAppearance(theme) === 'light' ? 'neutral' : 'dark';
-}
-
 interface Props {
   code: string;
 }
 
 export const MermaidDiagram = ({ code }: Props) => {
-  const [html, setHtml] = useState(() => svgCache.get(code) || lastRenderedSvg);
   const [error, setError] = useState('');
-  const instanceId = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const versionRef = useRef(0);
 
-  useEffect(() => {
-    let cancelled = false;
+  const html = useMemo(() => {
+    const cached = svgCache.get(code);
+    if (cached) return cached;
 
-    const timer = setTimeout(async () => {
-      try {
-        const { default: mermaid } = await import('mermaid');
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: 'strict',
-          theme: pickMermaidTheme(),
-          themeVariables: {
-            fontSize: '18px',
-          },
-        });
-        const id = `mermaid-${instanceId}-${versionRef.current++}`;
-        const { svg } = await mermaid.render(id, code);
-        if (!cancelled) {
-          svgCache.set(code, svg);
-          if (svgCache.size > CACHE_LIMIT) {
-            const oldest = svgCache.keys().next().value;
-            if (oldest !== undefined) svgCache.delete(oldest);
-          }
-          lastRenderedSvg = svg;
-          setHtml(svg);
-          setError('');
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : String(err));
-        }
+    try {
+      const fontFamily = getComputedStyle(document.documentElement).fontFamily;
+      const { svg } = render(code, { fontFamily, fontSize: 18 });
+
+      svgCache.set(code, svg);
+      if (svgCache.size > CACHE_LIMIT) {
+        const oldest = svgCache.keys().next().value;
+        if (oldest !== undefined) svgCache.delete(oldest);
       }
-    }, 200);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [code, instanceId]);
+      lastRenderedSvg = svg;
+      setError('');
+      return svg;
+    } catch (err) {
+      if (err instanceof PeleError) {
+        setError(err.message);
+      } else {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+      return lastRenderedSvg;
+    }
+  }, [code]);
 
   return (
     <div className="mermaid-wrap">

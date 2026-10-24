@@ -55,4 +55,16 @@ export const defaultDark: ThemePlugin = toThemePlugin(pkg, {
   '--app-syntax-inline-code-bg': '#2a2a2d',
   '--app-syntax-inline-code-fg': '#e06c75',
   '--app-syntax-code-block-bg': '#252528',
+
+  '--pele-bg': '#1e1e1e',
+  '--pele-fg': '#f5f5f7',
+  '--pele-muted': '#8e8e93',
+  '--pele-line': '#a1a1a6',
+  '--pele-surface': '#2a2a2d',
+  '--pele-surface-alt': '#333338',
+  '--pele-border': '#3a3a3c',
+  '--pele-accent': '#0a84ff',
+  '--pele-font': 'var(--app-font-editor)',
+  '--pele-font-mono': 'var(--app-font-editor)',
+  '--pele-radius': '6px',
 });

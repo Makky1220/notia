@@ -55,4 +55,16 @@ export const oneDark: ThemePlugin = toThemePlugin(pkg, {
   '--app-syntax-inline-code-bg': '#2c313a',
   '--app-syntax-inline-code-fg': '#e06c75',
   '--app-syntax-code-block-bg': '#21252b',
+
+  '--pele-bg': '#282c34',
+  '--pele-fg': '#abb2bf',
+  '--pele-muted': '#5c6370',
+  '--pele-line': '#636d83',
+  '--pele-surface': '#21252b',
+  '--pele-surface-alt': '#2c313a',
+  '--pele-border': '#21252b',
+  '--pele-accent': '#61afef',
+  '--pele-font': 'var(--app-font-editor)',
+  '--pele-font-mono': 'var(--app-font-editor)',
+  '--pele-radius': '6px',
 });

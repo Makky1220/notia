@@ -55,4 +55,16 @@ export const kanagawaWave: ThemePlugin = toThemePlugin(pkg, {
   '--app-syntax-inline-code-bg': '#283048',
   '--app-syntax-inline-code-fg': '#c34043',
   '--app-syntax-code-block-bg': '#16161d',
+
+  '--pele-bg': '#1f1f28',
+  '--pele-fg': '#dcd7ba',
+  '--pele-muted': '#727169',
+  '--pele-line': '#c8c093',
+  '--pele-surface': '#18181f',
+  '--pele-surface-alt': '#262637',
+  '--pele-border': '#363646',
+  '--pele-accent': '#7e9cd8',
+  '--pele-font': 'var(--app-font-editor)',
+  '--pele-font-mono': 'var(--app-font-editor)',
+  '--pele-radius': '6px',
 });

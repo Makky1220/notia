@@ -55,4 +55,16 @@ export const kanagawaDragon: ThemePlugin = toThemePlugin(pkg, {
   '--app-syntax-inline-code-bg': '#242021',
   '--app-syntax-inline-code-fg': '#c4746e',
   '--app-syntax-code-block-bg': '#0f0d0c',
+
+  '--pele-bg': '#181616',
+  '--pele-fg': '#c5c9c5',
+  '--pele-muted': '#6f6b66',
+  '--pele-line': '#a6a69c',
+  '--pele-surface': '#1f1b18',
+  '--pele-surface-alt': '#262220',
+  '--pele-border': '#2e2c29',
+  '--pele-accent': '#8a9a7b',
+  '--pele-font': 'var(--app-font-editor)',
+  '--pele-font-mono': 'var(--app-font-editor)',
+  '--pele-radius': '6px',
 });
