@@ -27,6 +27,9 @@ interface Props {
   /** エディタのライブプレビューが有効か。 */
   livePreview: boolean;
   onChangeLivePreview: (enabled: boolean) => void;
+  /** Vim モードが有効か。 */
+  vimMode: boolean;
+  onChangeVimMode: (enabled: boolean) => void;
   /** 実行中のプラットフォーム（透過の対応可否判定に使う）。 */
   platform: NodeJS.Platform;
   keymapOverrides?: Record<string, string>;
@@ -55,6 +58,8 @@ export const SettingsModal = ({
   onChangeTransparentBackground,
   livePreview,
   onChangeLivePreview,
+  vimMode,
+  onChangeVimMode,
   platform,
   keymapOverrides = {},
   onChangeKeymap = () => {},
@@ -230,6 +235,24 @@ export const SettingsModal = ({
                 aria-label="Live preview"
                 checked={livePreview}
                 onChange={(e) => onChangeLivePreview(e.target.checked)}
+                className="h-3.5 w-3.5 accent-app-accent"
+              />
+              <span className="text-xs text-app-text-secondary">Enabled</span>
+            </label>
+          </div>
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
+            <div className="min-w-0">
+              <p className="text-sm text-app-text-primary">Vim mode</p>
+              <p className="mt-0.5 text-xs text-app-text-muted">
+                Enable Vim keybindings for modal editing.
+              </p>
+            </div>
+            <label className="flex shrink-0 cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                aria-label="Vim mode"
+                checked={vimMode}
+                onChange={(e) => onChangeVimMode(e.target.checked)}
                 className="h-3.5 w-3.5 accent-app-accent"
               />
               <span className="text-xs text-app-text-secondary">Enabled</span>

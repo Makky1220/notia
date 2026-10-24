@@ -136,6 +136,7 @@ export interface SettingsAppearance {
 
 export interface SettingsEditor {
   livePreview: boolean;
+  vimMode: boolean;
 }
 
 export interface AppSettings {

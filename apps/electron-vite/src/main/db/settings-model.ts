@@ -38,6 +38,8 @@ export interface EditorSettings {
    * 既定は `false`（オプトイン）。
    */
   livePreview: boolean;
+  /** Vim キーバインドモードを有効化する。既定は `false`。 */
+  vimMode: boolean;
 }
 
 export interface AppSettings {
@@ -77,6 +79,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   editor: {
     livePreview: false,
+    vimMode: false,
   },
   graph: { ...DEFAULT_GRAPH_SETTINGS },
 };
@@ -163,7 +166,10 @@ function mergeEditorSettings(value: unknown): EditorSettings {
     typeof value === 'object' && value !== null
       ? (value as Record<string, unknown>)
       : {};
-  return { livePreview: raw.livePreview === true };
+  return {
+    livePreview: raw.livePreview === true,
+    vimMode: raw.vimMode === true,
+  };
 }
 
 export function mergeSettings(value: unknown): AppSettings {

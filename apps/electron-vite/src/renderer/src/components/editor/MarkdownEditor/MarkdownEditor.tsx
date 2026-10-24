@@ -25,6 +25,8 @@ interface Props {
   viewMode: ViewMode;
   /** エディタペインで Markdown をインライン整形表示する。 */
   livePreview?: boolean;
+  /** Vim キーバインドモードを有効化する。 */
+  vimMode?: boolean;
   onContentChange: (tabId: string, content: string) => void;
   onSave: (tabId: string, content: string) => void;
   onRename: (noteId: string, newTitle: string) => void;
@@ -51,6 +53,7 @@ export const MarkdownEditor = ({
   activeTab,
   viewMode,
   livePreview = false,
+  vimMode = false,
   onContentChange,
   onSave,
   onRename,
@@ -410,6 +413,7 @@ export const MarkdownEditor = ({
               key={`${activeTab.id}:${syncVersion}`}
               initialDoc={activeTab.content ?? ''}
               livePreview={livePreview}
+              vimMode={vimMode}
               onChange={handleContentChange}
               onDropFiles={handleAttachFiles}
               onViewReady={(view) => {

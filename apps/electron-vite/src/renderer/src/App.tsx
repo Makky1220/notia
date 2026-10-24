@@ -124,6 +124,7 @@ function App() {
   );
   const [transparentBackground, setTransparentBackground] = useState(false);
   const [livePreview, setLivePreview] = useState(false);
+  const [vimMode, setVimMode] = useState(false);
   const [graphSettings, setGraphSettings] = useState<GraphSettings>(
     DEFAULT_GRAPH_SETTINGS,
   );
@@ -274,6 +275,7 @@ function App() {
     setKeymapOverrides(loaded.keymap ?? {});
     setTransparentBackground(loaded.appearance.transparentBackground);
     setLivePreview(loaded.editor.livePreview);
+    setVimMode(loaded.editor.vimMode);
     // 保存済みの値と既定値が同じときは参照を保って不要な再保存を避ける
     setGraphSettings((current) =>
       current.linkDistance === loaded.graph.linkDistance &&
@@ -784,6 +786,12 @@ function App() {
   }, [livePreview]);
 
   useEffect(() => {
+    if (settingsReadyRef.current && !syncedSettingsRef.current) {
+      void window.api.updateSettings({ editor: { vimMode } });
+    }
+  }, [vimMode]);
+
+  useEffect(() => {
     // スライダーの連続操作で DB へ毎回書き込まないようデバウンスする
     if (!settingsReadyRef.current) return;
     const timer = setTimeout(() => {
@@ -955,6 +963,7 @@ function App() {
               activeTab={activeTab}
               viewMode={viewMode}
               livePreview={livePreview}
+              vimMode={vimMode}
               onViewModeChange={setViewMode}
               onContentChange={handleContentChange}
               onSave={handleSaveNote}
@@ -997,6 +1006,8 @@ function App() {
         onChangeTransparentBackground={setTransparentBackground}
         livePreview={livePreview}
         onChangeLivePreview={setLivePreview}
+        vimMode={vimMode}
+        onChangeVimMode={setVimMode}
         platform={window.api.platform}
         keymapOverrides={keymapOverrides}
         onChangeKeymap={setKeymapOverrides}
