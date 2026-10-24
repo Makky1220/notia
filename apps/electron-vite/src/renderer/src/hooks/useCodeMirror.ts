@@ -7,7 +7,7 @@ import {
   syntaxHighlighting,
 } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import {
   EditorView,
   highlightActiveLine,
@@ -16,6 +16,7 @@ import {
   lineNumbers,
 } from '@codemirror/view';
 import { useEffect, useRef, useState } from 'react';
+import { vim } from '@replit/codemirror-vim';
 
 import {
   codeEditorTheme,
@@ -30,10 +31,13 @@ import {
 } from '#renderer/lib/live-preview';
 import { slashCommandCompletionSource } from '#renderer/lib/slash-command';
 
+const vimCompartment = new Compartment();
+
 interface Props {
   initialDoc: string;
   onChange?: (state: EditorState) => void;
   livePreview?: boolean;
+  vimMode?: boolean;
   onDropFiles?: (files: File[], pos: number) => void;
 }
 
@@ -92,6 +96,7 @@ const useCodeMirror = (props: Props) => {
           livePreviewCompartment.of(
             props.livePreview ? livePreviewExtension : [],
           ),
+          vimCompartment.of(props.vimMode ? vim() : []),
           EditorView.lineWrapping,
           EditorView.domEventHandlers({
             dragover(event) {
@@ -158,6 +163,14 @@ const useCodeMirror = (props: Props) => {
       ),
     });
   }, [view, props.livePreview]);
+
+  // エディタを再マウントせずに Vim モードを有効/無効化する。
+  useEffect(() => {
+    if (!view) return;
+    view.dispatch({
+      effects: vimCompartment.reconfigure(props.vimMode ? vim() : []),
+    });
+  }, [view, props.vimMode]);
 
   return {
     editor,

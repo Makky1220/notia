@@ -16,6 +16,8 @@ const meta = {
     onChangeTransparentBackground: fn(),
     livePreview: false,
     onChangeLivePreview: fn(),
+    vimMode: false,
+    onChangeVimMode: fn(),
     platform: 'darwin',
   },
 } satisfies Meta<typeof SettingsModal>;

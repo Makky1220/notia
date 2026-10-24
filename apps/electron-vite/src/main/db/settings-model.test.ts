@@ -91,16 +91,24 @@ describe('mergeSettings appearance', () => {
 });
 
 describe('mergeSettings editor', () => {
-  it('defaults livePreview to false', () => {
-    expect(DEFAULT_SETTINGS.editor).toEqual({ livePreview: false });
+  it('defaults livePreview and vimMode to false', () => {
+    expect(DEFAULT_SETTINGS.editor).toEqual({
+      livePreview: false,
+      vimMode: false,
+    });
     expect(mergeSettings({}).editor.livePreview).toBe(false);
+    expect(mergeSettings({}).editor.vimMode).toBe(false);
     expect(mergeSettings({ editor: {} }).editor.livePreview).toBe(false);
+    expect(mergeSettings({ editor: {} }).editor.vimMode).toBe(false);
   });
 
   it('round-trips a true value', () => {
     expect(
       mergeSettings({ editor: { livePreview: true } }).editor.livePreview,
     ).toBe(true);
+    expect(mergeSettings({ editor: { vimMode: true } }).editor.vimMode).toBe(
+      true,
+    );
   });
 
   it('coerces non-boolean values to false', () => {
@@ -110,7 +118,11 @@ describe('mergeSettings editor', () => {
         mergeSettings({ editor: { livePreview } }).editor.livePreview,
       ).toBe(false);
     }
+    for (const vimMode of rejected) {
+      expect(mergeSettings({ editor: { vimMode } }).editor.vimMode).toBe(false);
+    }
     expect(mergeSettings({ editor: 'on' }).editor.livePreview).toBe(false);
+    expect(mergeSettings({ editor: 'on' }).editor.vimMode).toBe(false);
   });
 
   it('does not disturb the other settings', () => {

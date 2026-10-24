@@ -10,6 +10,8 @@ interface Props {
   onViewReady?: (view: EditorView) => void;
   /** 編集中のマークダウンをインライン整形表示する。 */
   livePreview?: boolean;
+  /** Vim キーバインドモードを有効化する。 */
+  vimMode?: boolean;
   /** 画像ファイルのドロップ / 貼り付けを受け取る（挿入位置付き）。 */
   onDropFiles?: (files: File[], pos: number) => void;
 }
@@ -19,6 +21,7 @@ export const Editor = ({
   onChange,
   onViewReady,
   livePreview = false,
+  vimMode = false,
   onDropFiles,
 }: Props) => {
   const handleChange = useCallback(
@@ -30,6 +33,7 @@ export const Editor = ({
     initialDoc: initialDoc,
     onChange: handleChange,
     livePreview,
+    vimMode,
     onDropFiles,
   });
 
