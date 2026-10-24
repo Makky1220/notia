@@ -55,4 +55,16 @@ export const nord: ThemePlugin = toThemePlugin(pkg, {
   '--app-syntax-inline-code-bg': '#3b4252',
   '--app-syntax-inline-code-fg': '#bf616a',
   '--app-syntax-code-block-bg': '#3b4252',
+
+  '--pele-bg': '#2e3440',
+  '--pele-fg': '#d8dee9',
+  '--pele-muted': '#616e88',
+  '--pele-line': '#d8dee9',
+  '--pele-surface': '#3b4252',
+  '--pele-surface-alt': '#434c5e',
+  '--pele-border': '#3b4252',
+  '--pele-accent': '#88c0d0',
+  '--pele-font': 'var(--app-font-editor)',
+  '--pele-font-mono': 'var(--app-font-editor)',
+  '--pele-radius': '6px',
 });

@@ -55,4 +55,16 @@ export const solarizedDark: ThemePlugin = toThemePlugin(pkg, {
   '--app-syntax-inline-code-bg': '#073642',
   '--app-syntax-inline-code-fg': '#dc322f',
   '--app-syntax-code-block-bg': '#073642',
+
+  '--pele-bg': '#002b36',
+  '--pele-fg': '#93a1a1',
+  '--pele-muted': '#586e75',
+  '--pele-line': '#839496',
+  '--pele-surface': '#073642',
+  '--pele-surface-alt': '#0b3a47',
+  '--pele-border': '#073642',
+  '--pele-accent': '#268bd2',
+  '--pele-font': 'var(--app-font-editor)',
+  '--pele-font-mono': 'var(--app-font-editor)',
+  '--pele-radius': '6px',
 });

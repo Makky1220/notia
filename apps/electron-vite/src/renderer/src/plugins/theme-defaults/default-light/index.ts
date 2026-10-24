@@ -55,4 +55,16 @@ export const defaultLight: ThemePlugin = toThemePlugin(pkg, {
   '--app-syntax-inline-code-bg': '#eff1f3',
   '--app-syntax-inline-code-fg': '#cf222e',
   '--app-syntax-code-block-bg': '#f6f8fa',
+
+  '--pele-bg': '#ffffff',
+  '--pele-fg': '#1d1d1f',
+  '--pele-muted': '#8e8e93',
+  '--pele-line': '#6e6e73',
+  '--pele-surface': '#f5f5f7',
+  '--pele-surface-alt': '#e8e8ed',
+  '--pele-border': '#e5e5ea',
+  '--pele-accent': '#007aff',
+  '--pele-font': 'var(--app-font-editor)',
+  '--pele-font-mono': 'var(--app-font-editor)',
+  '--pele-radius': '6px',
 });
