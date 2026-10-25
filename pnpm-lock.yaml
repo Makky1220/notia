@@ -83,7 +83,7 @@ importers:
         version: 1.61.0(@types/react@19.3.0)(react@19.3.1)
       pele:
         specifier: ^1.6.0
-        version: 1.9.0
+        version: 1.10.0
       react:
         specifier: ^19.2.7
         version: 19.3.1
@@ -3501,8 +3501,8 @@ packages:
     resolution: {integrity: sha512-eRWB5LBz7PpDu4PUlwT0PhnQfTQJlDDdPa35urV4Osrm0t0AqQFGn+UIkU3klZvwJ8KPO3VbBFsXquA6p6kqZw==}
     engines: {node: '>=12', npm: '>=6'}
 
-  pele@1.9.0:
-    resolution: {integrity: sha512-KUmBt7P5JduVKQaP6FKfXiRgH3LBVIKsmdgPJZU7jD3ye6F+Z8fbms+OjivE7rWY09Qx+5X65VKe/9ywKFJ9Sw==}
+  pele@1.10.0:
+    resolution: {integrity: sha512-hDMEM+GQ01pZin8tst3PRXGeB/xFATvXBreHHtjx2glSNAQ7nHFq7EbMuNJGTbqkYgueWPboLjyUBsAudsb1qQ==}
     engines: {node: '>=20'}
 
   picocolors@1.1.1:
@@ -7563,7 +7563,7 @@ snapshots:
 
   pe-library@0.4.1: {}
 
-  pele@1.9.0: {}
+  pele@1.10.0: {}
 
   picocolors@1.1.1: {}
 
