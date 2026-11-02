@@ -22,7 +22,11 @@ import {
   codeEditorTheme,
   editorHighlightStyle,
 } from '#renderer/components/editor/editor-theme';
-import { languageCompletionSource } from '#renderer/lib/code-block-completion';
+import {
+  languageCompletionSource,
+  preloadFenceLanguageSupports,
+} from '#renderer/lib/code-block-completion';
+import { codeKeywordCompletionSource } from '#renderer/lib/code-block-keywords';
 import { emojiCompletionSource } from '#renderer/lib/emoji-completion';
 import { imageFilesFrom } from '#renderer/lib/image-insert';
 import {
@@ -88,6 +92,7 @@ const useCodeMirror = (props: Props) => {
           autocompletion({
             override: [
               languageCompletionSource,
+              codeKeywordCompletionSource,
               emojiCompletionSource,
               slashCommandCompletionSource,
             ],
@@ -124,6 +129,9 @@ const useCodeMirror = (props: Props) => {
             },
           }),
           EditorView.updateListener.of((update) => {
+            if (update.docChanged) {
+              preloadFenceLanguageSupports(update.state);
+            }
             if (update.changes && !suppressOnChangeRef.current) {
               const onChange = onChangeRef.current;
               if (onChange) onChange(update.state);
@@ -136,6 +144,7 @@ const useCodeMirror = (props: Props) => {
         parent: container,
       });
 
+      preloadFenceLanguageSupports(startState);
       setView(viewCurrent);
     }
   }, [view, container, props.initialDoc, props.livePreview]);
