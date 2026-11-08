@@ -2,10 +2,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
-import { type EditorTab } from '#preload/index.d';
+import { type Note } from '#preload/index.d';
 
 import { MarkdownEditor } from './MarkdownEditor';
-import { mockNoteTab, mockTags } from '../../__fixtures__/mock-data';
+import { mockTags } from '../../__fixtures__/mock-data';
 
 const meta = {
   title: 'Components/editor/MarkdownEditor',
@@ -34,10 +34,22 @@ const baseArgs = {
   onViewModeChange: fn(),
 };
 
+const mockActiveNote: Note = {
+  id: 'note-1',
+  title: 'Test Note',
+  folderId: null,
+  content: '# Test Note\n\nThis is a test note.',
+  createdAt: Date.now(),
+  updatedAt: Date.now(),
+};
+
+const mockContent = '# Test Note\n\nThis is a test note.';
+
 export const SplitView: Story = {
   args: {
     ...baseArgs,
-    activeTab: mockNoteTab,
+    activeNote: mockActiveNote,
+    content: mockContent,
     viewMode: 'split',
   },
 };
@@ -45,7 +57,8 @@ export const SplitView: Story = {
 export const EditorOnly: Story = {
   args: {
     ...baseArgs,
-    activeTab: mockNoteTab,
+    activeNote: mockActiveNote,
+    content: mockContent,
     viewMode: 'editor',
   },
 };
@@ -53,15 +66,17 @@ export const EditorOnly: Story = {
 export const PreviewOnly: Story = {
   args: {
     ...baseArgs,
-    activeTab: mockNoteTab,
+    activeNote: mockActiveNote,
+    content: mockContent,
     viewMode: 'preview',
   },
 };
 
-export const NoTabSelected: Story = {
+export const NoNoteSelected: Story = {
   args: {
     ...baseArgs,
-    activeTab: null,
+    activeNote: null,
+    content: '',
     viewMode: 'split',
   },
 };
@@ -69,7 +84,8 @@ export const NoTabSelected: Story = {
 export const DropImage: Story = {
   args: {
     ...baseArgs,
-    activeTab: mockNoteTab,
+    activeNote: mockActiveNote,
+    content: mockContent,
     viewMode: 'editor',
     onAttachImage: fn().mockResolvedValue({
       relPath: 'assets/dropped.png',
@@ -121,7 +137,8 @@ export const DropImage: Story = {
 export const WithTags: Story = {
   args: {
     ...baseArgs,
-    activeTab: mockNoteTab,
+    activeNote: mockActiveNote,
+    content: mockContent,
     viewMode: 'editor',
     noteTags: mockTags.slice(0, 2),
     allTags: mockTags,
@@ -137,7 +154,8 @@ export const WithTags: Story = {
 export const WithTagsAllAssigned: Story = {
   args: {
     ...baseArgs,
-    activeTab: mockNoteTab,
+    activeNote: mockActiveNote,
+    content: mockContent,
     viewMode: 'editor',
     noteTags: mockTags,
     allTags: mockTags,
@@ -151,11 +169,13 @@ export const WithTagsAllAssigned: Story = {
   },
 };
 
-const untitledTab: EditorTab = {
-  id: 'tab-untitled',
-  type: 'note',
-  note: { id: 'note-untitled', title: '', folderId: null, updatedAt: 0 },
+const untitledNote: Note = {
+  id: 'note-untitled',
+  title: '',
+  folderId: null,
   content: '',
+  createdAt: Date.now(),
+  updatedAt: Date.now(),
 };
 
 /** 「新規ノート作成 → タイトル入力欄へフォーカス」の連番 prop を実際に動かす。 */
@@ -180,7 +200,8 @@ const StatefulCreateNote = (args: ComponentProps<typeof MarkdownEditor>) => {
 export const FocusesTitleOnCreate: Story = {
   args: {
     ...baseArgs,
-    activeTab: untitledTab,
+    activeNote: untitledNote,
+    content: '',
     viewMode: 'editor',
   },
   render: (args) => <StatefulCreateNote {...args} />,
@@ -200,7 +221,8 @@ export const FocusesTitleOnCreate: Story = {
 export const TitlesUntitledNoteAfterCreate: Story = {
   args: {
     ...baseArgs,
-    activeTab: untitledTab,
+    activeNote: untitledNote,
+    content: '',
     viewMode: 'editor',
     onRename: fn(),
   },

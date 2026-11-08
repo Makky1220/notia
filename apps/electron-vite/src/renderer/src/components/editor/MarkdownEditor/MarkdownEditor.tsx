@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Tag as TagIcon, X } from 'lucide-react';
 import { type EditorView } from '@codemirror/view';
-import { type EditorTab, type Tag, type ViewMode } from '#preload/index.d';
+import { type Note, type Tag, type ViewMode } from '#preload/index.d';
 import { type AttachImageInput, type AttachImageResult } from '#shared/image';
 
 import { attachInputForFile, insertImages } from '#renderer/lib/image-insert';
@@ -21,14 +21,15 @@ function imageErrorMessage(reason: unknown): string {
 }
 
 interface Props {
-  activeTab: EditorTab | null;
+  activeNote: Note | null;
+  content: string;
   viewMode: ViewMode;
   /** エディタペインで Markdown をインライン整形表示する。 */
   livePreview?: boolean;
   /** Vim キーバインドモードを有効化する。 */
   vimMode?: boolean;
-  onContentChange: (tabId: string, content: string) => void;
-  onSave: (tabId: string, content: string) => void;
+  onContentChange: (content: string) => void;
+  onSave: (content: string) => void;
   onRename: (noteId: string, newTitle: string) => void;
   onViewModeChange: (mode: ViewMode) => void;
   saveRequest?: number;
@@ -50,7 +51,8 @@ interface Props {
 }
 
 export const MarkdownEditor = ({
-  activeTab,
+  activeNote,
+  content,
   viewMode,
   livePreview = false,
   vimMode = false,
@@ -80,23 +82,18 @@ export const MarkdownEditor = ({
   const [pendingTagId, setPendingTagId] = useState('');
   const saveTimerRef = useRef<{
     timer: ReturnType<typeof setTimeout>;
-    tabId: string;
     content: string;
   } | null>(null);
-  const prevSaveRef = useRef<{ tabId: string; content: string }>({
-    tabId: '',
+  const prevSaveRef = useRef<{ content: string }>({
     content: '',
   });
-  const prevSyncVersionRef = useRef(0);
   const lastSaveRequestRef = useRef(0);
   const lastTitleFocusRef = useRef(0);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
-  // 同期 pull で置き換えられたときは Editor を再マウントして新しい内容を見せる
-  const syncVersion = activeTab?.syncVersion ?? 0;
 
   useEffect(() => {
-    setEditingTitle(activeTab?.note?.title ?? '');
-  }, [activeTab?.note?.title]);
+    setEditingTitle(activeNote?.title ?? '');
+  }, [activeNote?.title]);
 
   const assignedTags = noteTags ?? NO_TAGS;
   /** 割り当て済みのタグは選択肢から外す（同じタグを二重に付けない）。 */
@@ -127,10 +124,10 @@ export const MarkdownEditor = ({
 
   const handleContentChange = useCallback(
     (content: string) => {
-      if (!activeTab || activeTab.type !== 'note') return;
-      onContentChange(activeTab.id, content);
+      if (!activeNote) return;
+      onContentChange(content);
     },
-    [activeTab, onContentChange],
+    [activeNote, onContentChange],
   );
 
   /**
@@ -165,13 +162,13 @@ export const MarkdownEditor = ({
   );
 
   const handleTitleBlur = useCallback(() => {
-    if (!activeTab || activeTab.type !== 'note' || !activeTab.note) return;
-    if (editingTitle.trim() && editingTitle !== activeTab.note.title) {
-      onRename(activeTab.note.id, editingTitle.trim());
+    if (!activeNote) return;
+    if (editingTitle.trim() && editingTitle !== activeNote.title) {
+      onRename(activeNote.id, editingTitle.trim());
     } else {
-      setEditingTitle(activeTab.note.title);
+      setEditingTitle(activeNote.title);
     }
-  }, [activeTab, editingTitle, onRename]);
+  }, [activeNote, editingTitle, onRename]);
 
   const handleTitleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
@@ -203,39 +200,29 @@ export const MarkdownEditor = ({
   );
 
   useEffect(() => {
-    const tabId = activeTab?.id;
-    if (!tabId || activeTab?.type !== 'note') return;
-    const current = activeTab.content ?? '';
+    if (!activeNote) return;
+    const current = content;
     const prev = prevSaveRef.current;
 
-    if (saveTimerRef.current && saveTimerRef.current.tabId !== tabId) {
+    if (saveTimerRef.current) {
       const pending = saveTimerRef.current;
       clearTimeout(pending.timer);
       saveTimerRef.current = null;
-      onSave(pending.tabId, pending.content);
+      onSave(pending.content);
     }
 
-    // 同期 pull で置き換えられた内容の差分は自動保存しない（echo 防止）。
-    if (prevSyncVersionRef.current !== syncVersion) {
-      prevSyncVersionRef.current = syncVersion;
-      prevSaveRef.current = { tabId, content: current };
-      return;
-    }
-
-    if (prev.tabId === tabId && prev.content !== current) {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current.timer);
+    if (prev.content !== current) {
       saveTimerRef.current = {
-        tabId,
         content: current,
         timer: setTimeout(() => {
-          onSave(tabId, current);
+          onSave(current);
           saveTimerRef.current = null;
         }, 500),
       };
     }
 
-    prevSaveRef.current = { tabId, content: current };
-  }, [activeTab?.id, activeTab?.type, activeTab?.content, syncVersion, onSave]);
+    prevSaveRef.current = { content: current };
+  }, [activeNote?.id, content, onSave]);
 
   useEffect(() => {
     if (!saveRequest || saveRequest === lastSaveRequestRef.current) return;
@@ -244,7 +231,7 @@ export const MarkdownEditor = ({
     if (pending) {
       clearTimeout(pending.timer);
       saveTimerRef.current = null;
-      onSave(pending.tabId, pending.content);
+      onSave(pending.content);
     }
   }, [saveRequest, onSave]);
 
@@ -252,12 +239,12 @@ export const MarkdownEditor = ({
   useEffect(() => {
     if (!titleFocusRequest || titleFocusRequest === lastTitleFocusRef.current)
       return;
-    // まだタブが切り替わっていない（入力欄 unmount 中）なら要求を消費せず待つ
+    // まだノートが切り替わっていない（入力欄 unmount 中）なら要求を消費せず待つ
     const input = titleInputRef.current;
     if (!input) return;
     lastTitleFocusRef.current = titleFocusRequest;
     input.focus();
-  }, [titleFocusRequest, activeTab?.note?.id]);
+  }, [titleFocusRequest, activeNote?.id]);
 
   useEffect(() => {
     const elements = [editorView?.scrollDOM, previewScrollEl].filter(
@@ -327,7 +314,7 @@ export const MarkdownEditor = ({
     };
   }, [viewMode, editorView, previewScrollEl]);
 
-  if (!activeTab) {
+  if (!activeNote) {
     return (
       <div className="flex h-full items-center justify-center bg-app-bg text-app-text-muted">
         Please select a note
@@ -410,8 +397,8 @@ export const MarkdownEditor = ({
         {(viewMode === 'editor' || viewMode === 'split') && (
           <div className="min-w-0 flex-1 border-r border-app-border">
             <Editor
-              key={`${activeTab.id}:${syncVersion}`}
-              initialDoc={activeTab.content ?? ''}
+              key={`${activeNote.id}`}
+              initialDoc={content}
               livePreview={livePreview}
               vimMode={vimMode}
               onChange={handleContentChange}
@@ -429,10 +416,7 @@ export const MarkdownEditor = ({
             className="preview-scroll min-w-0 flex-1 overflow-auto bg-app-bg"
           >
             <div className="prose prose-invert max-w-none px-6 py-4">
-              <Preview
-                doc={activeTab.content ?? ''}
-                onCheckboxToggle={handleCheckboxToggle}
-              />
+              <Preview doc={content} onCheckboxToggle={handleCheckboxToggle} />
             </div>
           </div>
         )}

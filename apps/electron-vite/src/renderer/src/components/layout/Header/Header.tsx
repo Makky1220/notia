@@ -1,17 +1,11 @@
-import { Menu, Network, X, FileText } from 'lucide-react';
+import { Menu, Network } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { type EditorTab } from '#preload/index.d';
 
-import { displayNoteTitle } from '../../../lib/note-title';
 import { Button } from '../../ui/Button';
 
 interface Props {
   isOpen: boolean;
   onMenuClick: () => void;
-  tabs: EditorTab[];
-  activeTabId: string | null;
-  onSelectTab: (id: string) => void;
-  onCloseTab: (id: string) => void;
   mainView: 'note' | 'graph';
   onToggleMainView: () => void;
 }
@@ -19,10 +13,6 @@ interface Props {
 export const Header = ({
   isOpen,
   onMenuClick,
-  tabs,
-  activeTabId,
-  onSelectTab,
-  onCloseTab,
   mainView,
   onToggleMainView,
 }: Props) => {
@@ -49,48 +39,11 @@ export const Header = ({
           <Menu size={18} />
         </Button>
       </div>
-      {/* ヘッダーの空きは drag のまま残す。子（タブ列）が親の drag を
-          塞がないよう、このラッパーにも明示的に drag を付ける。 */}
+      {/* ヘッダーの空きは drag のまま残す。 */}
       <div
         style={{ WebkitAppRegion: 'drag' } as any}
         className="flex min-w-0 flex-1 items-center"
-      >
-        {tabs.length > 0 && (
-          // タブ列は内容幅（上限は残り幅）に縮め、no-drag はその箱だけに
-          // 付ける。右側の空きは上の drag ラッパーのまま移動できる。
-          <div
-            style={{ WebkitAppRegion: 'no-drag' } as any}
-            className="flex max-w-full min-w-0 items-center gap-1 overflow-x-auto py-1"
-          >
-            {tabs.map((tab) => (
-              <div
-                key={tab.id}
-                onClick={() => onSelectTab(tab.id)}
-                className={`group flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors ${
-                  tab.id === activeTabId
-                    ? 'bg-app-surface text-app-text-primary shadow-[var(--app-shadow-sm)]'
-                    : 'text-app-text-secondary hover:bg-app-surface-hover hover:text-app-text-primary'
-                }`}
-              >
-                <FileText size={13} className="shrink-0 text-app-accent" />
-                <span className="max-w-32 truncate">
-                  {displayNoteTitle(tab.note?.title)}
-                </span>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCloseTab(tab.id);
-                  }}
-                  aria-label="Close tab"
-                  className="ml-0.5 rounded p-0.5 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-app-surface-hover"
-                >
-                  <X size={13} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      />
       <div
         style={{ WebkitAppRegion: 'no-drag' } as any}
         className="flex shrink-0 items-center pr-1"

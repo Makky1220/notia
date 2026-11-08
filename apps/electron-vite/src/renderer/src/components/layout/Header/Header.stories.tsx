@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent } from 'storybook/test';
 
 import { Header } from './Header';
-import { mockNoteTab } from '../../__fixtures__/mock-data';
 
 const meta = {
   title: 'Components/layout/Header',
@@ -41,21 +40,10 @@ const getHeader = (canvasElement: HTMLElement): HTMLElement => {
   return header;
 };
 
-export const WithTabs: Story = {
+export const Default: Story = {
   args: {
     isOpen: true,
     onMenuClick: fn(),
-    tabs: [
-      mockNoteTab,
-      {
-        ...mockNoteTab,
-        id: 'tab-2',
-        note: { id: 'n2', title: 'Second', folderId: null, updatedAt: 0 },
-      },
-    ],
-    activeTabId: mockNoteTab.id,
-    onSelectTab: fn(),
-    onCloseTab: fn(),
     mainView: 'note',
     onToggleMainView: fn(),
   },
@@ -68,47 +56,12 @@ export const WithTabs: Story = {
     expect(menuButton).not.toBeNull();
     expect(closestNoDrag(menuButton)).not.toBeNull();
 
-    // タブ列の no-drag は残り幅いっぱいではなく、右側に drag の空きが残る
-    const tabColumn = closestNoDrag(canvas.getByText('Second'));
-    expect(tabColumn).not.toBeNull();
-    const dragWrapper = tabColumn!.parentElement;
-    expect(appRegion(dragWrapper)).toBe('drag');
-    expect(tabColumn!.getBoundingClientRect().width).toBeLessThan(
-      dragWrapper!.getBoundingClientRect().width,
-    );
+    // グラフ切替ボタンは右端の no-drag の内側にある
+    const graphButton = canvas.getByRole('button', { name: 'Graph view' });
+    expect(closestNoDrag(graphButton)).not.toBeNull();
 
-    // タブ選択と閉じるは no-drag 箱の中で今までどおり動く
-    await userEvent.click(canvas.getByText('Second'));
-    expect(args.onSelectTab).toHaveBeenCalledWith('tab-2');
-    await userEvent.click(
-      canvas.getAllByRole('button', { name: 'Close tab' })[0],
-    );
-    expect(args.onCloseTab).toHaveBeenCalledWith('tab-1');
-  },
-};
-
-export const EmptyTabs: Story = {
-  args: {
-    isOpen: true,
-    onMenuClick: fn(),
-    tabs: [],
-    activeTabId: null,
-    onSelectTab: fn(),
-    onCloseTab: fn(),
-    mainView: 'note',
-    onToggleMainView: fn(),
-  },
-  play: async ({ canvasElement }) => {
-    const header = getHeader(canvasElement);
-
-    // タブが無いとき、ヘッダー内の no-drag はメニューボタン側とグラフ切替ボタン側の 2 つ。
-    // 残り幅は drag のままでウィンドウを移動できる。
-    expect(appRegion(header)).toBe('drag');
-    const noDrags = Array.from(
-      header.querySelectorAll<HTMLElement>('*'),
-    ).filter((el) => appRegion(el) === 'no-drag');
-    expect(noDrags).toHaveLength(2);
-    expect(noDrags[0].contains(header.querySelector('button'))).toBe(true);
+    await userEvent.click(menuButton!);
+    expect(args.onMenuClick).toHaveBeenCalled();
   },
 };
 
@@ -116,29 +69,16 @@ export const SidebarClosed: Story = {
   args: {
     isOpen: false,
     onMenuClick: fn(),
-    tabs: [mockNoteTab],
-    activeTabId: mockNoteTab.id,
-    onSelectTab: fn(),
-    onCloseTab: fn(),
     mainView: 'note',
     onToggleMainView: fn(),
   },
-  play: async ({ canvas, canvasElement, args }) => {
+  play: async ({ canvasElement, args }) => {
     const header = getHeader(canvasElement);
 
     expect(appRegion(header)).toBe('drag');
     const menuButton = header.querySelector('button');
     expect(menuButton).not.toBeNull();
     expect(closestNoDrag(menuButton)).not.toBeNull();
-
-    // タブ列は no-drag だが、右側の空きは drag のまま残る
-    const tabColumn = closestNoDrag(canvas.getByText('note-app'));
-    expect(tabColumn).not.toBeNull();
-    const dragWrapper = tabColumn!.parentElement;
-    expect(appRegion(dragWrapper)).toBe('drag');
-    expect(tabColumn!.getBoundingClientRect().width).toBeLessThan(
-      dragWrapper!.getBoundingClientRect().width,
-    );
 
     // サイドバーが閉じていてもメニューボタンは押せる
     await userEvent.click(menuButton!);
@@ -150,10 +90,6 @@ export const GraphToggle: Story = {
   args: {
     isOpen: true,
     onMenuClick: fn(),
-    tabs: [mockNoteTab],
-    activeTabId: mockNoteTab.id,
-    onSelectTab: fn(),
-    onCloseTab: fn(),
     mainView: 'note',
     onToggleMainView: fn(),
   },
@@ -173,10 +109,6 @@ export const GraphToggleActive: Story = {
   args: {
     isOpen: true,
     onMenuClick: fn(),
-    tabs: [mockNoteTab],
-    activeTabId: mockNoteTab.id,
-    onSelectTab: fn(),
-    onCloseTab: fn(),
     mainView: 'graph',
     onToggleMainView: fn(),
   },

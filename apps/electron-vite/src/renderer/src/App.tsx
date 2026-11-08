@@ -20,8 +20,8 @@ import {
   isPluginEnabled,
 } from './plugins';
 import {
-  type EditorTab,
   type GraphData,
+  type Note,
   type NoteMeta,
   type SearchResult,
   type Tag,
@@ -113,8 +113,8 @@ function App() {
     edges: [],
   });
   const [tree, setTree] = useState<TreeItem[]>([]);
-  const [openTabs, setOpenTabs] = useState<EditorTab[]>([]);
-  const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+  const [activeNoteContent, setActiveNoteContent] = useState('');
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
     new Set(),
   );
@@ -184,9 +184,16 @@ function App() {
     setSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
   }, []);
 
-  const activeTab = openTabs.find((t) => t.id === activeTabId) ?? null;
-  const selectedNote: NoteMeta | null =
-    activeTab?.type === 'note' && activeTab.note ? activeTab.note : null;
+  const [activeNote, setActiveNote] = useState<Note | null>(null);
+
+  const selectedNote: NoteMeta | null = activeNote
+    ? {
+        id: activeNote.id,
+        title: activeNote.title,
+        folderId: activeNote.folderId,
+        updatedAt: activeNote.updatedAt,
+      }
+    : null;
 
   const dailyNotes = useMemo(() => collectDailyNotes(tree), [tree]);
 
@@ -318,86 +325,51 @@ function App() {
     };
   }, [bootstrap]);
 
-  const openTabForNote = useCallback(
-    async (noteId: string) => {
-      const existing = openTabs.find(
-        (t) => t.type === 'note' && t.note?.id === noteId,
-      );
-      if (existing) {
-        setActiveTabId(existing.id);
-        return;
-      }
-      const note = await window.api.readNote(noteId);
-      if (!note) return;
-      const newTab: EditorTab = {
-        id: `note-${noteId}`,
-        type: 'note',
-        note,
-        content: note.content,
-      };
-      setOpenTabs((prev) => [...prev, newTab]);
-      setActiveTabId(newTab.id);
-    },
-    [openTabs],
-  );
+  const openNote = useCallback(async (noteId: string) => {
+    const note = await window.api.readNote(noteId);
+    if (!note) return;
+    setActiveNoteId(note.id);
+    setActiveNoteContent(note.content);
+    setActiveNote(note);
+  }, []);
 
   const handleSelectNote = useCallback(
     (item: TreeItem) => {
       if (item.type === 'note') {
-        void openTabForNote(item.id);
+        void openNote(item.id);
       }
     },
-    [openTabForNote],
+    [openNote],
   );
 
   const handleOpenNoteFromGraph = useCallback(
     (id: string) => {
       setMainView('note');
-      void openTabForNote(id);
+      void openNote(id);
     },
-    [openTabForNote],
+    [openNote],
   );
 
-  const handleCloseTab = useCallback(
-    (tabId: string) => {
-      setOpenTabs((prev) => {
-        const idx = prev.findIndex((t) => t.id === tabId);
-        const next = prev.filter((t) => t.id !== tabId);
-        if (activeTabId === tabId && next.length > 0) {
-          const newIdx = Math.min(idx, next.length - 1);
-          setActiveTabId(next[newIdx].id);
-        } else if (next.length === 0) {
-          setActiveTabId(null);
-        }
-        return next;
-      });
-    },
-    [activeTabId],
-  );
-
-  const handleContentChange = useCallback((tabId: string, content: string) => {
-    setOpenTabs((prev) =>
-      prev.map((t) => (t.id === tabId ? { ...t, content } : t)),
-    );
+  const handleContentChange = useCallback((content: string) => {
+    setActiveNoteContent(content);
   }, []);
 
   const handleSaveNote = useCallback(
-    async (tabId: string, content: string) => {
-      const tab = openTabs.find((t) => t.id === tabId);
-      if (!tab || tab.type !== 'note' || !tab.note) return;
-      await window.api.saveNote(tab.note.id, content);
+    async (content: string) => {
+      if (!activeNoteId) return;
+      await window.api.saveNote(activeNoteId, content);
       scheduleGraphRefresh();
     },
-    [openTabs, scheduleGraphRefresh],
+    [activeNoteId, scheduleGraphRefresh],
   );
 
   const handleCreateNote = useCallback(async () => {
     const note = await window.api.createNote({});
     await refreshTree();
-    await openTabForNote(note.id);
+    await openNote(note.id);
     // 無題のまま命名できるよう、タイトル入力欄にカーソルを置く
     setTitleFocusRequest((n) => n + 1);
-  }, [refreshTree, openTabForNote]);
+  }, [refreshTree, openNote]);
 
   const handleCreateFolder = useCallback(async () => {
     await window.api.createFolder({});
@@ -416,15 +388,15 @@ function App() {
     const next = await window.api.getTree();
     setTree(next);
     expandDaily(next);
-    await openTabForNote(note.id);
-  }, [openTabForNote, expandDaily]);
+    await openNote(note.id);
+  }, [openNote, expandDaily]);
 
   const handleCalendarSelectNote = useCallback(
     async (noteId: string) => {
-      await openTabForNote(noteId);
+      await openNote(noteId);
       setSidebarTab('file');
     },
-    [openTabForNote],
+    [openNote],
   );
 
   const handleCalendarCreateDailyNote = useCallback(
@@ -433,10 +405,10 @@ function App() {
       const next = await window.api.getTree();
       setTree(next);
       expandDaily(next);
-      await openTabForNote(note.id);
+      await openNote(note.id);
       setSidebarTab('file');
     },
-    [openTabForNote, expandDaily],
+    [openNote, expandDaily],
   );
 
   const handleDeleteNode = useCallback(
@@ -444,23 +416,25 @@ function App() {
       if (node.type === 'folder') {
         const deletedNoteIds = await window.api.deleteFolder(node.id);
         const deleted = new Set(deletedNoteIds);
-        setOpenTabs((prev) =>
-          prev.filter(
-            (t) => t.type !== 'note' || !t.note || !deleted.has(t.note.id),
-          ),
-        );
+        if (activeNoteId && deleted.has(activeNoteId)) {
+          setActiveNoteId(null);
+          setActiveNoteContent('');
+          setActiveNote(null);
+        }
       } else {
         await window.api.deleteNote(node.id);
-        setOpenTabs((prev) =>
-          prev.filter((t) => t.type !== 'note' || t.note?.id !== node.id),
-        );
+        if (activeNoteId === node.id) {
+          setActiveNoteId(null);
+          setActiveNoteContent('');
+          setActiveNote(null);
+        }
       }
       await refreshTree();
       await refreshTrashedNotes().catch(() => {
         // no-op; the trash tab simply stays empty
       });
     },
-    [refreshTree, refreshTrashedNotes],
+    [activeNoteId, refreshTree, refreshTrashedNotes],
   );
 
   const handleRenameNode = useCallback(
@@ -470,17 +444,14 @@ function App() {
       } else {
         if (newName === node.title) return;
         await window.api.renameNote(node.id, newName);
-        setOpenTabs((prev) =>
-          prev.map((t) =>
-            t.type === 'note' && t.note?.id === node.id
-              ? { ...t, note: { ...t.note, title: newName } }
-              : t,
-          ),
-        );
+        if (activeNoteId === node.id) {
+          const note = await window.api.readNote(node.id);
+          if (note) setActiveNoteContent(note.content);
+        }
       }
       await refreshTree();
     },
-    [refreshTree],
+    [activeNoteId, refreshTree],
   );
 
   const handleToggleFolder = useCallback((id: string) => {
@@ -525,7 +496,7 @@ function App() {
 
   /**
    * vault で外部変更（ウォッチ）が起きたときの再読込。
-   * ツリー / タグ / ゴミ箱 / 検索対象を取り直し、開いているタブの内容も更新する。
+   * ツリー / タグ / ゴミ箱 / 検索対象を取り直し、アクティブノートの内容も更新する。
    */
   const handleVaultChanged = useCallback(
     async (_relPaths: string[]) => {
@@ -539,46 +510,26 @@ function App() {
         prev.filter((id) => nextTags.some((t) => t.id === id)),
       );
       await refreshTagFilteredNotes(selectedTagIds);
-      await refreshNoteTags(selectedNote?.id ?? null);
-      // Reload open note tabs that changed on disk, EXCEPT the active tab, to
-      // avoid clobbering in-flight edits in the focused editor.
-      const offActive = openTabs.filter(
-        (t) => t.type === 'note' && t.note && t.id !== activeTabId,
-      );
-      const refreshed = await Promise.all(
-        offActive.map(async (t) => {
-          if (t.type !== 'note' || !t.note) return null;
-          const note = await window.api.readNote(t.note.id);
-          if (!note || note.content === t.content) return null;
-          return { tabId: t.id, note, content: note.content };
-        }),
-      );
-      if (refreshed.some(Boolean)) {
-        setOpenTabs((prev) =>
-          prev.map((t) => {
-            const r = refreshed.find((x) => x && x.tabId === t.id);
-            if (!r || t.type !== 'note') return t;
-            return {
-              ...t,
-              note: r.note,
-              content: r.content,
-              syncVersion: (t.syncVersion ?? 0) + 1,
-            };
-          }),
-        );
+      await refreshNoteTags(activeNoteId);
+      // Reload active note if it changed on disk, to avoid clobbering in-flight edits
+      // we only refresh if not currently editing
+      if (activeNoteId) {
+        const note = await window.api.readNote(activeNoteId);
+        if (note && note.content !== activeNoteContent) {
+          setActiveNoteContent(note.content);
+        }
       }
     },
     [
-      activeTabId,
+      activeNoteId,
+      activeNoteContent,
       mainView,
-      openTabs,
       refreshGraph,
       refreshNoteTags,
       refreshTagFilteredNotes,
       refreshTags,
       refreshTrashedNotes,
       refreshTree,
-      selectedNote?.id,
       selectedTagIds,
       tags,
     ],
@@ -739,8 +690,8 @@ function App() {
   );
 
   useEffect(() => {
-    void refreshNoteTags(selectedNote?.id ?? null);
-  }, [refreshNoteTags, selectedNote?.id]);
+    void refreshNoteTags(activeNoteId);
+  }, [refreshNoteTags, activeNoteId]);
 
   useEffect(() => {
     void refreshTagFilteredNotes(selectedTagIds);
@@ -942,10 +893,6 @@ function App() {
         <Header
           isOpen={isSidebarOpen}
           onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)}
-          tabs={openTabs}
-          activeTabId={activeTabId}
-          onSelectTab={setActiveTabId}
-          onCloseTab={handleCloseTab}
           mainView={mainView}
           onToggleMainView={() =>
             setMainView((v) => (v === 'graph' ? 'note' : 'graph'))
@@ -960,7 +907,8 @@ function App() {
             />
           ) : (
             <MarkdownEditor
-              activeTab={activeTab}
+              activeNote={activeNote}
+              content={activeNoteContent}
               viewMode={viewMode}
               livePreview={livePreview}
               vimMode={vimMode}
@@ -973,15 +921,16 @@ function App() {
                 editorViewRef.current = view;
               }}
               onRename={(noteId, newTitle) => {
-                const tab = openTabs.find(
-                  (t) => t.type === 'note' && t.note?.id === noteId,
+                void handleRenameNode(
+                  {
+                    id: noteId,
+                    title: '',
+                    type: 'note',
+                    folderId: null,
+                    updatedAt: 0,
+                  } as TreeItem,
+                  newTitle,
                 );
-                if (tab && tab.note) {
-                  void handleRenameNode(
-                    { ...tab.note, type: 'note' } as TreeItem,
-                    newTitle,
-                  );
-                }
               }}
               noteTags={noteTags}
               allTags={tags}
