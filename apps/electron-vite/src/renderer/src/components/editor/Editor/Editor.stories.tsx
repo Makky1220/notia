@@ -108,13 +108,13 @@ export const EmojiCompletionNoMatch: Story = {
 
 export const CodeBlockCompletion: Story = {
   args: {
-    initialDoc: '```html\n<\n```\n',
+    initialDoc: '```python\npri\n```\n',
     onChange: fn(),
     onViewReady: fn(),
   },
   play: async ({ canvasElement, args }) => {
     const view = (args.onViewReady as any).mock.calls[0][0] as EditorView;
-    const pos = view.state.doc.toString().indexOf('<') + 1;
+    const pos = view.state.doc.toString().indexOf('pri') + 3;
     view.dispatch({ selection: { anchor: pos } });
     view.focus();
 
@@ -135,7 +135,7 @@ export const CodeBlockCompletion: Story = {
       { timeout: 5000 },
     );
 
-    await startCompletion(view);
+    startCompletion(view);
     await waitFor(
       () => {
         expect(
@@ -147,7 +147,36 @@ export const CodeBlockCompletion: Story = {
     await waitFor(() => {
       expect(
         canvasElement.querySelector('.cm-tooltip-autocomplete')?.textContent,
-      ).toContain('div');
+      ).toContain('print');
+    });
+  },
+};
+
+export const CodeBlockKeywordCompletion: Story = {
+  args: {
+    initialDoc: '```java\npub\n```\n',
+    onChange: fn(),
+    onViewReady: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const view = (args.onViewReady as any).mock.calls[0][0] as EditorView;
+    const pos = view.state.doc.toString().indexOf('pub') + 3;
+    view.dispatch({ selection: { anchor: pos } });
+    view.focus();
+
+    startCompletion(view);
+    await waitFor(
+      () => {
+        expect(
+          canvasElement.querySelector('.cm-tooltip-autocomplete'),
+        ).not.toBeNull();
+      },
+      { timeout: 5000 },
+    );
+    await waitFor(() => {
+      expect(
+        canvasElement.querySelector('.cm-tooltip-autocomplete')?.textContent,
+      ).toContain('public');
     });
   },
 };

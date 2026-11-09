@@ -78,6 +78,8 @@ const LANGUAGE_ALIASES: Record<string, string> = {
   yml: 'yaml',
   md: 'markdown',
   mdx: 'markdown',
+  json5: 'json',
+  jsonc: 'json',
   htm: 'html',
   dockerfile: 'docker',
   gql: 'graphql',
