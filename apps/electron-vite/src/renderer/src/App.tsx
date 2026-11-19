@@ -47,6 +47,7 @@ import {
   strikethrough,
 } from './lib/markdown-commands';
 import { insertImages } from '#renderer/lib/image-insert';
+import { externalContentAction } from '#renderer/lib/external-note-sync';
 
 type ViewMode = 'editor' | 'split' | 'preview';
 type SidebarTab = 'file' | 'calendar' | 'tags' | 'trash';
@@ -115,6 +116,18 @@ function App() {
   const [tree, setTree] = useState<TreeItem[]>([]);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const [activeNoteContent, setActiveNoteContent] = useState('');
+  // ノート ID → 最後に保存へ成功した内容。vault 監視のエコーと
+  // 未保存の編集を区別するために使う（詳細は external-note-sync.ts）。
+  const savedContentsRef = useRef(new Map<string, string>());
+  // 監視コールバックから最新の内容を参照するための値。依存に含めると
+  // 打鍵のたびに IPC リスナーを張り直すことになるため ref で持つ。
+  const activeNoteContentRef = useRef('');
+
+  /** エディタ内容を state と ref の両方へ反映する（監視コールバックは ref を見る）。 */
+  const setActiveContent = useCallback((next: string) => {
+    activeNoteContentRef.current = next;
+    setActiveNoteContent(next);
+  }, []);
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
     new Set(),
   );
@@ -325,13 +338,17 @@ function App() {
     };
   }, [bootstrap]);
 
-  const openNote = useCallback(async (noteId: string) => {
-    const note = await window.api.readNote(noteId);
-    if (!note) return;
-    setActiveNoteId(note.id);
-    setActiveNoteContent(note.content);
-    setActiveNote(note);
-  }, []);
+  const openNote = useCallback(
+    async (noteId: string) => {
+      const note = await window.api.readNote(noteId);
+      if (!note) return;
+      setActiveNoteId(note.id);
+      savedContentsRef.current.set(note.id, note.content);
+      setActiveContent(note.content);
+      setActiveNote(note);
+    },
+    [setActiveContent],
+  );
 
   const handleSelectNote = useCallback(
     (item: TreeItem) => {
@@ -350,17 +367,20 @@ function App() {
     [openNote],
   );
 
-  const handleContentChange = useCallback((content: string) => {
-    setActiveNoteContent(content);
-  }, []);
+  const handleContentChange = useCallback(
+    (content: string) => {
+      setActiveContent(content);
+    },
+    [setActiveContent],
+  );
 
   const handleSaveNote = useCallback(
-    async (content: string) => {
-      if (!activeNoteId) return;
-      await window.api.saveNote(activeNoteId, content);
+    async (noteId: string, content: string) => {
+      await window.api.saveNote(noteId, content);
+      savedContentsRef.current.set(noteId, content);
       scheduleGraphRefresh();
     },
-    [activeNoteId, scheduleGraphRefresh],
+    [scheduleGraphRefresh],
   );
 
   const handleCreateNote = useCallback(async () => {
@@ -417,15 +437,17 @@ function App() {
         const deletedNoteIds = await window.api.deleteFolder(node.id);
         const deleted = new Set(deletedNoteIds);
         if (activeNoteId && deleted.has(activeNoteId)) {
+          savedContentsRef.current.delete(activeNoteId);
           setActiveNoteId(null);
-          setActiveNoteContent('');
+          setActiveContent('');
           setActiveNote(null);
         }
       } else {
         await window.api.deleteNote(node.id);
         if (activeNoteId === node.id) {
+          savedContentsRef.current.delete(node.id);
           setActiveNoteId(null);
-          setActiveNoteContent('');
+          setActiveContent('');
           setActiveNote(null);
         }
       }
@@ -434,7 +456,7 @@ function App() {
         // no-op; the trash tab simply stays empty
       });
     },
-    [activeNoteId, refreshTree, refreshTrashedNotes],
+    [activeNoteId, refreshTree, refreshTrashedNotes, setActiveContent],
   );
 
   const handleRenameNode = useCallback(
@@ -446,12 +468,15 @@ function App() {
         await window.api.renameNote(node.id, newName);
         if (activeNoteId === node.id) {
           const note = await window.api.readNote(node.id);
-          if (note) setActiveNoteContent(note.content);
+          if (note) {
+            savedContentsRef.current.set(note.id, note.content);
+            setActiveContent(note.content);
+          }
         }
       }
       await refreshTree();
     },
-    [activeNoteId, refreshTree],
+    [activeNoteId, refreshTree, setActiveContent],
   );
 
   const handleToggleFolder = useCallback((id: string) => {
@@ -511,18 +536,27 @@ function App() {
       );
       await refreshTagFilteredNotes(selectedTagIds);
       await refreshNoteTags(activeNoteId);
-      // Reload active note if it changed on disk, to avoid clobbering in-flight edits
-      // we only refresh if not currently editing
+      // 開いているノートは、未保存の編集がないときだけディスク内容を反映する。
+      // アプリ自身の保存も監視イベントとして返ってくるため、保存エコーは
+      // 無視し、編集中の内容を古いディスク内容で巻き戻さないようにする。
       if (activeNoteId) {
         const note = await window.api.readNote(activeNoteId);
-        if (note && note.content !== activeNoteContent) {
-          setActiveNoteContent(note.content);
+        if (!note) return;
+        const action = externalContentAction({
+          current: activeNoteContentRef.current,
+          lastSaved: savedContentsRef.current.get(activeNoteId) ?? '',
+          disk: note.content,
+        });
+        if (action === 'apply') {
+          savedContentsRef.current.set(activeNoteId, note.content);
+          setActiveContent(note.content);
+        } else if (action === 'sync-baseline') {
+          savedContentsRef.current.set(activeNoteId, note.content);
         }
       }
     },
     [
       activeNoteId,
-      activeNoteContent,
       mainView,
       refreshGraph,
       refreshNoteTags,
@@ -531,6 +565,7 @@ function App() {
       refreshTrashedNotes,
       refreshTree,
       selectedTagIds,
+      setActiveContent,
       tags,
     ],
   );

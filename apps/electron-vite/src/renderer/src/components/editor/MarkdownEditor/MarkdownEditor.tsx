@@ -4,6 +4,7 @@ import { type EditorView } from '@codemirror/view';
 import { type Note, type Tag, type ViewMode } from '#preload/index.d';
 import { type AttachImageInput, type AttachImageResult } from '#shared/image';
 
+import { Autosave } from '#renderer/lib/autosave';
 import { attachInputForFile, insertImages } from '#renderer/lib/image-insert';
 import { Button } from '../../ui/Button';
 import { Editor } from '../Editor';
@@ -29,7 +30,7 @@ interface Props {
   /** Vim キーバインドモードを有効化する。 */
   vimMode?: boolean;
   onContentChange: (content: string) => void;
-  onSave: (content: string) => void;
+  onSave: (noteId: string, content: string) => void;
   onRename: (noteId: string, newTitle: string) => void;
   onViewModeChange: (mode: ViewMode) => void;
   saveRequest?: number;
@@ -80,16 +81,21 @@ export const MarkdownEditor = ({
   );
   const [editingTitle, setEditingTitle] = useState('');
   const [pendingTagId, setPendingTagId] = useState('');
-  const saveTimerRef = useRef<{
-    timer: ReturnType<typeof setTimeout>;
-    content: string;
-  } | null>(null);
-  const prevSaveRef = useRef<{ content: string }>({
-    content: '',
-  });
   const lastSaveRequestRef = useRef(0);
   const lastTitleFocusRef = useRef(0);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
+
+  // 保存処理は最新の prop を参照する（Autosave 自体は 1 度だけ作る）。
+  const [autosave] = useState(() => new Autosave(onSave));
+  useEffect(() => {
+    autosave.setSave(onSave);
+  }, [autosave, onSave]);
+
+  // ノート切替 effect から切り替え先の内容を参照するための最新値。
+  const contentRef = useRef(content);
+  useEffect(() => {
+    contentRef.current = content;
+  }, [content]);
 
   useEffect(() => {
     setEditingTitle(activeNote?.title ?? '');
@@ -114,13 +120,8 @@ export const MarkdownEditor = ({
   }, [onAddTag, selectedTagId]);
 
   useEffect(() => {
-    return () => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current.timer);
-        saveTimerRef.current = null;
-      }
-    };
-  }, []);
+    return () => autosave.dispose();
+  }, [autosave]);
 
   const handleContentChange = useCallback(
     (content: string) => {
@@ -199,41 +200,33 @@ export const MarkdownEditor = ({
     [editorView],
   );
 
+  // ノート切替時: 旧ノートの保留分をフラッシュし、切り替え先の内容を
+  // 保存基準として記録する（読み込んだだけの内容は書き込まない）。
   useEffect(() => {
-    if (!activeNote) return;
-    const current = content;
-    const prev = prevSaveRef.current;
-
-    if (saveTimerRef.current) {
-      const pending = saveTimerRef.current;
-      clearTimeout(pending.timer);
-      saveTimerRef.current = null;
-      onSave(pending.content);
+    const noteId = activeNote?.id ?? null;
+    if (!noteId) {
+      autosave.flush();
+      return;
     }
+    autosave.switchTo(noteId, contentRef.current);
+  }, [activeNote?.id, autosave]);
 
-    if (prev.content !== current) {
-      saveTimerRef.current = {
-        content: current,
-        timer: setTimeout(() => {
-          onSave(current);
-          saveTimerRef.current = null;
-        }, 500),
-      };
-    }
-
-    prevSaveRef.current = { content: current };
-  }, [activeNote?.id, content, onSave]);
+  // 内容変更時は最新分だけをデバウンス保存する。打鍵ごとに直前の内容を
+  // 書き込むとファイル監視のエコーで開いているノートが巻き戻るため、
+  // 保留分の即時フラッシュはしない。
+  useEffect(() => {
+    const noteId = activeNote?.id;
+    if (!noteId) return;
+    autosave.schedule(noteId, content);
+  }, [activeNote?.id, content, autosave]);
 
   useEffect(() => {
     if (!saveRequest || saveRequest === lastSaveRequestRef.current) return;
     lastSaveRequestRef.current = saveRequest;
-    const pending = saveTimerRef.current;
-    if (pending) {
-      clearTimeout(pending.timer);
-      saveTimerRef.current = null;
-      onSave(pending.content);
-    }
-  }, [saveRequest, onSave]);
+    const noteId = activeNote?.id;
+    if (!noteId) return;
+    autosave.saveNow(noteId, contentRef.current);
+  }, [saveRequest, activeNote?.id, autosave]);
 
   // 新規ノート作成時はタイトル入力欄にカーソルを置く（無題ノートのまま命名できるようにする）
   useEffect(() => {
