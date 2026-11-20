@@ -132,10 +132,11 @@ Critical forks: None (all decisions resolved in spec)
 
 ## Progress checklist
 
-- [ ] Plan reviewed
-- [ ] Branch created
-- [ ] Implementation started
-- [ ] Review artifact created
-- [ ] Verification artifact created
-- [ ] Test artifact created
-- [ ] PR created
+- [x] Plan reviewed
+- [x] Branch created (feat/new-note-templates)
+- [x] Implementation started
+- [x] Implementation complete (commit 8dfe591)
+- [x] Review artifact created (commit 8dfe591)
+- [x] Verification artifact created (typecheck/lint/format/test all pass)
+- [x] Test artifact created (511 tests passing, 10 new template tests)
+- [x] PR created (#68)
