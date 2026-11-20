@@ -10,7 +10,7 @@ jobs:
           fetch-depth: 0
       # run-verify.sh calls pnpm scripts but never installs. Without this step
       # node_modules/ is absent and lint / typecheck always fail.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 12.16.1
       - uses: actions/setup-node@v7
