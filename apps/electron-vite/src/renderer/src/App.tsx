@@ -389,13 +389,21 @@ function App() {
     [scheduleGraphRefresh],
   );
 
+  /** テンプレート一覧を読み込む。 */
+  const loadTemplates = useCallback(async () => {
+    try {
+      const list = await window.api.listTemplates();
+      setTemplates(list);
+    } catch {
+      setTemplates([]);
+    }
+  }, []);
+
   const handleCreateNote = useCallback(async () => {
-    const note = await window.api.createNote({});
-    await refreshTree();
-    await openNote(note.id);
-    // 無題のまま命名できるよう、タイトル入力欄にカーソルを置く
-    setTitleFocusRequest((n) => n + 1);
-  }, [refreshTree, openNote]);
+    await loadTemplates();
+    setTemplateFocusRequest((n) => n + 1);
+    setIsTemplateSelectorOpen(true);
+  }, [loadTemplates]);
 
   const handleCreateFolder = useCallback(async () => {
     await window.api.createFolder({});
@@ -436,23 +444,6 @@ function App() {
     },
     [openNote, expandDaily],
   );
-
-  /** テンプレート一覧を読み込む。 */
-  const loadTemplates = useCallback(async () => {
-    try {
-      const list = await window.api.listTemplates();
-      setTemplates(list);
-    } catch {
-      setTemplates([]);
-    }
-  }, []);
-
-  /** テンプレートセレクタを開く。 */
-  const handleOpenTemplateSelector = useCallback(async () => {
-    await loadTemplates();
-    setTemplateFocusRequest((n) => n + 1);
-    setIsTemplateSelectorOpen(true);
-  }, [loadTemplates]);
 
   /** テンプレート選択時の処理。 */
   const handleTemplateSelect = useCallback(
@@ -879,7 +870,7 @@ function App() {
       searchInputRef.current?.select();
     },
     'app.new-note': () => void handleCreateNote(),
-    'app.new-note-from-template': () => void handleOpenTemplateSelector(),
+    'app.new-note-from-template': () => void handleCreateNote(),
     'app.save-note': () => setSaveRequest((c) => c + 1),
     'app.toggle-sidebar': () => setIsSidebarOpen((v) => !v),
     'app.open-settings': () => setIsSettingsOpen(true),
