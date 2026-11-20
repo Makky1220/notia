@@ -85,12 +85,16 @@ function createWindow(): void {
 
   ipcMain.handle(
     'note:create',
-    async (_, input?: { title?: string; folderId?: string | null }) => {
+    async (
+      _,
+      input?: { title?: string; folderId?: string | null; content?: string },
+    ) => {
       // タイトルは空のまま作成する（無題ノートは UI 側で "Untitled" と表示する）
       const title = input?.title?.trim() ?? '';
       return vault.createNote(db, vaultRoot(), {
         title,
         folderId: input?.folderId ?? null,
+        content: input?.content,
       });
     },
   );
@@ -212,6 +216,15 @@ function createWindow(): void {
         .get(relPath) !== undefined;
     const note = await vault.getOrCreateDailyNote(db, vaultRoot(), day);
     return { note, created: !existed };
+  });
+
+  // ---- templates ----
+  ipcMain.handle('templates:list', async () => {
+    return vault.listTemplates(vaultRoot());
+  });
+
+  ipcMain.handle('templates:read', async (_, filename: string) => {
+    return vault.readTemplate(vaultRoot(), filename);
   });
 
   // ---- graph ----

@@ -6,6 +6,7 @@ import { GraphView } from './components/graph/GraphView';
 import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { Button } from './components/ui/Button';
+import { TemplateSelector } from './components/ui/TemplateSelector';
 import {
   applyFontSettings,
   DEFAULT_FONT_SETTINGS,
@@ -25,6 +26,7 @@ import {
   type NoteMeta,
   type SearchResult,
   type Tag,
+  type TemplateMeta,
   type TrashedNote,
   type TreeItem,
 } from '#preload/index.d';
@@ -173,6 +175,10 @@ function App() {
   const graphRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
+  // Template selector state
+  const [isTemplateSelectorOpen, setIsTemplateSelectorOpen] = useState(false);
+  const [templates, setTemplates] = useState<TemplateMeta[]>([]);
+  const [templateFocusRequest, setTemplateFocusRequest] = useState(0);
 
   const flashStatus = useCallback((message: string) => {
     setActionStatus(message);
@@ -429,6 +435,41 @@ function App() {
       setSidebarTab('file');
     },
     [openNote, expandDaily],
+  );
+
+  /** テンプレート一覧を読み込む。 */
+  const loadTemplates = useCallback(async () => {
+    try {
+      const list = await window.api.listTemplates();
+      setTemplates(list);
+    } catch {
+      setTemplates([]);
+    }
+  }, []);
+
+  /** テンプレートセレクタを開く。 */
+  const handleOpenTemplateSelector = useCallback(async () => {
+    await loadTemplates();
+    setTemplateFocusRequest((n) => n + 1);
+    setIsTemplateSelectorOpen(true);
+  }, [loadTemplates]);
+
+  /** テンプレート選択時の処理。 */
+  const handleTemplateSelect = useCallback(
+    async (template: TemplateMeta | null) => {
+      setIsTemplateSelectorOpen(false);
+      if (!template) return;
+
+      // タイトルが空の場合は {{title}} を空文字に置換
+      const content = template.content.replace(/\{\{title\}\}/g, '');
+
+      const note = await window.api.createNote({ content });
+      await refreshTree();
+      await openNote(note.id);
+      // タイトル入力欄にフォーカス
+      setTitleFocusRequest((n) => n + 1);
+    },
+    [refreshTree, openNote],
   );
 
   const handleDeleteNode = useCallback(
@@ -838,6 +879,7 @@ function App() {
       searchInputRef.current?.select();
     },
     'app.new-note': () => void handleCreateNote(),
+    'app.new-note-from-template': () => void handleOpenTemplateSelector(),
     'app.save-note': () => setSaveRequest((c) => c + 1),
     'app.toggle-sidebar': () => setIsSidebarOpen((v) => !v),
     'app.open-settings': () => setIsSettingsOpen(true),
@@ -979,6 +1021,13 @@ function App() {
           )}
         </div>
       </main>
+      <TemplateSelector
+        isOpen={isTemplateSelectorOpen}
+        templates={templates}
+        focusRequest={templateFocusRequest}
+        onClose={() => setIsTemplateSelectorOpen(false)}
+        onSelect={handleTemplateSelect}
+      />
       <SettingsModal
         open={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}

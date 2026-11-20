@@ -47,6 +47,9 @@ const api = {
   listDailyNotes: () => ipcRenderer.invoke('daily:list'),
   getOrCreateDailyNote: (dateStr?: string) =>
     ipcRenderer.invoke('daily:get-or-create', dateStr),
+  listTemplates: () => ipcRenderer.invoke('templates:list'),
+  readTemplate: (filename: string) =>
+    ipcRenderer.invoke('templates:read', filename),
   importMarkdown: () => ipcRenderer.invoke('import:markdown'),
   exportMarkdown: () => ipcRenderer.invoke('export:markdown'),
   attachImage: (input: AttachImageInput): Promise<AttachImageResult> =>
