@@ -50,6 +50,7 @@ import {
 } from './lib/markdown-commands';
 import { insertImages } from '#renderer/lib/image-insert';
 import { externalContentAction } from '#renderer/lib/external-note-sync';
+import { BUILTIN_TEMPLATES } from './templates';
 
 type ViewMode = 'editor' | 'split' | 'preview';
 type SidebarTab = 'file' | 'calendar' | 'tags' | 'trash';
@@ -389,13 +390,29 @@ function App() {
     [scheduleGraphRefresh],
   );
 
-  /** テンプレート一覧を読み込む。 */
+  /** テンプレート一覧を読み込む（組込みテンプレート + ユーザーテンプレート）。 */
   const loadTemplates = useCallback(async () => {
     try {
-      const list = await window.api.listTemplates();
-      setTemplates(list);
+      const userTemplates = await window.api.listTemplates();
+      const builtin = BUILTIN_TEMPLATES.map((t) => ({
+        name: t.name,
+        filename: t.filename,
+        content: t.content,
+      }));
+      // 組込みテンプレートを先頭に、重複するファイル名はユーザーテンプレートを優先
+      const builtinFilenames = new Set(builtin.map((t) => t.filename));
+      const filteredUser = userTemplates.filter(
+        (t) => !builtinFilenames.has(t.filename),
+      );
+      setTemplates([...builtin, ...filteredUser]);
     } catch {
-      setTemplates([]);
+      setTemplates(
+        BUILTIN_TEMPLATES.map((t) => ({
+          name: t.name,
+          filename: t.filename,
+          content: t.content,
+        })),
+      );
     }
   }, []);
 

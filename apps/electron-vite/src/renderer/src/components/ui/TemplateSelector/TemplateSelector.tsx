@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type TemplateMeta } from '#preload/index.d';
 import { Button } from '../Button';
+import { BUILTIN_TEMPLATES } from '../../../templates';
 
 export interface TemplateSelectorProps {
   /** テンプレート一覧 */
@@ -186,10 +187,18 @@ export function TemplateSelector({
                   >
                     {template.name}
                   </span>
-                  {template.filename === '' && (
+                  {template.filename === '' ? (
                     <span className="text-xs px-1.5 py-0.5 rounded text-app-text-muted bg-app-bg-secondary">
                       空のノート
                     </span>
+                  ) : (
+                    BUILTIN_TEMPLATES.some(
+                      (t) => t.filename === template.filename,
+                    ) && (
+                      <span className="text-xs px-1.5 py-0.5 rounded text-app-text-primary bg-app-accent/10 border border-app-accent/20">
+                        組込み
+                      </span>
+                    )
                   )}
                 </div>
                 {template.content && (
