@@ -8,12 +8,12 @@ import {
 } from './keymap-catalog.ts';
 
 describe('keymap action catalog', () => {
-  it('has 17 actions: 8 app-scoped then 9 editor-scoped', () => {
-    expect(KEYMAP_ACTIONS).toHaveLength(17);
-    expect(KEYMAP_ACTIONS.slice(0, 8).every((a) => a.scope === 'app')).toBe(
+  it('has 18 actions: 9 app-scoped then 9 editor-scoped', () => {
+    expect(KEYMAP_ACTIONS).toHaveLength(18);
+    expect(KEYMAP_ACTIONS.slice(0, 9).every((a) => a.scope === 'app')).toBe(
       true,
     );
-    expect(KEYMAP_ACTIONS.slice(8).every((a) => a.scope === 'editor')).toBe(
+    expect(KEYMAP_ACTIONS.slice(9).every((a) => a.scope === 'editor')).toBe(
       true,
     );
   });
@@ -25,6 +25,7 @@ describe('keymap action catalog', () => {
 
   it('defines parseable, canonical default combos', () => {
     for (const action of KEYMAP_ACTIONS) {
+      if (action.defaultCombo === '') continue;
       expect(parseCombo(action.defaultCombo)).not.toBeNull();
       expect(normalizeCombo(action.defaultCombo)).toBe(action.defaultCombo);
     }

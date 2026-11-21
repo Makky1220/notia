@@ -1046,3 +1046,75 @@ export async function getOrCreateDailyNote(
 
   return createNote(db, root, { title: date, folderId: DAILY_FOLDER_ID });
 }
+
+// ---------------------------------------------------------------------------
+// Templates
+//
+// Templates are stored as `.md` files in `.note-app/templates/` at the vault root.
+// The directory is created automatically when the vault is opened.
+// ---------------------------------------------------------------------------
+
+const TEMPLATES_DIR = '.note-app/templates';
+
+/** Ensure the templates directory exists. */
+export async function ensureTemplatesDir(root: string): Promise<void> {
+  await fs.mkdir(resolveWithinVault(root, TEMPLATES_DIR), { recursive: true });
+}
+
+export interface TemplateMeta {
+  name: string;
+  filename: string;
+  content: string;
+}
+
+/**
+ * List all templates in `.note-app/templates/`.
+ * Returns an array of template metadata (name from filename, content for preview).
+ * Returns empty array if directory doesn't exist or has no `.md` files.
+ */
+export async function listTemplates(root: string): Promise<TemplateMeta[]> {
+  const templatesPath = resolveWithinVault(root, TEMPLATES_DIR);
+  try {
+    const entries = await fs.readdir(templatesPath);
+    const markdownFiles = entries.filter((entry) => entry.endsWith('.md'));
+    const templates: TemplateMeta[] = [];
+    for (const file of markdownFiles) {
+      const filePath = resolveWithinVault(root, `${TEMPLATES_DIR}/${file}`);
+      const content = await fs.readFile(filePath, 'utf-8');
+      const name = file.slice(0, -3); // remove .md extension
+      templates.push({ name, filename: file, content });
+    }
+    // Sort by name for consistent ordering
+    templates.sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+    return templates;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return [];
+    }
+    throw error;
+  }
+}
+
+/**
+ * Read a single template file by filename.
+ * Validates the filename ends with `.md` and prevents path traversal.
+ * Returns the file content, or `null` if not found.
+ */
+export async function readTemplate(
+  root: string,
+  filename: string,
+): Promise<string | null> {
+  if (!filename.endsWith('.md')) return null;
+  // Prevent path traversal: filename must not contain path separators
+  if (filename.includes('/') || filename.includes('\\')) return null;
+
+  const filePath = resolveWithinVault(root, `${TEMPLATES_DIR}/${filename}`);
+  try {
+    return await fs.readFile(filePath, 'utf-8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+}

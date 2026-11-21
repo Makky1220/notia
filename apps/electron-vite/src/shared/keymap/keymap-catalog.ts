@@ -29,7 +29,13 @@ export const KEYMAP_ACTIONS: KeymapAction[] = [
   },
   {
     id: 'app.new-note',
-    label: 'New note',
+    label: 'New blank note',
+    scope: 'app',
+    defaultCombo: '',
+  },
+  {
+    id: 'app.new-note-from-template',
+    label: 'New note from template',
     scope: 'app',
     defaultCombo: 'mod+n',
   },

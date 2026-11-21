@@ -98,6 +98,12 @@ export interface ImportSummary {
   errors: string[];
 }
 
+export interface TemplateMeta {
+  name: string;
+  filename: string;
+  content: string;
+}
+
 export interface ExportSummary {
   exported: number;
   skipped: number;
@@ -166,6 +172,7 @@ declare global {
       createNote: (input?: {
         title?: string;
         folderId?: string | null;
+        content?: string;
       }) => Promise<Note>;
       readNote: (id: string) => Promise<Note | null>;
       saveNote: (id: string, content: string) => Promise<Note | null>;
@@ -194,6 +201,8 @@ declare global {
         note: Note;
         created: boolean;
       }>;
+      listTemplates: () => Promise<TemplateMeta[]>;
+      readTemplate: (filename: string) => Promise<string | null>;
       importMarkdown: () => Promise<ImportSummary | null>;
       exportMarkdown: () => Promise<ExportSummary | null>;
       attachImage: (input: AttachImageInput) => Promise<AttachImageResult>;

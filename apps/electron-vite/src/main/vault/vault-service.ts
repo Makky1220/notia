@@ -32,6 +32,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { commitAll, ensureRepo, isGitAvailable } from './git';
 import { migrateDatabaseToVault } from './migrate';
 import { rebuildVaultIndex } from './vault-index';
+import { ensureTemplatesDir } from './vault-repository';
 import { startVaultWatcher, type VaultWatcher } from './watcher';
 
 /** Delay before a scheduled vault commit runs (ms). */
@@ -181,6 +182,9 @@ export function createVaultService(options: VaultServiceOptions): VaultService {
     if (activeRebuild !== null) await activeRebuild;
     await migrateDatabaseToVault(db, root);
     await rebuildVaultIndex(db, root);
+
+    // Ensure templates directory exists.
+    await ensureTemplatesDir(root);
 
     // Probe git before `ensureRepo` so a machine without git cannot make
     // `open()` reject: commits are simply disabled (AC5 fallback).
