@@ -6,6 +6,7 @@ import { GraphView } from './components/graph/GraphView';
 import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { Button } from './components/ui/Button';
+import { TemplateSelector } from './components/ui/TemplateSelector';
 import {
   applyFontSettings,
   DEFAULT_FONT_SETTINGS,
@@ -25,6 +26,7 @@ import {
   type NoteMeta,
   type SearchResult,
   type Tag,
+  type TemplateMeta,
   type TrashedNote,
   type TreeItem,
 } from '#preload/index.d';
@@ -48,6 +50,7 @@ import {
 } from './lib/markdown-commands';
 import { insertImages } from '#renderer/lib/image-insert';
 import { externalContentAction } from '#renderer/lib/external-note-sync';
+import { BUILTIN_TEMPLATES } from './templates';
 
 type ViewMode = 'editor' | 'split' | 'preview';
 type SidebarTab = 'file' | 'calendar' | 'tags' | 'trash';
@@ -173,6 +176,10 @@ function App() {
   const graphRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
+  // Template selector state
+  const [isTemplateSelectorOpen, setIsTemplateSelectorOpen] = useState(false);
+  const [templates, setTemplates] = useState<TemplateMeta[]>([]);
+  const [templateFocusRequest, setTemplateFocusRequest] = useState(0);
 
   const flashStatus = useCallback((message: string) => {
     setActionStatus(message);
@@ -383,13 +390,37 @@ function App() {
     [scheduleGraphRefresh],
   );
 
+  /** テンプレート一覧を読み込む（組込みテンプレート + ユーザーテンプレート）。 */
+  const loadTemplates = useCallback(async () => {
+    try {
+      const userTemplates = await window.api.listTemplates();
+      const builtin = BUILTIN_TEMPLATES.map((t) => ({
+        name: t.name,
+        filename: t.filename,
+        content: t.content,
+      }));
+      // 組込みテンプレートを先頭に、重複するファイル名はユーザーテンプレートを優先
+      const builtinFilenames = new Set(builtin.map((t) => t.filename));
+      const filteredUser = userTemplates.filter(
+        (t) => !builtinFilenames.has(t.filename),
+      );
+      setTemplates([...builtin, ...filteredUser]);
+    } catch {
+      setTemplates(
+        BUILTIN_TEMPLATES.map((t) => ({
+          name: t.name,
+          filename: t.filename,
+          content: t.content,
+        })),
+      );
+    }
+  }, []);
+
   const handleCreateNote = useCallback(async () => {
-    const note = await window.api.createNote({});
-    await refreshTree();
-    await openNote(note.id);
-    // 無題のまま命名できるよう、タイトル入力欄にカーソルを置く
-    setTitleFocusRequest((n) => n + 1);
-  }, [refreshTree, openNote]);
+    await loadTemplates();
+    setTemplateFocusRequest((n) => n + 1);
+    setIsTemplateSelectorOpen(true);
+  }, [loadTemplates]);
 
   const handleCreateFolder = useCallback(async () => {
     await window.api.createFolder({});
@@ -429,6 +460,24 @@ function App() {
       setSidebarTab('file');
     },
     [openNote, expandDaily],
+  );
+
+  /** テンプレート選択時の処理。 */
+  const handleTemplateSelect = useCallback(
+    async (template: TemplateMeta | null) => {
+      setIsTemplateSelectorOpen(false);
+      if (!template) return;
+
+      // タイトルが空の場合は {{title}} を空文字に置換
+      const content = template.content.replace(/\{\{title\}\}/g, '');
+
+      const note = await window.api.createNote({ content });
+      await refreshTree();
+      await openNote(note.id);
+      // タイトル入力欄にフォーカス
+      setTitleFocusRequest((n) => n + 1);
+    },
+    [refreshTree, openNote],
   );
 
   const handleDeleteNode = useCallback(
@@ -838,6 +887,7 @@ function App() {
       searchInputRef.current?.select();
     },
     'app.new-note': () => void handleCreateNote(),
+    'app.new-note-from-template': () => void handleCreateNote(),
     'app.save-note': () => setSaveRequest((c) => c + 1),
     'app.toggle-sidebar': () => setIsSidebarOpen((v) => !v),
     'app.open-settings': () => setIsSettingsOpen(true),
@@ -979,6 +1029,13 @@ function App() {
           )}
         </div>
       </main>
+      <TemplateSelector
+        isOpen={isTemplateSelectorOpen}
+        templates={templates}
+        focusRequest={templateFocusRequest}
+        onClose={() => setIsTemplateSelectorOpen(false)}
+        onSelect={handleTemplateSelect}
+      />
       <SettingsModal
         open={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}

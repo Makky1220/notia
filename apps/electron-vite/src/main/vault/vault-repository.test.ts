@@ -15,9 +15,12 @@ import {
   deleteFolder,
   deleteNote,
   deleteTag,
+  ensureTemplatesDir,
   getOrCreateDailyNote,
+  listTemplates,
   purgeAllTrashed,
   purgeNote,
+  readTemplate,
   renameFolder,
   renameNote,
   renameTag,
@@ -950,5 +953,102 @@ describe('tags and daily notes survive a rescan', () => {
       .prepare('SELECT id FROM notes WHERE rel_path = ?')
       .get('daily/2026-10-09.md') as unknown as { id: string };
     expect(dailyRow.id).toBe(daily.id);
+  });
+});
+
+describe('templates', () => {
+  const templatesDir = '.note-app/templates';
+
+  beforeEach(async () => {
+    await fs.mkdir(path.join(root, templatesDir), { recursive: true });
+  });
+
+  it('ensureTemplatesDir creates .note-app/templates when missing', async () => {
+    await fs.rm(path.join(root, templatesDir), {
+      recursive: true,
+      force: true,
+    });
+    await expect(ensureTemplatesDir(root)).resolves.toBeUndefined();
+    const stat = await fs.stat(path.join(root, templatesDir));
+    expect(stat.isDirectory()).toBe(true);
+  });
+
+  it('ensureTemplatesDir is idempotent', async () => {
+    await expect(ensureTemplatesDir(root)).resolves.toBeUndefined();
+    await expect(ensureTemplatesDir(root)).resolves.toBeUndefined();
+  });
+
+  it('listTemplates returns empty array when directory has no templates', async () => {
+    const list = await listTemplates(root);
+    expect(list).toEqual([]);
+  });
+
+  it('listTemplates returns all .md templates with name and content', async () => {
+    await fs.writeFile(
+      path.join(root, templatesDir, 'default.md'),
+      '# Template\n\n{{title}}\n',
+      'utf-8',
+    );
+    await fs.writeFile(
+      path.join(root, templatesDir, 'meeting.md'),
+      '# Meeting\n\n## Agenda\n\n',
+      'utf-8',
+    );
+    // Non-.md file should be ignored
+    await fs.writeFile(
+      path.join(root, templatesDir, 'README.txt'),
+      'x',
+      'utf-8',
+    );
+
+    const list = await listTemplates(root);
+    expect(list).toHaveLength(2);
+    expect(list[0].name).toBe('default');
+    expect(list[0].filename).toBe('default.md');
+    expect(list[0].content).toBe('# Template\n\n{{title}}\n');
+    expect(list[1].name).toBe('meeting');
+    expect(list[1].filename).toBe('meeting.md');
+  });
+
+  it('listTemplates sorts by name', async () => {
+    await fs.writeFile(path.join(root, templatesDir, 'z.md'), 'z', 'utf-8');
+    await fs.writeFile(path.join(root, templatesDir, 'a.md'), 'a', 'utf-8');
+
+    const list = await listTemplates(root);
+    expect(list.map((t) => t.name)).toEqual(['a', 'z']);
+  });
+
+  it('listTemplates returns empty array when directory does not exist', async () => {
+    await fs.rm(path.join(root, templatesDir), {
+      recursive: true,
+      force: true,
+    });
+    const list = await listTemplates(root);
+    expect(list).toEqual([]);
+  });
+
+  it('readTemplate returns content for existing template', async () => {
+    await fs.writeFile(
+      path.join(root, templatesDir, 'default.md'),
+      '# Hello\n',
+      'utf-8',
+    );
+    const content = await readTemplate(root, 'default.md');
+    expect(content).toBe('# Hello\n');
+  });
+
+  it('readTemplate returns null for missing template', async () => {
+    const content = await readTemplate(root, 'missing.md');
+    expect(content).toBeNull();
+  });
+
+  it('readTemplate returns null for non-.md filename', async () => {
+    const content = await readTemplate(root, 'README.txt');
+    expect(content).toBeNull();
+  });
+
+  it('readTemplate returns null for path traversal filename', async () => {
+    const content = await readTemplate(root, '../../../etc/passwd.md');
+    expect(content).toBeNull();
   });
 });
