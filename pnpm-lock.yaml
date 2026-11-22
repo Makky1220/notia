@@ -281,13 +281,13 @@ importers:
         version: 5.6.0(storybook@10.6.8(@types/react@19.3.0)(react@19.3.1)(vite-plus@1.4.0(@types/node@26.6.6)(@vitest/browser-playwright@5.0.5)(@vitest/coverage-v8@5.0.5)(@vitest/ui@5.0.5)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.1)(typescript@7.0.2)))
       '@electron-toolkit/preload':
         specifier: ^3.0.2
-        version: 3.0.2(electron@45.2.1(supports-color@7.2.0))
+        version: 3.0.2(electron@45.4.1(supports-color@7.2.0))
       '@electron-toolkit/tsconfig':
         specifier: ^2.0.0
         version: 2.0.0(@types/node@26.6.6)
       '@electron-toolkit/utils':
         specifier: ^4.0.0
-        version: 4.0.0(electron@45.2.1(supports-color@7.2.0))
+        version: 4.0.0(electron@45.4.1(supports-color@7.2.0))
       '@storybook/addon-a11y':
         specifier: 10.6.8
         version: 10.6.8(storybook@10.6.8(@types/react@19.3.0)(react@19.3.1)(vite-plus@1.4.0(@types/node@26.6.6)(@vitest/browser-playwright@5.0.5)(@vitest/coverage-v8@5.0.5)(@vitest/ui@5.0.5)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.1)(typescript@7.0.2)))
@@ -326,7 +326,7 @@ importers:
         version: 5.0.5(@vitest/browser@5.0.5)(vitest@5.0.5)
       electron:
         specifier: ^45.0.0
-        version: 45.2.1(supports-color@7.2.0)
+        version: 45.4.1(supports-color@7.2.0)
       electron-builder:
         specifier: ^26.15.3
         version: 26.18.0(electron-builder-squirrel-windows@26.18.0)(supports-color@7.2.0)
@@ -2722,8 +2722,8 @@ packages:
     resolution: {integrity: sha512-bO3y10YikuUwUuDUQRM4KfwNkKhnpVO7IPdbsrejwN9/AABJzzTQ4GeHwyzNSrVO+tEH3/Np255a3sVZpZDjvg==}
     engines: {node: '>=8.0.0'}
 
-  electron@45.2.1:
-    resolution: {integrity: sha512-t433yuo8Kh8WG/mTStnPRT/NtpWw8A+caNLJgeU0tS/FlfOkeNEntFsac4ViLgDxZOmDe7BeSkOANVqrqNHhDA==}
+  electron@45.4.1:
+    resolution: {integrity: sha512-DjsJ/eQhovkjf1vYFFyh5GB8NMx+L5bdYaonvGOlWselg3DQ0fwIF0N/+2hrPsoS4whmmNswh21ym/8dgt1y5Q==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -4652,17 +4652,17 @@ snapshots:
 
   '@electron-internal/extract-zip@1.0.6': {}
 
-  '@electron-toolkit/preload@3.0.2(electron@45.2.1(supports-color@7.2.0))':
+  '@electron-toolkit/preload@3.0.2(electron@45.4.1(supports-color@7.2.0))':
     dependencies:
-      electron: 45.2.1(supports-color@7.2.0)
+      electron: 45.4.1(supports-color@7.2.0)
 
   '@electron-toolkit/tsconfig@2.0.0(@types/node@26.6.6)':
     dependencies:
       '@types/node': 26.6.6
 
-  '@electron-toolkit/utils@4.0.0(electron@45.2.1(supports-color@7.2.0))':
+  '@electron-toolkit/utils@4.0.0(electron@45.4.1(supports-color@7.2.0))':
     dependencies:
-      electron: 45.2.1(supports-color@7.2.0)
+      electron: 45.4.1(supports-color@7.2.0)
 
   '@electron/asar@3.4.1':
     dependencies:
@@ -6475,7 +6475,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@45.2.1(supports-color@7.2.0):
+  electron@45.4.1(supports-color@7.2.0):
     dependencies:
       '@electron-internal/extract-zip': 1.0.6
       '@electron/get': 5.1.0(supports-color@7.2.0)
