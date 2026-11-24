@@ -1,6 +1,6 @@
 import { type Command } from './CommandPalette';
 
-/** フィルタ文字列に基づきコマンド一覧を絞り込む（部分一致・大小文字不問）。 */
+/** Filter commands by the filter string (substring match, case-insensitive). */
 export function filterCommands(commands: Command[], filter: string): Command[] {
   const q = filter.toLowerCase();
   return commands.filter((command) =>
@@ -12,7 +12,7 @@ export function filterCommands(commands: Command[], filter: string): Command[] {
   );
 }
 
-/** キーボードナビゲーション用の次の選択インデックスを計算する（境界でクランプ）。 */
+/** Compute the next selected index for keyboard navigation (clamped at bounds). */
 export function moveSelection(
   current: number,
   length: number,

@@ -3,7 +3,7 @@
 - Status: Draft
 - Owner: Claude Code
 - Date: 2026-11-24
-- Related request: User request: "ノートアプリのコマンドパレットを作りたいです"
+- Related request: User request: "ノートアプリのコマンドパレットを作りたいです" (UI language changed to English)
 - Related issue: N/A
 - Type: feat
 - Branch: Makky1220/feat/command-palette (current task worktree; HEAD == main @ 46f3110)
@@ -14,7 +14,7 @@ Add a command palette to the note app so users can discover and run app commands
 
 ## Scope
 
-- New `app.command-palette` keymap action bound to a global shortcut (decision pending — see Design decisions)
+- New `app.command-palette` keymap action bound to a global shortcut (decision made — `mod+p`)
 - New `CommandPalette` renderer component (modal/dialog) with:
   - Search/filter input that narrows commands by label/description/keybinding
   - Keyboard navigation (ArrowUp/Down, Enter to select, Escape to close)
@@ -42,18 +42,19 @@ Add a command palette to the note app so users can discover and run app commands
 ### Renderer
 
 - `src/renderer/src/components/ui/CommandPalette/CommandPalette.tsx` — new component
+- `src/renderer/src/components/ui/CommandPalette/command-palette.ts` — pure helpers (filter/nav)
 - `src/renderer/src/components/ui/CommandPalette/index.ts` — export
 - `src/renderer/src/App.tsx` — state, registry, integration, keymap action
 - `src/shared/keymap/keymap-catalog.ts` — add `app.command-palette` action
 
 ### Tests
 
-- `src/renderer/src/components/ui/CommandPalette/CommandPalette.test.tsx` — filtering + keyboard nav
+- `src/renderer/src/components/ui/CommandPalette/CommandPalette.test.ts` — filtering + keyboard nav
 - App-level integration coverage via existing App tests or a new test file
 
 ## Design decisions
 
-### Critical fork: keyboard shortcut to open the palette
+### Keyboard shortcut to open the palette: `mod+p` (Cmd+P / Ctrl+P)
 
 | Option | Shortcut | Pros | Cons |
 |--------|----------|------|------|
@@ -61,22 +62,22 @@ Add a command palette to the note app so users can discover and run app commands
 | B | `mod+shift+p` (Cmd+Shift+P / Ctrl+Shift+P) | VS Code command palette convention; free in catalog | Slightly less universal than `mod+p` |
 | C | `mod+k` (Cmd+K / Ctrl+K) | Very common for command palettes | **CONFLICTS** with `editor.insert-link` (`mod+k`); reassigning is a breaking change |
 
-**Decision: Option A (`mod+p`).** User selected `mod+p`. Add `defaultCombo: 'mod+p'` to `keymap-catalog.ts` for `app.command-palette`.
+**Decision: Option A (`mod+p`).** User selected `mod+p`. `defaultCombo: 'mod+p'` added to `keymap-catalog.ts` for `app.command-palette`.
 
 ## Acceptance criteria
 
-- [ ] AC1: Pressing the configured shortcut opens the command palette; pressing Escape closes it
-- [ ] AC2: Palette lists app commands with label, description, and keybinding
-- [ ] AC3: Typing in the search input filters commands by label/description/keybinding
-- [ ] AC4: ArrowUp/Down moves selection; Enter executes the selected command and closes the palette
-- [ ] AC5: Selecting "New blank note" creates a note and opens it
-- [ ] AC6: Selecting "Open settings" opens the settings modal
-- [ ] AC7: Selecting "Save note" saves the active note (no-op/no error when no active note)
-- [ ] AC8: `pnpm run lint`, `pnpm run typecheck`, `pnpm run format:check`, `pnpm run test` all pass
+- [x] AC1: Pressing the configured shortcut opens the command palette; pressing Escape closes it
+- [x] AC2: Palette lists app commands with label, description, and keybinding
+- [x] AC3: Typing in the search input filters commands by label/description/keybinding
+- [x] AC4: ArrowUp/Down moves selection; Enter executes the selected command and closes the palette
+- [x] AC5: Selecting "New blank note" creates a note and opens it
+- [x] AC6: Selecting "Open settings" opens the settings modal
+- [x] AC7: Selecting "Save note" saves the active note (no-op/no error when no active note)
+- [x] AC8: `pnpm run lint`, `pnpm run typecheck`, `pnpm run format:check`, `pnpm run test` all pass
 
 ## Implementation outline
 
-1. **Keymap catalog** — Add `app.command-palette` action to `KEYMAP_ACTIONS` with the chosen shortcut
+1. **Keymap catalog** — Add `app.command-palette` action to `KEYMAP_ACTIONS` with shortcut `mod+p`
 2. **CommandPalette component** — Modal with search input, command list, keyboard navigation, a11y (role="dialog", aria-modal)
 3. **Command registry** — In `App.tsx`, define command definitions (id, label, desc, keybinding, handler) reusing existing handlers
 4. **App integration** — `isCommandPaletteOpen` state, shortcut handler via keymap actions, render `CommandPalette`
@@ -93,9 +94,9 @@ Add a command palette to the note app so users can discover and run app commands
 ## Test plan
 
 - Unit tests:
-  - `CommandPalette.test.tsx`: filters commands by substring (case-insensitive)
-  - `CommandPalette.test.tsx`: ArrowDown/ArrowUp moves selection, wraps at boundaries
-  - `CommandPalette.test.tsx`: Enter executes selected command and closes; Escape closes without executing
+  - `CommandPalette.test.ts`: filters commands by substring (case-insensitive)
+  - `CommandPalette.test.ts`: ArrowDown/ArrowUp moves selection, clamps at boundaries
+  - `CommandPalette.test.ts`: Enter executes selected command and closes; Escape closes without executing
 - Integration tests:
   - App: shortcut opens palette; selecting a command executes the corresponding handler (e.g., creates note, opens settings)
 - Regression tests:
@@ -104,8 +105,8 @@ Add a command palette to the note app so users can discover and run app commands
 - Edge cases:
   - Empty query shows all commands
   - Query with no matches shows empty state
-  - Selecting first/last item via keyboard wraps correctly
-  - Opening palette while another modal (settings, template selector) is open — behavior decision (close other or block)
+  - Selecting first/last item via keyboard clamps correctly
+  - Opening palette while another modal (settings, template selector) is open — palette renders on top
 
 ## Risks and mitigations
 

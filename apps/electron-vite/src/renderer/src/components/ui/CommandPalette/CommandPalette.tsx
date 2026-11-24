@@ -4,30 +4,30 @@ import { Button } from '../Button';
 import { filterCommands, moveSelection } from './command-palette';
 
 export interface Command {
-  /** 安定したコマンド識別子。 */
+  /** Stable command identifier. */
   id: string;
-  /** 一覧に表示する人間可読のラベル。 */
+  /** Human-readable label shown in the list. */
   label: string;
-  /** ラベルの下に表示する補足説明。 */
+  /** Supplementary description shown below the label. */
   description?: string;
-  /** 正規化済みショートカット文字列（例: "mod+p"）。undefined のとき未割り当て。 */
+  /** Normalized shortcut string (e.g. "mod+p"). undefined when unassigned. */
   keybinding?: string;
 }
 
 export interface CommandPaletteProps {
-  /** モーダルが開いているかどうか */
+  /** Whether the modal is open. */
   isOpen: boolean;
-  /** 閉じるコールバック */
+  /** Close callback. */
   onClose: () => void;
-  /** 表示するコマンド一覧 */
+  /** Commands to display. */
   commands: Command[];
-  /** コマンド選択時のコールバック。親がハンドラ実行後にパレットを閉じる。 */
+  /** Callback fired when a command is selected. Parent closes the palette after handling. */
   onSelect: (command: Command) => void;
-  /** モーダル表示時に入力欄にフォーカスを当てる用のフォーカスリクエスト */
+  /** Focus request to focus the input when the modal opens. */
   focusRequest?: number;
 }
 
-const EMPTY_STATE_LABEL = 'コマンドが見つかりません';
+const EMPTY_STATE_LABEL = 'No commands found';
 
 export function CommandPalette({
   isOpen,
@@ -41,24 +41,24 @@ export function CommandPalette({
   const listRef = useRef<HTMLDivElement>(null);
   const filterInputRef = useRef<HTMLInputElement>(null);
 
-  // フィルタ済みコマンド。ラベル / 説明 / ショートカットの部分一致（大小文字不問）。
+  // Filtered commands. Substring match on label / description / shortcut (case-insensitive).
   const filteredCommands = useMemo(
     () => filterCommands(commands, filter),
     [commands, filter],
   );
 
-  // モーダルが開いたときの処理
+  // When the modal opens, reset filter/selection and focus the input.
   useEffect(() => {
     if (!isOpen) return;
     setFilter('');
     setSelectedIndex(0);
-    // 次のティックでフィルタ入力にフォーカス
+    // Focus the filter input on the next tick.
     setTimeout(() => {
       filterInputRef.current?.focus();
     }, 0);
   }, [isOpen, focusRequest]);
 
-  // キーボードナビゲーション
+  // Keyboard navigation
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (!isOpen) return;
@@ -92,7 +92,7 @@ export function CommandPalette({
     [isOpen, filteredCommands, selectedIndex, onClose, onSelect],
   );
 
-  // リスト要素へのスクロール
+  // Scroll the list to the selected item.
   useEffect(() => {
     if (!listRef.current) return;
     const selected = listRef.current.querySelector('[data-selected="true"]');
@@ -109,19 +109,19 @@ export function CommandPalette({
       onKeyDown={handleKeyDown}
       role="dialog"
       aria-modal="true"
-      aria-label="コマンドパレット"
+      aria-label="Command palette"
     >
       <div className="w-[min(560px,92vw)] max-h-[80vh] rounded-xl border border-app-border bg-app-window shadow-[var(--app-shadow-lg)] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-app-border px-4 py-3">
           <h2 className="text-base font-semibold text-app-text-primary">
-            コマンドパレット
+            Command palette
           </h2>
           <Button
             variant="ghost"
             size="sm"
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label="Close"
             className="text-app-text-secondary hover:text-app-text-primary"
           >
             ✕
@@ -133,14 +133,14 @@ export function CommandPalette({
           <input
             ref={filterInputRef}
             type="text"
-            placeholder="コマンドを検索…"
+            placeholder="Search commands…"
             value={filter}
             onChange={(e) => {
               setFilter(e.target.value);
               setSelectedIndex(0);
             }}
             className="w-full rounded-md border border-app-border bg-app-bg-secondary px-3 py-2 text-sm text-app-text-primary placeholder:text-app-text-muted focus:outline-none focus:ring-1 focus:ring-app-accent"
-            aria-label="コマンド検索"
+            aria-label="Command search"
           />
         </div>
 
@@ -149,7 +149,7 @@ export function CommandPalette({
           ref={listRef}
           className="flex-1 overflow-y-auto p-2"
           role="listbox"
-          aria-label="コマンド一覧"
+          aria-label="Command list"
         >
           {filteredCommands.length === 0 && (
             <div className="flex items-center justify-center h-full text-app-text-muted text-sm">
@@ -207,12 +207,12 @@ export function CommandPalette({
         {/* Footer hint */}
         <div className="border-t border-app-border px-4 py-2 flex items-center justify-between text-xs text-app-text-muted">
           <span>
-            {filteredCommands.length}/{commands.length} 件のコマンド
+            {filteredCommands.length} of {commands.length} commands
           </span>
           <kbd className="px-1.5 py-0.5 rounded bg-app-bg-secondary border border-app-border font-mono">
             Esc
           </kbd>{' '}
-          キャンセル
+          Cancel
         </div>
       </div>
     </div>

@@ -926,8 +926,8 @@ function App() {
     },
   };
 
-  /** コマンドパレットに表示するコマンド一覧。keymap カタログのラベルと
-   *  実効ショートカットをそのまま表示し、重複した定義を避ける。 */
+  /** Commands displayed in the command palette. Uses keymap catalog labels and
+   *  effective shortcuts as-is, avoiding duplicate definitions. */
   const commands = useMemo(() => {
     const byId = new Map(
       KEYMAP_ACTIONS.map((action) => [action.id, action] as const),
