@@ -22,6 +22,12 @@ export interface KeymapAction {
 export const KEYMAP_ACTIONS: KeymapAction[] = [
   // scope: 'app'
   {
+    id: 'app.command-palette',
+    label: 'Command palette',
+    scope: 'app',
+    defaultCombo: 'mod+p',
+  },
+  {
     id: 'app.search-notes',
     label: 'Search notes',
     scope: 'app',

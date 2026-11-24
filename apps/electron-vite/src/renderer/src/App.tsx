@@ -6,6 +6,7 @@ import { GraphView } from './components/graph/GraphView';
 import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { Button } from './components/ui/Button';
+import { CommandPalette, type Command } from './components/ui/CommandPalette';
 import { TemplateSelector } from './components/ui/TemplateSelector';
 import {
   applyFontSettings,
@@ -30,7 +31,7 @@ import {
   type TrashedNote,
   type TreeItem,
 } from '#preload/index.d';
-import { resolveKeymap } from '#shared/keymap';
+import { KEYMAP_ACTIONS, resolveKeymap } from '#shared/keymap';
 import {
   DEFAULT_GRAPH_SETTINGS,
   type GraphSettings,
@@ -180,6 +181,7 @@ function App() {
   const [isTemplateSelectorOpen, setIsTemplateSelectorOpen] = useState(false);
   const [templates, setTemplates] = useState<TemplateMeta[]>([]);
   const [templateFocusRequest, setTemplateFocusRequest] = useState(0);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   const flashStatus = useCallback((message: string) => {
     setActionStatus(message);
@@ -886,6 +888,7 @@ function App() {
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
     },
+    'app.command-palette': () => setIsCommandPaletteOpen((v) => !v),
     'app.new-note': () => void handleCreateNote(),
     'app.new-note-from-template': () => void handleCreateNote(),
     'app.save-note': () => setSaveRequest((c) => c + 1),
@@ -922,6 +925,105 @@ function App() {
       void handlePickImages();
     },
   };
+
+  /** コマンドパレットに表示するコマンド一覧。keymap カタログのラベルと
+   *  実効ショートカットをそのまま表示し、重複した定義を避ける。 */
+  const commands = useMemo(() => {
+    const byId = new Map(
+      KEYMAP_ACTIONS.map((action) => [action.id, action] as const),
+    );
+    const descriptions: Record<string, string> = {
+      'app.new-note': 'Create a new empty note',
+      'app.new-note-from-template': 'Create a note from a template',
+      'app.save-note': 'Save the currently open note',
+      'app.search-notes': 'Search notes in the vault',
+      'app.toggle-sidebar': 'Show or hide the sidebar',
+      'app.open-settings': 'Open the settings modal',
+      'app.view-editor': 'Switch to editor view',
+      'app.view-split': 'Switch to split view',
+      'app.view-preview': 'Switch to preview view',
+    };
+    const order = [
+      'app.new-note',
+      'app.new-note-from-template',
+      'app.save-note',
+      'app.search-notes',
+      'app.toggle-sidebar',
+      'app.open-settings',
+      'app.view-editor',
+      'app.view-split',
+      'app.view-preview',
+    ] as const;
+    return order.map((id) => {
+      const action = byId.get(id)!;
+      return {
+        id: action.id,
+        label: action.label,
+        description: descriptions[id],
+        keybinding: effectiveKeymap[id] || undefined,
+      };
+    });
+  }, [effectiveKeymap]);
+
+  const handleCommandSelect = useCallback(
+    async (command: Command | null) => {
+      setIsCommandPaletteOpen(false);
+      if (!command) return;
+
+      switch (command.id) {
+        case 'app.new-note': {
+          const note = await window.api.createNote({});
+          await refreshTree();
+          await openNote(note.id);
+          setTitleFocusRequest((n) => n + 1);
+          break;
+        }
+        case 'app.new-note-from-template':
+          void handleCreateNote();
+          break;
+        case 'app.save-note': {
+          if (activeNoteId) {
+            await handleSaveNote(activeNoteId, activeNoteContentRef.current);
+          } else {
+            flashStatus('No active note to save');
+          }
+          break;
+        }
+        case 'app.search-notes':
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+          break;
+        case 'app.toggle-sidebar':
+          setIsSidebarOpen((v) => !v);
+          break;
+        case 'app.open-settings':
+          setIsSettingsOpen(true);
+          break;
+        case 'app.view-editor':
+          setViewMode('editor');
+          break;
+        case 'app.view-split':
+          setViewMode('split');
+          break;
+        case 'app.view-preview':
+          setViewMode('preview');
+          break;
+      }
+    },
+    [
+      activeNoteId,
+      flashStatus,
+      handleCreateNote,
+      handleSaveNote,
+      openNote,
+      refreshTree,
+      searchInputRef,
+      setIsSidebarOpen,
+      setIsSettingsOpen,
+      setTitleFocusRequest,
+      setViewMode,
+    ],
+  );
 
   useKeymapDispatcher({
     bindings: effectiveKeymap,
@@ -1035,6 +1137,12 @@ function App() {
         focusRequest={templateFocusRequest}
         onClose={() => setIsTemplateSelectorOpen(false)}
         onSelect={handleTemplateSelect}
+      />
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        commands={commands}
+        onSelect={handleCommandSelect}
       />
       <SettingsModal
         open={isSettingsOpen}
