@@ -76,10 +76,36 @@ export function CommandPalette({
     lastFocusedElementRef.current = null;
   }, [onClose]);
 
+  // Select a command: run the handler, then restore focus. Used by both Enter
+  // and click so focus always returns after a command is chosen.
+  const handleSelect = useCallback(
+    (command: Command) => {
+      onSelect(command);
+      const el = lastFocusedElementRef.current;
+      if (el && document.body.contains(el)) {
+        setTimeout(() => {
+          el.focus();
+        }, 0);
+      }
+      lastFocusedElementRef.current = null;
+    },
+    [onSelect],
+  );
+
   // Keyboard navigation
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (!isOpen) return;
+
+      // Ignore navigation/confirmation keys while composing (IME conversion)
+      // so confirming Japanese input does not accidentally move selection or
+      // execute a command.
+      if ((e.nativeEvent as KeyboardEvent).isComposing) {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter') {
+          e.preventDefault();
+          return;
+        }
+      }
 
       switch (e.key) {
         case 'Escape':
@@ -99,19 +125,16 @@ export function CommandPalette({
           );
           break;
         case 'Enter':
-          // Ignore Enter while composing (IME conversion confirmation) so
-          // confirming Japanese input does not accidentally execute a command.
-          if ((e.nativeEvent as KeyboardEvent).isComposing) break;
           e.preventDefault();
           const selected = filteredCommands[selectedIndex];
-          if (selected) onSelect(selected);
+          if (selected) handleSelect(selected);
           break;
         case 'Tab':
           e.preventDefault();
           // Focus trap: cycle focus between the close button and the filter
           // input within the modal.
           const focusable = Array.from(
-            listRef.current?.querySelectorAll<HTMLElement>(
+            listRef.current?.parentElement?.querySelectorAll<HTMLElement>(
               'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
             ) ?? [],
           ).filter((el) => el.offsetParent !== null);
@@ -131,7 +154,14 @@ export function CommandPalette({
           break;
       }
     },
-    [isOpen, filteredCommands, selectedIndex, handleClose, onSelect],
+    [
+      isOpen,
+      filteredCommands,
+      selectedIndex,
+      handleClose,
+      handleSelect,
+      onSelect,
+    ],
   );
 
   // Scroll the list to the selected item.
@@ -204,7 +234,7 @@ export function CommandPalette({
               role="option"
               aria-selected={index === selectedIndex}
               data-selected={index === selectedIndex}
-              onClick={() => onSelect(command)}
+              onClick={() => handleSelect(command)}
               onMouseEnter={() => setSelectedIndex(index)}
               className={`relative flex items-start gap-3 rounded-lg p-3 transition-colors ${
                 index === selectedIndex

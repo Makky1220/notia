@@ -1,9 +1,9 @@
-# Verify report: Command Palette (review fixes)
+# Verify report: Command Palette (review fixes round 2)
 
 - Date: 2026-11-25
 - Plan: `docs/plans/archive/2026-11-24-command-palette.md`
 - Verifier: AI Assistant (inline, work skill fallback)
-- Scope: Command palette review fixes — `app.new-note` keymap parity, IME Enter suppression, focus restore/trap, handler failure feedback, command-registry extraction, Storybook, filter field-boundary fix.
+- Scope: Command palette second review fixes — Tab focus trap (modal-wide focusable elements), focus restore on Enter/click, IME ArrowUp/Down suppression, duplicate command removal, `buildCommandRegistry` skip-missing-id guard.
 
 ## Deterministic checks run
 
@@ -13,18 +13,18 @@
 | `pnpm run typecheck` (web) | Pass | `tsc --noEmit -p tsconfig.web.json` exit 0 |
 | `pnpm run format:check` | Pass | All matched files use correct format |
 | `pnpm run test` (unit project) | Pass | 37 test files, 524 tests, 0 failed |
-| `./scripts/run-verify.sh` | Pass | "All verifiers passed." Evidence: `docs/evidence/verify-2026-11-25-091423.log` |
+| `./scripts/run-verify.sh` | Pass | "All verifiers passed." Evidence: `docs/evidence/verify-2026-11-25-103820.log` |
 
 ## Observational checks
 
 - Conventional commit format: all commits pass `commit-msg-guard.sh`.
 - Branch name `feat/command-palette` passes `branch-name.sh validate`.
 - Working tree clean after commit (`git status --porcelain` empty).
-- `app.new-note` palette handler now matches keymap action (opens template selector).
-- `Enter` during IME composition (`isComposing`) is ignored.
-- Focus is restored to the pre-palette element on close; Tab focus trap cycles within modal.
-- Command handler failures show `flashStatus('Failed to execute command')`.
-- `buildCommandRegistry` extracted to `#renderer/lib/command-registry.ts` for testability; guarded by unit tests.
+- Tab focus trap now targets the modal's focusable elements (close button + filter input), not the command list div (`tabIndex={-1}` items were excluded).
+- Focus is restored after Enter and click via `handleSelect` (runs `onSelect` then restores focus).
+- `ArrowUp`/`ArrowDown`/`Enter` are ignored while composing (IME `isComposing`).
+- `app.new-note-from-template` removed from the palette (duplicate of `app.new-note`); `app.new-note` description updated to "Open template selector to create a new note" matching its actual behaviour.
+- `buildCommandRegistry` skips ids missing from the keymap catalog instead of `byId.get(id)!`.
 
 ## Coverage gaps
 

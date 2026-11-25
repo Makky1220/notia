@@ -1,4 +1,4 @@
-# Walkthrough: Command Palette (review fixes)
+# Walkthrough: Command Palette (review fixes round 2)
 
 - Date: 2026-11-25
 - Plan: `docs/plans/archive/2026-11-24-command-palette.md`
@@ -8,15 +8,13 @@
 
 Added a searchable, keyboard-navigable command palette to the note app, opened with the global shortcut `mod+p` (Cmd+P / Ctrl+P). The palette lists app commands with labels, descriptions, and keybindings; filters as the user types; and executes the selected command on Enter (Escape closes).
 
-Review fixes applied (PR #69 reviewer comments):
+Re-review fixes applied (PR #69 re-review comments, submitted 2026-11-25):
 
-1. `app.new-note` now matches the keymap action (opens the template selector via `handleCreateNote()`), instead of creating a note inline.
-2. `Enter` during IME composition (`e.nativeEvent.isComposing`) is ignored, so confirming Japanese input does not accidentally execute a command.
-3. Focus is restored to the element that was focused before the palette opened; Tab focus trap cycles between the close button and the filter input within the modal.
-4. Command handler failures show `flashStatus('Failed to execute command')` instead of failing silently.
-5. Command registry generation extracted to `lib/command-registry.ts` (`buildCommandRegistry`) and unit-tested, guarding the `byId.get(id)!` access.
-6. Storybook story `CommandPalette.stories.tsx` added, matching the other UI components.
-7. `filterCommands` matches each field independently, preventing cross-field-boundary false positives (e.g. "note save" no longer matches label + description across fields).
+1. **Tab focus trap (regression fixed):** Focusable elements are now queried from the modal's parent element (close button + filter input), not from `listRef`. Command list items are `tabIndex={-1}` and were excluded, so the previous version trapped on 0 items and only ran `preventDefault`. Tab now cycles correctly between close button and filter input.
+2. **Focus restore on Enter/click:** New `handleSelect` wrapper runs `onSelect(command)` then restores focus to the element that was focused before the palette opened. Used by both Enter and click handlers (previously focus was only restored on Esc/✕).
+3. **IME ↑↓ suppression:** `ArrowUp`/`ArrowDown`/`Enter` are ignored while composing (`e.nativeEvent.isComposing`), so IME conversion navigation is not stolen by the palette.
+4. **Duplicate command removed:** `app.new-note-from-template` removed from `COMMAND_DISPLAY_ORDER` — it was a duplicate of `app.new-note` (both open the template selector via `handleCreateNote()`). `app.new-note` description updated to "Open template selector to create a new note" matching actual behaviour.
+5. **`buildCommandRegistry` comment/implementation aligned:** Ids missing from the keymap catalog are now skipped instead of using `byId.get(id)!`.
 
 New files:
 - `apps/electron-vite/src/renderer/src/components/ui/CommandPalette/CommandPalette.tsx` — modal dialog with IME suppression, focus restore, focus trap.
@@ -40,7 +38,7 @@ Reports (new):
 - `docs/reports/walkthrough-2026-11-25-command-palette.md` (this file)
 
 Evidence:
-- `docs/evidence/verify-2026-11-25-091423.log` — `run-verify.sh` all verifiers passed.
+- `docs/evidence/verify-2026-11-25-103820.log` — `run-verify.sh` all verifiers passed.
 
 ## Key files to read first
 
@@ -54,15 +52,16 @@ Evidence:
 1. User presses `mod+p` → `useKeymapDispatcher` invokes `actions['app.command-palette']` → toggles `isCommandPaletteOpen`.
 2. `CommandPalette` mounts with `isOpen=true`: saves `document.activeElement` to a ref, resets filter/selection, focuses the search input.
 3. User types → `filter` state updates → `filteredCommands` recomputed via `filterCommands` (each field matched independently).
-4. User presses ArrowUp/Down → `moveSelection` clamps index; list scrolls to selected item.
-5. User presses Enter → if composing (IME), ignored; otherwise `onSelect(command)` → `handleCommandSelect` closes the palette and dispatches to the matching existing handler. Handler failures show `flashStatus`.
+4. User presses ArrowUp/Down → `moveSelection` clamps index; list scrolls to selected item. Ignored while composing (IME).
+5. User presses Enter → if composing (IME), ignored; otherwise `handleSelect(command)` → `onSelect(command)` then focus restoration → `handleCommandSelect` dispatches to the matching existing handler. Handler failures show `flashStatus`.
 6. User presses Escape or close button → `handleClose` restores focus to the pre-palette element.
+7. Tab cycles focus between close button and filter input within the modal.
 
 ## Risky code paths
 
-- `byId.get(id)!` in `buildCommandRegistry` — guarded by unit tests: every id in `COMMAND_DISPLAY_ORDER` must exist in `KEYMAP_ACTIONS`.
+- `byId.get(id)` in `buildCommandRegistry` — guarded: missing ids are skipped and unit-tested.
 - `handleCommandSelect` is `async`; failures are caught and surfaced via `flashStatus('Failed to execute command')`.
-- Focus restore uses `setTimeout(..., 0)` after `onClose` to avoid React batching issues.
+- Focus restore uses `setTimeout(..., 0)` after `onClose`/handler to avoid React batching issues.
 
 ## What a human reviewer should pay special attention to
 
