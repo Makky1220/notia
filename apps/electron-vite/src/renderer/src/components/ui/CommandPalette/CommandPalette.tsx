@@ -40,16 +40,21 @@ export function CommandPalette({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const filterInputRef = useRef<HTMLInputElement>(null);
+  // モーダルを開く直前にフォーカスされていた要素。閉じたときに復帰する。
+  const lastFocusedElementRef = useRef<HTMLElement | null>(null);
 
-  // Filtered commands. Substring match on label / description / shortcut (case-insensitive).
+  // Filtered commands. Each field is matched independently (case-insensitive).
   const filteredCommands = useMemo(
     () => filterCommands(commands, filter),
     [commands, filter],
   );
 
-  // When the modal opens, reset filter/selection and focus the input.
+  // When the modal opens, save the previously focused element, reset
+  // filter/selection and focus the input.
   useEffect(() => {
     if (!isOpen) return;
+    lastFocusedElementRef.current =
+      document.activeElement as HTMLElement | null;
     setFilter('');
     setSelectedIndex(0);
     // Focus the filter input on the next tick.
@@ -57,6 +62,19 @@ export function CommandPalette({
       filterInputRef.current?.focus();
     }, 0);
   }, [isOpen, focusRequest]);
+
+  // Close the palette and restore focus to the element that was focused before
+  // it opened.
+  const handleClose = useCallback(() => {
+    onClose();
+    const el = lastFocusedElementRef.current;
+    if (el && document.body.contains(el)) {
+      setTimeout(() => {
+        el.focus();
+      }, 0);
+    }
+    lastFocusedElementRef.current = null;
+  }, [onClose]);
 
   // Keyboard navigation
   const handleKeyDown = useCallback(
@@ -66,7 +84,7 @@ export function CommandPalette({
       switch (e.key) {
         case 'Escape':
           e.preventDefault();
-          onClose();
+          handleClose();
           break;
         case 'ArrowDown':
           e.preventDefault();
@@ -81,15 +99,39 @@ export function CommandPalette({
           );
           break;
         case 'Enter':
+          // Ignore Enter while composing (IME conversion confirmation) so
+          // confirming Japanese input does not accidentally execute a command.
+          if ((e.nativeEvent as KeyboardEvent).isComposing) break;
           e.preventDefault();
           const selected = filteredCommands[selectedIndex];
           if (selected) onSelect(selected);
+          break;
+        case 'Tab':
+          e.preventDefault();
+          // Focus trap: cycle focus between the close button and the filter
+          // input within the modal.
+          const focusable = Array.from(
+            listRef.current?.querySelectorAll<HTMLElement>(
+              'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+            ) ?? [],
+          ).filter((el) => el.offsetParent !== null);
+          if (focusable.length === 0) break;
+          const active = document.activeElement as HTMLElement | null;
+          const currentIndex = active ? focusable.indexOf(active) : -1;
+          const nextIndex = e.shiftKey
+            ? currentIndex <= 0
+              ? focusable.length - 1
+              : currentIndex - 1
+            : currentIndex >= focusable.length - 1
+              ? 0
+              : currentIndex + 1;
+          focusable[nextIndex]?.focus();
           break;
         default:
           break;
       }
     },
-    [isOpen, filteredCommands, selectedIndex, onClose, onSelect],
+    [isOpen, filteredCommands, selectedIndex, handleClose, onSelect],
   );
 
   // Scroll the list to the selected item.
@@ -120,7 +162,7 @@ export function CommandPalette({
           <Button
             variant="ghost"
             size="sm"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close"
             className="text-app-text-secondary hover:text-app-text-primary"
           >

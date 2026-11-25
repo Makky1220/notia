@@ -8,6 +8,7 @@ import { SettingsModal } from './components/settings/SettingsModal';
 import { Button } from './components/ui/Button';
 import { CommandPalette, type Command } from './components/ui/CommandPalette';
 import { TemplateSelector } from './components/ui/TemplateSelector';
+import { buildCommandRegistry } from '#renderer/lib/command-registry';
 import {
   applyFontSettings,
   DEFAULT_FONT_SETTINGS,
@@ -31,7 +32,7 @@ import {
   type TrashedNote,
   type TreeItem,
 } from '#preload/index.d';
-import { KEYMAP_ACTIONS, resolveKeymap } from '#shared/keymap';
+import { resolveKeymap } from '#shared/keymap';
 import {
   DEFAULT_GRAPH_SETTINGS,
   type GraphSettings,
@@ -926,88 +927,59 @@ function App() {
     },
   };
 
-  /** Commands displayed in the command palette. Uses keymap catalog labels and
-   *  effective shortcuts as-is, avoiding duplicate definitions. */
-  const commands = useMemo(() => {
-    const byId = new Map(
-      KEYMAP_ACTIONS.map((action) => [action.id, action] as const),
-    );
-    const descriptions: Record<string, string> = {
-      'app.new-note': 'Create a new empty note',
-      'app.new-note-from-template': 'Create a note from a template',
-      'app.save-note': 'Save the currently open note',
-      'app.search-notes': 'Search notes in the vault',
-      'app.toggle-sidebar': 'Show or hide the sidebar',
-      'app.open-settings': 'Open the settings modal',
-      'app.view-editor': 'Switch to editor view',
-      'app.view-split': 'Switch to split view',
-      'app.view-preview': 'Switch to preview view',
-    };
-    const order = [
-      'app.new-note',
-      'app.new-note-from-template',
-      'app.save-note',
-      'app.search-notes',
-      'app.toggle-sidebar',
-      'app.open-settings',
-      'app.view-editor',
-      'app.view-split',
-      'app.view-preview',
-    ] as const;
-    return order.map((id) => {
-      const action = byId.get(id)!;
-      return {
-        id: action.id,
-        label: action.label,
-        description: descriptions[id],
-        keybinding: effectiveKeymap[id] || undefined,
-      };
-    });
-  }, [effectiveKeymap]);
+  /** Commands displayed in the command palette. Builds the registry from the
+   *  keymap catalog and effective shortcuts, with a fixed display order. */
+  const commands = useMemo(
+    () => buildCommandRegistry(effectiveKeymap),
+    [effectiveKeymap],
+  );
 
   const handleCommandSelect = useCallback(
     async (command: Command | null) => {
       setIsCommandPaletteOpen(false);
       if (!command) return;
 
-      switch (command.id) {
-        case 'app.new-note': {
-          const note = await window.api.createNote({});
-          await refreshTree();
-          await openNote(note.id);
-          setTitleFocusRequest((n) => n + 1);
-          break;
-        }
-        case 'app.new-note-from-template':
-          void handleCreateNote();
-          break;
-        case 'app.save-note': {
-          if (activeNoteId) {
-            await handleSaveNote(activeNoteId, activeNoteContentRef.current);
-          } else {
-            flashStatus('No active note to save');
+      try {
+        switch (command.id) {
+          case 'app.new-note': {
+            // Same behaviour as the keymap action `app.new-note`: open the
+            // template selector to create a new note.
+            await handleCreateNote();
+            break;
           }
-          break;
+          case 'app.new-note-from-template':
+            await handleCreateNote();
+            break;
+          case 'app.save-note': {
+            if (activeNoteId) {
+              await handleSaveNote(activeNoteId, activeNoteContentRef.current);
+            } else {
+              flashStatus('No active note to save');
+            }
+            break;
+          }
+          case 'app.search-notes':
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select();
+            break;
+          case 'app.toggle-sidebar':
+            setIsSidebarOpen((v) => !v);
+            break;
+          case 'app.open-settings':
+            setIsSettingsOpen(true);
+            break;
+          case 'app.view-editor':
+            setViewMode('editor');
+            break;
+          case 'app.view-split':
+            setViewMode('split');
+            break;
+          case 'app.view-preview':
+            setViewMode('preview');
+            break;
         }
-        case 'app.search-notes':
-          searchInputRef.current?.focus();
-          searchInputRef.current?.select();
-          break;
-        case 'app.toggle-sidebar':
-          setIsSidebarOpen((v) => !v);
-          break;
-        case 'app.open-settings':
-          setIsSettingsOpen(true);
-          break;
-        case 'app.view-editor':
-          setViewMode('editor');
-          break;
-        case 'app.view-split':
-          setViewMode('split');
-          break;
-        case 'app.view-preview':
-          setViewMode('preview');
-          break;
+      } catch {
+        flashStatus('Failed to execute command');
       }
     },
     [
@@ -1015,12 +987,9 @@ function App() {
       flashStatus,
       handleCreateNote,
       handleSaveNote,
-      openNote,
-      refreshTree,
       searchInputRef,
       setIsSidebarOpen,
       setIsSettingsOpen,
-      setTitleFocusRequest,
       setViewMode,
     ],
   );

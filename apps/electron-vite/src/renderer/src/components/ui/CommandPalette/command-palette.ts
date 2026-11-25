@@ -1,14 +1,14 @@
 import { type Command } from './CommandPalette';
 
-/** Filter commands by the filter string (substring match, case-insensitive). */
+/** Filter commands by the filter string (substring match, case-insensitive).
+ *  Each field is matched independently so a query cannot accidentally span
+ *  across field boundaries (e.g. "note save" matching label + description). */
 export function filterCommands(commands: Command[], filter: string): Command[] {
   const q = filter.toLowerCase();
   return commands.filter((command) =>
     [command.label, command.description, command.keybinding]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-      .includes(q),
+      .filter((field): field is string => Boolean(field))
+      .some((field) => field.toLowerCase().includes(q)),
   );
 }
 
