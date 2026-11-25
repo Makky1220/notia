@@ -8,14 +8,18 @@ import {
 } from './keymap-catalog.ts';
 
 describe('keymap action catalog', () => {
-  it('has 18 actions: 9 app-scoped then 9 editor-scoped', () => {
-    expect(KEYMAP_ACTIONS).toHaveLength(18);
-    expect(KEYMAP_ACTIONS.slice(0, 9).every((a) => a.scope === 'app')).toBe(
+  it('has 19 actions: 10 app-scoped then 9 editor-scoped', () => {
+    expect(KEYMAP_ACTIONS).toHaveLength(19);
+    expect(KEYMAP_ACTIONS.slice(0, 10).every((a) => a.scope === 'app')).toBe(
       true,
     );
-    expect(KEYMAP_ACTIONS.slice(9).every((a) => a.scope === 'editor')).toBe(
+    expect(KEYMAP_ACTIONS.slice(10).every((a) => a.scope === 'editor')).toBe(
       true,
     );
+    const palette = KEYMAP_ACTIONS.find((a) => a.id === 'app.command-palette');
+    expect(palette).toBeDefined();
+    expect(palette?.scope).toBe('app');
+    expect(palette?.defaultCombo).toBe('mod+p');
   });
 
   it('has unique action ids', () => {

@@ -6,7 +6,9 @@ import { GraphView } from './components/graph/GraphView';
 import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { Button } from './components/ui/Button';
+import { CommandPalette, type Command } from './components/ui/CommandPalette';
 import { TemplateSelector } from './components/ui/TemplateSelector';
+import { buildCommandRegistry } from '#renderer/lib/command-registry';
 import {
   applyFontSettings,
   DEFAULT_FONT_SETTINGS,
@@ -180,6 +182,7 @@ function App() {
   const [isTemplateSelectorOpen, setIsTemplateSelectorOpen] = useState(false);
   const [templates, setTemplates] = useState<TemplateMeta[]>([]);
   const [templateFocusRequest, setTemplateFocusRequest] = useState(0);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   const flashStatus = useCallback((message: string) => {
     setActionStatus(message);
@@ -886,6 +889,7 @@ function App() {
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
     },
+    'app.command-palette': () => setIsCommandPaletteOpen((v) => !v),
     'app.new-note': () => void handleCreateNote(),
     'app.new-note-from-template': () => void handleCreateNote(),
     'app.save-note': () => setSaveRequest((c) => c + 1),
@@ -922,6 +926,73 @@ function App() {
       void handlePickImages();
     },
   };
+
+  /** Commands displayed in the command palette. Builds the registry from the
+   *  keymap catalog and effective shortcuts, with a fixed display order. */
+  const commands = useMemo(
+    () => buildCommandRegistry(effectiveKeymap),
+    [effectiveKeymap],
+  );
+
+  const handleCommandSelect = useCallback(
+    async (command: Command | null) => {
+      setIsCommandPaletteOpen(false);
+      if (!command) return;
+
+      try {
+        switch (command.id) {
+          case 'app.new-note': {
+            // Same behaviour as the keymap action `app.new-note`: open the
+            // template selector to create a new note.
+            await handleCreateNote();
+            break;
+          }
+          case 'app.new-note-from-template':
+            await handleCreateNote();
+            break;
+          case 'app.save-note': {
+            if (activeNoteId) {
+              await handleSaveNote(activeNoteId, activeNoteContentRef.current);
+            } else {
+              flashStatus('No active note to save');
+            }
+            break;
+          }
+          case 'app.search-notes':
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select();
+            break;
+          case 'app.toggle-sidebar':
+            setIsSidebarOpen((v) => !v);
+            break;
+          case 'app.open-settings':
+            setIsSettingsOpen(true);
+            break;
+          case 'app.view-editor':
+            setViewMode('editor');
+            break;
+          case 'app.view-split':
+            setViewMode('split');
+            break;
+          case 'app.view-preview':
+            setViewMode('preview');
+            break;
+        }
+      } catch {
+        flashStatus('Failed to execute command');
+      }
+    },
+    [
+      activeNoteId,
+      flashStatus,
+      handleCreateNote,
+      handleSaveNote,
+      searchInputRef,
+      setIsSidebarOpen,
+      setIsSettingsOpen,
+      setViewMode,
+    ],
+  );
 
   useKeymapDispatcher({
     bindings: effectiveKeymap,
@@ -1035,6 +1106,12 @@ function App() {
         focusRequest={templateFocusRequest}
         onClose={() => setIsTemplateSelectorOpen(false)}
         onSelect={handleTemplateSelect}
+      />
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        commands={commands}
+        onSelect={handleCommandSelect}
       />
       <SettingsModal
         open={isSettingsOpen}
