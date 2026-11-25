@@ -78,9 +78,16 @@ export function CommandPalette({
 
   // Select a command: run the handler, then restore focus. Used by both Enter
   // and click so focus always returns after a command is chosen.
+  //
+  // `app.search-notes` focuses the search input itself via `window.api`; in
+  // that case skip focus restoration so the focus move is not cancelled.
   const handleSelect = useCallback(
     (command: Command) => {
       onSelect(command);
+      if (command.id === 'app.search-notes') {
+        lastFocusedElementRef.current = null;
+        return;
+      }
       const el = lastFocusedElementRef.current;
       if (el && document.body.contains(el)) {
         setTimeout(() => {
@@ -99,10 +106,10 @@ export function CommandPalette({
 
       // Ignore navigation/confirmation keys while composing (IME conversion)
       // so confirming Japanese input does not accidentally move selection or
-      // execute a command.
+      // execute a command. Avoid `preventDefault` so IME candidate selection
+      // is not suppressed.
       if ((e.nativeEvent as KeyboardEvent).isComposing) {
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter') {
-          e.preventDefault();
           return;
         }
       }

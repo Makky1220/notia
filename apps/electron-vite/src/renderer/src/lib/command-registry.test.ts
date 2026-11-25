@@ -20,7 +20,7 @@ describe('buildCommandRegistry', () => {
     expect(registryIds[0]).toBe('app.new-note');
   });
 
-  it('never returns undefined for byId.get(id)! (every order id exists in catalog)', () => {
+  it('skips ids missing from the keymap catalog', () => {
     const registry = buildCommandRegistry({});
     for (const def of registry) {
       expect(def.id).toBeDefined();

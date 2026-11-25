@@ -3,7 +3,7 @@
 - Date: 2026-11-25
 - Plan: `docs/plans/archive/2026-11-24-command-palette.md`
 - Reviewer: AI Assistant (inline, work skill fallback)
-- Scope: Command palette second review fixes addressing PR #69 re-review comments (items 1–5).
+- Scope: Command palette third review fixes addressing PR #69 re-review comments (item 1 mandatory; items 2–4 optional).
 
 ## Evidence reviewed
 
@@ -27,6 +27,9 @@
 - **Item 3 (IME ↑↓):** `ArrowUp`/`ArrowDown`/`Enter` are ignored while composing (`e.nativeEvent.isComposing`), so IME conversion navigation is no longer stolen by the palette.
 - **Item 4 (Duplicate commands / wrong description):** `app.new-note-from-template` removed from `COMMAND_DISPLAY_ORDER` (it was a duplicate of `app.new-note`, both opening the template selector). `app.new-note` description updated to "Open template selector to create a new note" matching actual behaviour.
 - **Item 5 (Comment/implementation mismatch):** `buildCommandRegistry` now skips ids missing from the keymap catalog instead of using `byId.get(id)!`; comment and implementation are aligned.
+- **Item 1 (Focus restore cancelling `app.search-notes`):** `handleSelect` skips focus restoration when `app.search-notes` is chosen, so the search input focus move performed by the handler is not cancelled.
+- **Item 4 (IME `preventDefault`):** Removed `preventDefault` for composing `ArrowUp`/`ArrowDown`/`Enter` so IME candidate selection is not suppressed (only `return` early).
+- **Item 3 (Test name):** Renamed `command-registry.test.ts` test to `skips ids missing from the keymap catalog` to match implementation.
 - UI text is in English for app-wide consistency.
 
 ## Coverage gaps
