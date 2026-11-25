@@ -3,7 +3,7 @@
 - Date: 2026-11-25
 - Plan: `docs/plans/archive/2026-11-24-command-palette.md`
 - Verifier: AI Assistant (inline, work skill fallback)
-- Scope: Command palette third review fixes — focus restore not cancelling `app.search-notes` focus move, IME `preventDefault` removed, test name aligned with implementation.
+- Scope: Command palette fourth review fixes — remove `app.search-notes` hardcode via `skipFocusRestore` flag, ignore Escape while composing (IME), align test name, plan file already single-located in `archive/`.
 
 ## Deterministic checks run
 
@@ -13,7 +13,7 @@
 | `pnpm run typecheck` (web) | Pass | `tsc --noEmit -p tsconfig.web.json` exit 0 |
 | `pnpm run format:check` | Pass | All matched files use correct format |
 | `pnpm run test` (unit project) | Pass | 37 test files, 524 tests, 0 failed |
-| `./scripts/run-verify.sh` | Pass | "All verifiers passed." Evidence: `docs/evidence/verify-2026-11-25-104552.log` |
+| `./scripts/run-verify.sh` | Pass | "All verifiers passed." Evidence: `docs/evidence/verify-2026-11-25-105050.log` |
 
 ## Observational checks
 

@@ -12,6 +12,9 @@ export interface Command {
   description?: string;
   /** Normalized shortcut string (e.g. "mod+p"). undefined when unassigned. */
   keybinding?: string;
+  /** When true, focus is not restored to the pre-palette element after this
+   *  command is chosen (the command itself moves focus elsewhere). */
+  skipFocusRestore?: boolean;
 }
 
 export interface CommandPaletteProps {
@@ -79,12 +82,13 @@ export function CommandPalette({
   // Select a command: run the handler, then restore focus. Used by both Enter
   // and click so focus always returns after a command is chosen.
   //
-  // `app.search-notes` focuses the search input itself via `window.api`; in
-  // that case skip focus restoration so the focus move is not cancelled.
+  // Commands with `skipFocusRestore` (for example `app.search-notes`, which
+  // moves focus to the search input itself) skip focus restoration so their
+  // own focus move is not cancelled.
   const handleSelect = useCallback(
     (command: Command) => {
       onSelect(command);
-      if (command.id === 'app.search-notes') {
+      if (command.skipFocusRestore) {
         lastFocusedElementRef.current = null;
         return;
       }
@@ -109,7 +113,12 @@ export function CommandPalette({
       // execute a command. Avoid `preventDefault` so IME candidate selection
       // is not suppressed.
       if ((e.nativeEvent as KeyboardEvent).isComposing) {
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter') {
+        if (
+          e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'Enter' ||
+          e.key === 'Escape'
+        ) {
           return;
         }
       }

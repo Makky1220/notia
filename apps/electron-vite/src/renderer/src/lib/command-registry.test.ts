@@ -40,4 +40,14 @@ describe('buildCommandRegistry', () => {
     const registry = buildCommandRegistry({});
     expect(registry.map((c) => c.id)[0]).toBe('app.new-note');
   });
+
+  it('sets skipFocusRestore for self-focus-moving commands', () => {
+    const registry = buildCommandRegistry({});
+    const searchNotes = registry.find((c) => c.id === 'app.search-notes');
+    expect(searchNotes?.skipFocusRestore).toBe(true);
+    const newNote = registry.find((c) => c.id === 'app.new-note');
+    expect(newNote?.skipFocusRestore).toBeUndefined();
+    const saveNote = registry.find((c) => c.id === 'app.save-note');
+    expect(saveNote?.skipFocusRestore).toBeUndefined();
+  });
 });

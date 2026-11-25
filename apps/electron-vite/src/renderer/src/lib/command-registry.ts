@@ -5,6 +5,9 @@ export interface CommandDefinition {
   label: string;
   description?: string;
   keybinding?: string;
+  /** When true, focus is not restored to the pre-palette element after this
+   *  command is chosen (the command itself moves focus elsewhere). */
+  skipFocusRestore?: boolean;
 }
 
 /** コマンドパレットに表示するコマンド一覧の表示順。 */
@@ -33,6 +36,12 @@ const commandDescriptions: Record<string, string> = {
   'app.view-preview': 'Switch to preview view',
 };
 
+/** Commands that move focus themselves and therefore should not have focus
+ *  restored to the pre-palette element after selection. */
+const commandSkipFocusRestore: Record<string, boolean> = {
+  'app.search-notes': true,
+};
+
 /** keymap カタログと実効ショートカットからコマンドレジストリを構築する。
  *  表示順は `COMMAND_DISPLAY_ORDER` に従う。カタログに存在しない id は
  *  スキップする（`byId.get(id)!` のガードをテストで担保するため）。 */
@@ -50,6 +59,7 @@ export function buildCommandRegistry(
       label: action.label,
       description: commandDescriptions[id],
       keybinding: effectiveKeymap[id] || undefined,
+      skipFocusRestore: commandSkipFocusRestore[id],
     };
   }).filter((def): def is CommandDefinition => def !== null);
 }
