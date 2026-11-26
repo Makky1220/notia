@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button } from '../../ui/Button';
+import { Button } from '@note-app/ui';
 import { type DailyNoteEntry } from '#preload/index.d';
 
 interface Props {

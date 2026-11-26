@@ -15,7 +15,7 @@ import { type EditorView } from '@codemirror/view';
 import { type ViewMode } from '#preload/index.d';
 
 import { wrapSelection } from '#renderer/lib/markdown-commands';
-import { Button } from '../../ui/Button';
+import { Button } from '@note-app/ui';
 
 interface Props {
   editorView: EditorView | undefined;

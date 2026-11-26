@@ -26,9 +26,8 @@ import { displayNoteTitle } from '../../../lib/note-title';
 import { TreeItem as TreeItemView } from '../TreeItem';
 import { TagList } from '../TagList';
 import { TrashList } from '../TrashList';
-import { ContextMenu } from '../../ui/ContextMenu';
+import { ContextMenu, Button } from '@note-app/ui';
 import { DailyCalendar } from '../../calendar/DailyCalendar';
-import { Button } from '../../ui/Button';
 
 /** タグフィルタ結果（`NoteMeta`）を `onSelectNote` の受け口である `TreeItem` に変換する。 */
 function noteMetaToTreeItem(note: NoteMeta): TreeItem {

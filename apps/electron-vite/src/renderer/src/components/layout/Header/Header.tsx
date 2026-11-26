@@ -1,7 +1,7 @@
 import { Menu, Network } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { Button } from '../../ui/Button';
+import { Button } from '@note-app/ui';
 
 interface Props {
   isOpen: boolean;

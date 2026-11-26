@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Plus, Tag as TagIcon, X } from 'lucide-react';
 import { type Tag } from '#preload/index.d';
 
-import { Button } from '../../ui/Button';
-import { ContextMenu } from '../../ui/ContextMenu';
+import { Button, ContextMenu } from '@note-app/ui';
 
 interface Props {
   tags: Tag[];
