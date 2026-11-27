@@ -5,8 +5,7 @@ import { MarkdownEditor } from './components/editor/MarkdownEditor';
 import { GraphView } from './components/graph/GraphView';
 import { NoteSidebar } from './components/layout/NoteSidebar';
 import { SettingsModal } from './components/settings/SettingsModal';
-import { Button } from './components/ui/Button';
-import { CommandPalette, type Command } from './components/ui/CommandPalette';
+import { Button, CommandPalette, type Command } from '@note-app/ui';
 import { TemplateSelector } from './components/ui/TemplateSelector';
 import { buildCommandRegistry } from '#renderer/lib/command-registry';
 import {

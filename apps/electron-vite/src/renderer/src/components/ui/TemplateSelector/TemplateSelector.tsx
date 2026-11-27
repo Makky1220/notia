@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type TemplateMeta } from '#preload/index.d';
-import { Button } from '../Button';
+import { Button } from '@note-app/ui';
 import { BUILTIN_TEMPLATES } from '../../../templates';
 
 export interface TemplateSelectorProps {

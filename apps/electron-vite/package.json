@@ -26,6 +26,7 @@
     "@codemirror/state": "^6.7.1",
     "@codemirror/view": "^6.43.6",
     "@lezer/highlight": "^1.2.3",
+    "@note-app/ui": "workspace:*",
     "@replit/codemirror-vim": "^6.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "conf": "^16.0.0",

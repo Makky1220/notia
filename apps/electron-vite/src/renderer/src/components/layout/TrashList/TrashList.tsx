@@ -2,7 +2,7 @@ import { FileText, RotateCcw, Trash2 } from 'lucide-react';
 import { type TrashedNote } from '#preload/index.d';
 
 import { displayNoteTitle } from '../../../lib/note-title';
-import { Button } from '../../ui/Button';
+import { Button } from '@note-app/ui';
 
 interface Props {
   /** ゴミ箱一覧（`deleted_at` 有り / `purged_at` 無し、新しい順）。 */

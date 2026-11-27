@@ -3,7 +3,7 @@ import { ChevronRight, Check, X, ChevronDown } from 'lucide-react';
 import { type NoteMeta, type TreeItem as TreeItemType } from '#preload/index.d';
 
 import { displayNoteTitle } from '../../../lib/note-title';
-import { Button } from '../../ui/Button';
+import { Button } from '@note-app/ui';
 
 interface Props {
   node: TreeItemType;
