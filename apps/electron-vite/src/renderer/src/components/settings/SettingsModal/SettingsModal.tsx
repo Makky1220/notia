@@ -1,17 +1,17 @@
-import { Check, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Check, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
-import { findMissingFontFamilies } from '#renderer/lib/font-availability';
-import { type FontSettings } from '#renderer/lib/fonts';
-import { getEnabledThemes } from '#renderer/plugins';
+import { findMissingFontFamilies } from "#renderer/lib/font-availability";
+import { type FontSettings } from "#renderer/lib/fonts";
+import { getEnabledThemes } from "#renderer/plugins";
 import {
   DEFAULT_GRAPH_SETTINGS,
   type GraphSettings as GraphSettingsValue,
-} from '#shared/graph-settings';
-import { Button, FontInput } from '@note-app/ui';
-import { GraphSettings } from '../GraphSettings';
-import { KeymapSettings } from '../KeymapSettings';
-import { PluginManager } from '../PluginManager';
+} from "#shared/graph-settings";
+import { Button, FontInput } from "@note-app/ui";
+import { GraphSettings } from "../GraphSettings";
+import { KeymapSettings } from "../KeymapSettings";
+import { PluginManager } from "../PluginManager";
 
 interface Props {
   open: boolean;
@@ -43,8 +43,19 @@ interface Props {
   onChooseVault: () => void;
 }
 
+type SettingsSection = "general" | "appearance" | "editor" | "plugins" | "graph" | "keybindings";
+
 const inputClass =
-  'w-full rounded-md border border-app-border-strong bg-app-surface px-3 py-2 text-sm text-app-text-primary transition-colors outline-none hover:border-app-accent focus:border-app-accent';
+  "w-full rounded-md border border-app-border-strong bg-app-surface px-3 py-2 text-sm text-app-text-primary transition-colors outline-none hover:border-app-accent focus:border-app-accent";
+
+const sections: { id: SettingsSection; label: string }[] = [
+  { id: "general", label: "General" },
+  { id: "appearance", label: "Appearance" },
+  { id: "editor", label: "Editor" },
+  { id: "plugins", label: "Plugins" },
+  { id: "graph", label: "Graph" },
+  { id: "keybindings", label: "Keybindings" },
+];
 
 export const SettingsModal = ({
   open,
@@ -70,8 +81,9 @@ export const SettingsModal = ({
   onChooseVault,
 }: Props) => {
   const [themes, setThemes] = useState(getEnabledThemes);
+  const [activeSection, setActiveSection] = useState<SettingsSection>("general");
   // 透過背景は macOS (vibrancy) と Windows (acrylic) のみ対応。
-  const transparencySupported = platform === 'darwin' || platform === 'win32';
+  const transparencySupported = platform === "darwin" || platform === "win32";
   const uiMissingFamilies = useMemo(
     () => findMissingFontFamilies(fontSettings.ui),
     [fontSettings.ui],
@@ -90,264 +102,270 @@ export const SettingsModal = ({
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black" onClick={onClose}>
       <div
         className="flex h-[92vh] w-[min(1100px,94vw)] flex-col overflow-hidden rounded-xl border border-app-border bg-app-window shadow-[var(--app-shadow-lg)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-app-border px-4 py-3">
-          <h2 className="text-sm font-semibold text-app-text-primary">
-            Settings
-          </h2>
+          <h2 className="text-sm font-semibold text-app-text-primary">Settings</h2>
           <Button variant="icon" size="sm" onClick={onClose} title="Close">
             <X size={16} />
           </Button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4">
-          <p className="mb-3 text-xs font-medium uppercase tracking-wider text-app-text-muted">
-            Vault
-          </p>
-          <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
-            <span
-              className={`min-w-0 flex-1 truncate font-mono text-xs ${
-                vaultPath ? 'text-app-text-primary' : 'text-app-text-muted'
-              }`}
-              title={vaultPath ?? undefined}
-            >
-              {vaultPath ?? 'No folder selected'}
-            </span>
-            <Button variant="secondary" size="lg" onClick={onChooseVault}>
-              Choose folder…
-            </Button>
-          </div>
-          {vaultPath !== null && !gitEnabled && (
-            <div className="mb-3 rounded-md border border-app-border-strong bg-app-surface p-3 text-xs text-app-text-secondary">
-              git was not found on this machine. Notes are still saved as
-              Markdown files, but automatic version snapshots (auto-commit) are
-              disabled.
-            </div>
-          )}
-
-          <p className="mb-3 text-xs font-medium uppercase tracking-wider text-app-text-muted">
-            Theme
-          </p>
-          <div className="grid auto-rows-min grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {themes.map((theme) => {
-              const isSelected = theme.manifest.id === themeId;
-              return (
-                <button
-                  key={theme.manifest.id}
-                  onClick={() => onSelectTheme(theme.manifest.id)}
-                  className={`group flex items-center gap-3 rounded-md border px-2.5 py-1.5 text-left transition-colors ${
-                    isSelected
-                      ? 'border-app-accent bg-app-selection'
-                      : 'border-app-border-strong bg-app-surface hover:border-app-accent'
-                  }`}
-                >
-                  <div className="flex shrink-0 gap-1 rounded border border-app-border-strong p-1">
-                    <span
-                      className="h-5 w-5 rounded-sm"
-                      style={{ backgroundColor: theme.manifest.preview.bg }}
-                    />
-                    <span
-                      className="h-5 w-5 rounded-sm"
-                      style={{
-                        backgroundColor: theme.manifest.preview.surface,
-                      }}
-                    />
-                    <span
-                      className="h-5 w-5 rounded-sm"
-                      style={{
-                        backgroundColor: theme.manifest.preview.accent,
-                      }}
-                    />
-                  </div>
-                  <span className="flex min-w-0 flex-1 items-center justify-between gap-2 text-sm text-app-text-primary">
-                    {theme.manifest.name}
-                    {isSelected && (
-                      <Check size={14} className="shrink-0 text-app-accent" />
-                    )}
+        <div className="flex flex-1 overflow-hidden">
+          <aside className="w-40 shrink-0 border-r border-app-border p-2">
+            {sections.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => setActiveSection(s.id)}
+                className="block w-full rounded-md px-2 py-1.5 text-left text-sm text-app-text-primary hover:bg-app-hover"
+              >
+                {s.label}
+              </button>
+            ))}
+          </aside>
+          <div className="flex-1 overflow-y-auto p-4">
+            {activeSection === "general" && (
+              <div>
+                <p className="mb-3 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+                  Vault
+                </p>
+                <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
+                  <span
+                    className={`min-w-0 flex-1 truncate font-mono text-xs ${
+                      vaultPath ? "text-app-text-primary" : "text-app-text-muted"
+                    }`}
+                    title={vaultPath ?? undefined}
+                  >
+                    {vaultPath ?? "No folder selected"}
                   </span>
-                </button>
-              );
-            })}
+                  <Button variant="secondary" size="lg" onClick={onChooseVault}>
+                    Choose folder…
+                  </Button>
+                </div>
+                {vaultPath !== null && !gitEnabled && (
+                  <div className="mb-3 rounded-md border border-app-border-strong bg-app-surface p-3 text-xs text-app-text-secondary">
+                    git was not found on this machine. Notes are still saved as Markdown files, but
+                    automatic version snapshots (auto-commit) are disabled.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeSection === "appearance" && (
+              <div>
+                <p className="mb-3 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+                  Appearance
+                </p>
+                <div className="grid auto-rows-min grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {themes.map((theme) => {
+                    const isSelected = theme.manifest.id === themeId;
+                    return (
+                      <button
+                        key={theme.manifest.id}
+                        onClick={() => onSelectTheme(theme.manifest.id)}
+                        className={`group flex items-center gap-3 rounded-md border px-2.5 py-1.5 text-left transition-colors ${
+                          isSelected
+                            ? "border-app-accent bg-app-selection"
+                            : "border-app-border-strong bg-app-surface hover:border-app-accent"
+                        }`}
+                      >
+                        <div className="flex shrink-0 gap-1 rounded border border-app-border-strong p-1">
+                          <span
+                            className="h-5 w-5 rounded-sm"
+                            style={{ backgroundColor: theme.manifest.preview.bg }}
+                          />
+                          <span
+                            className="h-5 w-5 rounded-sm"
+                            style={{
+                              backgroundColor: theme.manifest.preview.surface,
+                            }}
+                          />
+                          <span
+                            className="h-5 w-5 rounded-sm"
+                            style={{
+                              backgroundColor: theme.manifest.preview.accent,
+                            }}
+                          />
+                        </div>
+                        <span className="flex min-w-0 flex-1 items-center justify-between gap-2 text-sm text-app-text-primary">
+                          {theme.manifest.name}
+                          {isSelected && <Check size={14} className="shrink-0 text-app-accent" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  <div className="min-w-0">
+                    <p className="text-sm text-app-text-primary">Transparent background</p>
+                    <p className="mt-0.5 text-xs text-app-text-muted">
+                      {transparencySupported
+                        ? "Blur the desktop behind the window (macOS vibrancy / Windows acrylic)."
+                        : "Not supported on this platform."}
+                    </p>
+                  </div>
+                  <label
+                    className={`flex shrink-0 items-center gap-1.5 ${
+                      transparencySupported ? "cursor-pointer" : "cursor-not-allowed opacity-50"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label="Transparent background"
+                      checked={transparentBackground}
+                      disabled={!transparencySupported}
+                      onChange={(e) => onChangeTransparentBackground(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-app-accent"
+                    />
+                    <span className="text-xs text-app-text-secondary">Enabled</span>
+                  </label>
+                </div>
+                <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+                  Font
+                </p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-medium text-app-text-secondary">UI Font</label>
+                    <FontInput
+                      value={fontSettings.ui}
+                      placeholder={'"Hiragino Sans", "Yu Gothic", sans-serif'}
+                      missingFamilies={uiMissingFamilies}
+                      onChange={(ui) => onChangeFontSettings({ ...fontSettings, ui })}
+                    />
+                    <span
+                      className="text-sm text-app-text-primary"
+                      style={{ fontFamily: "var(--app-font-ui)" }}
+                    >
+                      Aa あア亜
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-medium text-app-text-secondary">
+                      Editor / Preview Font
+                    </label>
+                    <FontInput
+                      value={fontSettings.editor}
+                      placeholder={'"SF Mono", Menlo, monospace'}
+                      missingFamilies={editorMissingFamilies}
+                      onChange={(editor) => onChangeFontSettings({ ...fontSettings, editor })}
+                    />
+                    <span
+                      className="text-sm text-app-text-primary"
+                      style={{ fontFamily: "var(--app-font-editor)" }}
+                    >
+                      Aa あア亜 0123
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-medium text-app-text-secondary">
+                      Editor / Preview Font Size (px)
+                    </label>
+                    <input
+                      type="number"
+                      min={6}
+                      max={120}
+                      value={fontSettings.size}
+                      onChange={(e) => {
+                        const size = e.target.valueAsNumber;
+                        if (Number.isFinite(size)) {
+                          onChangeFontSettings({
+                            ...fontSettings,
+                            size,
+                          });
+                        }
+                      }}
+                      className={inputClass}
+                    />
+                    <span className="text-sm text-app-text-primary">{fontSettings.size}px</span>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-app-text-muted">
+                  Enter any font name or a comma-separated font family stack (e.g. {'"'}JetBrains
+                  Mono
+                  {'"'}, {'"'}Hiragino Sans{'"'}, monospace). Missing fonts automatically fall back
+                  to the next available family and are flagged below each field. The editor font and
+                  size apply to both the editor pane and the markdown preview, including code
+                  blocks.
+                </p>
+              </div>
+            )}
+
+            {activeSection === "editor" && (
+              <div>
+                <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+                  Editor
+                </p>
+                <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm text-app-text-primary">Live preview</p>
+                    <p className="mt-0.5 text-xs text-app-text-muted">
+                      Style Markdown inline while editing. The line with the cursor keeps its raw
+                      syntax.
+                    </p>
+                  </div>
+                  <label className="flex shrink-0 cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      aria-label="Live preview"
+                      checked={livePreview}
+                      onChange={(e) => onChangeLivePreview(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-app-accent"
+                    />
+                    <span className="text-xs text-app-text-secondary">Enabled</span>
+                  </label>
+                </div>
+                <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm text-app-text-primary">Vim mode</p>
+                    <p className="mt-0.5 text-xs text-app-text-muted">
+                      Enable Vim keybindings for modal editing.
+                    </p>
+                  </div>
+                  <label className="flex shrink-0 cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      aria-label="Vim mode"
+                      checked={vimMode}
+                      onChange={(e) => onChangeVimMode(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-app-accent"
+                    />
+                    <span className="text-xs text-app-text-secondary">Enabled</span>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {activeSection === "plugins" && (
+              <PluginManager
+                activeThemeId={themeId}
+                onPluginsChanged={() => setThemes(getEnabledThemes())}
+              />
+            )}
+
+            {activeSection === "graph" && (
+              <div>
+                <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+                  Graph
+                </p>
+                <GraphSettings value={graphSettings} onChange={onChangeGraphSettings} />
+              </div>
+            )}
+
+            {activeSection === "keybindings" && (
+              <div>
+                <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
+                  Keybindings
+                </p>
+                <KeymapSettings
+                  overrides={keymapOverrides}
+                  onChange={onChangeKeymap}
+                  onCaptureChange={onKeymapCaptureChange}
+                />
+              </div>
+            )}
           </div>
-
-          <PluginManager
-            activeThemeId={themeId}
-            onPluginsChanged={() => setThemes(getEnabledThemes())}
-          />
-
-          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
-            Appearance
-          </p>
-          <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
-            <div className="min-w-0">
-              <p className="text-sm text-app-text-primary">
-                Transparent background
-              </p>
-              <p className="mt-0.5 text-xs text-app-text-muted">
-                {transparencySupported
-                  ? 'Blur the desktop behind the window (macOS vibrancy / Windows acrylic).'
-                  : 'Not supported on this platform.'}
-              </p>
-            </div>
-            <label
-              className={`flex shrink-0 items-center gap-1.5 ${
-                transparencySupported
-                  ? 'cursor-pointer'
-                  : 'cursor-not-allowed opacity-50'
-              }`}
-            >
-              <input
-                type="checkbox"
-                aria-label="Transparent background"
-                checked={transparentBackground}
-                disabled={!transparencySupported}
-                onChange={(e) =>
-                  onChangeTransparentBackground(e.target.checked)
-                }
-                className="h-3.5 w-3.5 accent-app-accent"
-              />
-              <span className="text-xs text-app-text-secondary">Enabled</span>
-            </label>
-          </div>
-
-          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
-            Editor
-          </p>
-          <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
-            <div className="min-w-0">
-              <p className="text-sm text-app-text-primary">Live preview</p>
-              <p className="mt-0.5 text-xs text-app-text-muted">
-                Style Markdown inline while editing. The line with the cursor
-                keeps its raw syntax.
-              </p>
-            </div>
-            <label className="flex shrink-0 cursor-pointer items-center gap-1.5">
-              <input
-                type="checkbox"
-                aria-label="Live preview"
-                checked={livePreview}
-                onChange={(e) => onChangeLivePreview(e.target.checked)}
-                className="h-3.5 w-3.5 accent-app-accent"
-              />
-              <span className="text-xs text-app-text-secondary">Enabled</span>
-            </label>
-          </div>
-          <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
-            <div className="min-w-0">
-              <p className="text-sm text-app-text-primary">Vim mode</p>
-              <p className="mt-0.5 text-xs text-app-text-muted">
-                Enable Vim keybindings for modal editing.
-              </p>
-            </div>
-            <label className="flex shrink-0 cursor-pointer items-center gap-1.5">
-              <input
-                type="checkbox"
-                aria-label="Vim mode"
-                checked={vimMode}
-                onChange={(e) => onChangeVimMode(e.target.checked)}
-                className="h-3.5 w-3.5 accent-app-accent"
-              />
-              <span className="text-xs text-app-text-secondary">Enabled</span>
-            </label>
-          </div>
-
-          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
-            Graph
-          </p>
-          <GraphSettings
-            value={graphSettings}
-            onChange={onChangeGraphSettings}
-          />
-
-          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
-            Font
-          </p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-medium text-app-text-secondary">
-                UI Font
-              </label>
-              <FontInput
-                value={fontSettings.ui}
-                placeholder={'"Hiragino Sans", "Yu Gothic", sans-serif'}
-                missingFamilies={uiMissingFamilies}
-                onChange={(ui) => onChangeFontSettings({ ...fontSettings, ui })}
-              />
-              <span
-                className="text-sm text-app-text-primary"
-                style={{ fontFamily: 'var(--app-font-ui)' }}
-              >
-                Aa あア亜
-              </span>
-            </div>
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-medium text-app-text-secondary">
-                Editor / Preview Font
-              </label>
-              <FontInput
-                value={fontSettings.editor}
-                placeholder={'"SF Mono", Menlo, monospace'}
-                missingFamilies={editorMissingFamilies}
-                onChange={(editor) =>
-                  onChangeFontSettings({ ...fontSettings, editor })
-                }
-              />
-              <span
-                className="text-sm text-app-text-primary"
-                style={{ fontFamily: 'var(--app-font-editor)' }}
-              >
-                Aa あア亜 0123
-              </span>
-            </div>
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-medium text-app-text-secondary">
-                Editor / Preview Font Size (px)
-              </label>
-              <input
-                type="number"
-                min={6}
-                max={120}
-                value={fontSettings.size}
-                onChange={(e) => {
-                  const size = e.target.valueAsNumber;
-                  if (Number.isFinite(size)) {
-                    onChangeFontSettings({
-                      ...fontSettings,
-                      size,
-                    });
-                  }
-                }}
-                className={inputClass}
-              />
-              <span className="text-sm text-app-text-primary">
-                {fontSettings.size}px
-              </span>
-            </div>
-          </div>
-          <p className="mt-3 text-xs text-app-text-muted">
-            Enter any font name or a comma-separated font family stack (e.g.{' '}
-            {'"'}JetBrains Mono{'"'}, {'"'}Hiragino Sans{'"'}, monospace).
-            Missing fonts automatically fall back to the next available family
-            and are flagged below each field. The editor font and size apply to
-            both the editor pane and the markdown preview, including code
-            blocks.
-          </p>
-
-          <p className="mb-3 mt-8 text-xs font-medium uppercase tracking-wider text-app-text-muted">
-            Keybindings
-          </p>
-          <KeymapSettings
-            overrides={keymapOverrides}
-            onChange={onChangeKeymap}
-            onCaptureChange={onKeymapCaptureChange}
-          />
         </div>
       </div>
     </div>
