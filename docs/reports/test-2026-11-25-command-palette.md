@@ -8,12 +8,12 @@
 
 ## Test execution
 
-| Suite / Command | Tests | Passed | Failed | Skipped | Duration |
-| --------------- | ----- | ------ | ------ | ------- | -------- |
-| `vp test run --project unit` | 524 | 524 | 0 | 0 | ~4s |
-| `command-registry.test.ts` | 4 | 4 | 0 | 0 | <1s |
-| `CommandPalette.test.ts` (filterCommands + moveSelection) | 9 | 9 | 0 | 0 | <1s |
-| `keymap-catalog.test.ts` | 5 | 5 | 0 | 0 | <1s |
+| Suite / Command                                           | Tests | Passed | Failed | Skipped | Duration |
+| --------------------------------------------------------- | ----- | ------ | ------ | ------- | -------- |
+| `vp test run --project unit`                              | 524   | 524    | 0      | 0       | ~4s      |
+| `command-registry.test.ts`                                | 4     | 4      | 0      | 0       | <1s      |
+| `CommandPalette.test.ts` (filterCommands + moveSelection) | 9     | 9      | 0      | 0       | <1s      |
+| `keymap-catalog.test.ts`                                  | 5     | 5      | 0      | 0       | <1s      |
 
 ## Coverage
 
@@ -24,17 +24,17 @@
 
 ## Failure analysis
 
-| Test | Error | Root cause | Proposed fix |
-| ---- | ----- | ---------- | ------------ |
-| (none) | — | — | — |
+| Test   | Error | Root cause | Proposed fix |
+| ------ | ----- | ---------- | ------------ |
+| (none) | —     | —          | —            |
 
 ## Regression checks
 
-| Previously broken behavior | Status | Evidence |
-| -------------------------- | ------ | ---------- |
+| Previously broken behavior                                      | Status     | Evidence                                                     |
+| --------------------------------------------------------------- | ---------- | ------------------------------------------------------------ |
 | Existing keymap actions (`app.new-note`, `app.save-note`, etc.) | Unaffected | keymap-catalog.test.ts unique-id + default-combo checks pass |
-| TemplateSelector / ContextMenu / search-notes | Unaffected | Full unit suite 524/524 pass |
-| `app.new-note` keymap vs palette parity | Fixed | Both now open the template selector via `handleCreateNote()` |
+| TemplateSelector / ContextMenu / search-notes                   | Unaffected | Full unit suite 524/524 pass                                 |
+| `app.new-note` keymap vs palette parity                         | Fixed      | Both now open the template selector via `handleCreateNote()` |
 
 ## Test gaps
 

@@ -1,15 +1,9 @@
 {
-  "extends": [
-    "config:base"
-  ],
+  "extends": ["config:base"],
   "dependencyDashboard": false,
   "requiredStatusChecks": null,
-  "schedule": [
-    "after 6pm and before 7pm every day"
-  ],
-  "automergeSchedule": [
-    "after 6pm and before 7pm every day"
-  ],
+  "schedule": ["after 6pm and before 7pm every day"],
+  "automergeSchedule": ["after 6pm and before 7pm every day"],
   "major": {
     "enabled": false
   },

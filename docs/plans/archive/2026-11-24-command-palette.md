@@ -56,11 +56,11 @@ Add a command palette to the note app so users can discover and run app commands
 
 ### Keyboard shortcut to open the palette: `mod+p` (Cmd+P / Ctrl+P)
 
-| Option | Shortcut | Pros | Cons |
-|--------|----------|------|------|
-| A (Chosen) | `mod+p` (Cmd+P / Ctrl+P) | Classic "go to anything"/command palette shortcut; free in keymap catalog; familiar | None significant |
-| B | `mod+shift+p` (Cmd+Shift+P / Ctrl+Shift+P) | VS Code command palette convention; free in catalog | Slightly less universal than `mod+p` |
-| C | `mod+k` (Cmd+K / Ctrl+K) | Very common for command palettes | **CONFLICTS** with `editor.insert-link` (`mod+k`); reassigning is a breaking change |
+| Option     | Shortcut                                   | Pros                                                                                | Cons                                                                                |
+| ---------- | ------------------------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| A (Chosen) | `mod+p` (Cmd+P / Ctrl+P)                   | Classic "go to anything"/command palette shortcut; free in keymap catalog; familiar | None significant                                                                    |
+| B          | `mod+shift+p` (Cmd+Shift+P / Ctrl+Shift+P) | VS Code command palette convention; free in catalog                                 | Slightly less universal than `mod+p`                                                |
+| C          | `mod+k` (Cmd+K / Ctrl+K)                   | Very common for command palettes                                                    | **CONFLICTS** with `editor.insert-link` (`mod+k`); reassigning is a breaking change |
 
 **Decision: Option A (`mod+p`).** User selected `mod+p`. `defaultCombo: 'mod+p'` added to `keymap-catalog.ts` for `app.command-palette`.
 
@@ -110,11 +110,11 @@ Add a command palette to the note app so users can discover and run app commands
 
 ## Risks and mitigations
 
-| Risk | Likelihood | Impact | Mitigation |
-|------|-----------|--------|------------|
-| Shortcut conflicts with existing binding | Low | High | Verify against `KEYMAP_ACTIONS` before finalizing; chosen shortcut must be free |
-| Command handler runs when preconditions unmet (e.g., save with no active note) | Medium | Medium | Handlers guard internally (no-op or early return); flash status on failure |
-| Palette traps focus / blocks app when open | Low | Medium | Escape closes; click-outside not required for modal; restore focus after close |
+| Risk                                                                           | Likelihood | Impact | Mitigation                                                                      |
+| ------------------------------------------------------------------------------ | ---------- | ------ | ------------------------------------------------------------------------------- |
+| Shortcut conflicts with existing binding                                       | Low        | High   | Verify against `KEYMAP_ACTIONS` before finalizing; chosen shortcut must be free |
+| Command handler runs when preconditions unmet (e.g., save with no active note) | Medium     | Medium | Handlers guard internally (no-op or early return); flash status on failure      |
+| Palette traps focus / blocks app when open                                     | Low        | Medium | Escape closes; click-outside not required for modal; restore focus after close  |
 
 ## Rollout or rollback notes
 

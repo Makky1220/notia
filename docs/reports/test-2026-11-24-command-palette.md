@@ -8,11 +8,11 @@
 
 ## Test execution
 
-| Suite / Command | Tests | Passed | Failed | Skipped | Duration |
-| --------------- | ----- | ------ | ------ | ------- | -------- |
-| `vp test run --project unit` | 520 | 520 | 0 | 0 | ~4s |
-| `CommandPalette.test.ts` (filterCommands + moveSelection) | 9 | 9 | 0 | 0 | <1s |
-| `keymap-catalog.test.ts` (updated to 19 actions) | 5 | 5 | 0 | 0 | <1s |
+| Suite / Command                                           | Tests | Passed | Failed | Skipped | Duration |
+| --------------------------------------------------------- | ----- | ------ | ------ | ------- | -------- |
+| `vp test run --project unit`                              | 520   | 520    | 0      | 0       | ~4s      |
+| `CommandPalette.test.ts` (filterCommands + moveSelection) | 9     | 9      | 0      | 0       | <1s      |
+| `keymap-catalog.test.ts` (updated to 19 actions)          | 5     | 5      | 0      | 0       | <1s      |
 
 ## Coverage
 
@@ -23,16 +23,16 @@
 
 ## Failure analysis
 
-| Test | Error | Root cause | Proposed fix |
-| ---- | ----- | ---------- | ------------ |
-| (none) | — | — | — |
+| Test   | Error | Root cause | Proposed fix |
+| ------ | ----- | ---------- | ------------ |
+| (none) | —     | —          | —            |
 
 ## Regression checks
 
-| Previously broken behavior | Status | Evidence |
-| -------------------------- | ------ | ---------- |
+| Previously broken behavior                                      | Status     | Evidence                                                     |
+| --------------------------------------------------------------- | ---------- | ------------------------------------------------------------ |
 | Existing keymap actions (`app.new-note`, `app.save-note`, etc.) | Unaffected | keymap-catalog.test.ts unique-id + default-combo checks pass |
-| TemplateSelector / ContextMenu / search-notes | Unaffected | Full unit suite 520/520 pass |
+| TemplateSelector / ContextMenu / search-notes                   | Unaffected | Full unit suite 520/520 pass                                 |
 
 ## Test gaps
 

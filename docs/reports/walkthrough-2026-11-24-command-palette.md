@@ -9,24 +9,28 @@
 Added a searchable, keyboard-navigable command palette to the note app, opened with the global shortcut `mod+p` (Cmd+P / Ctrl+P). The palette lists app commands with labels, descriptions, and keybindings; filters as the user types; and executes the selected command on Enter (Escape closes).
 
 New files:
+
 - `apps/electron-vite/src/renderer/src/components/ui/CommandPalette/CommandPalette.tsx` — modal dialog (role="dialog", aria-modal), search input, command list, keyboard navigation (ArrowUp/Down/Enter/Escape), focus management.
 - `apps/electron-vite/src/renderer/src/components/ui/CommandPalette/command-palette.ts` — pure helpers: `filterCommands` (substring match on label/description/keybinding, case-insensitive), `moveSelection` (clamped up/down navigation).
 - `apps/electron-vite/src/renderer/src/components/ui/CommandPalette/index.ts` — barrel export.
 - `apps/electron-vite/src/renderer/src/components/ui/CommandPalette/CommandPalette.test.ts` — unit tests for `filterCommands` and `moveSelection` (9 tests).
 
 Modified files:
+
 - `apps/electron-vite/src/shared/keymap/keymap-catalog.ts` — added `app.command-palette` action (`scope: 'app'`, `defaultCombo: 'mod+p'`).
 - `apps/electron-vite/src/shared/keymap/keymap-catalog.test.ts` — updated action count 18 → 19; added palette action assertions.
 - `apps/electron-vite/src/renderer/src/App.tsx` — `isCommandPaletteOpen` state; `app.command-palette` keymap handler toggles state; `commands` memo (registry of 9 commands reusing existing handlers + effective keybindings); `handleCommandSelect` dispatches to existing handlers (`createNote`, `saveNote`, `openSettings`, `search-notes`, `toggle-sidebar`, view modes); renders `<CommandPalette>`.
 - `docs/plans/active/2026-11-24-command-palette.md` — plan translated to English; ACs marked complete.
 
 Reports (new):
+
 - `docs/reports/self-review-2026-11-24-command-palette.md`
 - `docs/reports/verify-2026-11-24-command-palette.md`
 - `docs/reports/test-2026-11-24-command-palette.md`
 - `docs/reports/walkthrough-2026-11-24-command-palette.md` (this file)
 
 Evidence:
+
 - `docs/evidence/verify-2026-11-24-094430.log` — `run-verify.sh` all verifiers passed.
 
 ## Key files to read first

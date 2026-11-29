@@ -7,13 +7,13 @@
 
 ## Deterministic checks run
 
-| Command | Result | Notes |
-| ------- | ------ | ----- |
-| `pnpm run lint` (targeted files) | Pass | Exit 0; only pre-existing `react(set-state-in-effect)` warnings, no errors |
-| `pnpm run typecheck` (web) | Pass | `tsc --noEmit -p tsconfig.web.json` exit 0 |
-| `pnpm run format:check` | Pass | All matched files use correct format |
-| `pnpm run test` (unit project) | Pass | 37 test files, 524 tests, 0 failed |
-| `./scripts/run-verify.sh` | Pass | "All verifiers passed." Evidence: `docs/evidence/verify-2026-11-25-105050.log` |
+| Command                          | Result | Notes                                                                          |
+| -------------------------------- | ------ | ------------------------------------------------------------------------------ |
+| `pnpm run lint` (targeted files) | Pass   | Exit 0; only pre-existing `react(set-state-in-effect)` warnings, no errors     |
+| `pnpm run typecheck` (web)       | Pass   | `tsc --noEmit -p tsconfig.web.json` exit 0                                     |
+| `pnpm run format:check`          | Pass   | All matched files use correct format                                           |
+| `pnpm run test` (unit project)   | Pass   | 37 test files, 524 tests, 0 failed                                             |
+| `./scripts/run-verify.sh`        | Pass   | "All verifiers passed." Evidence: `docs/evidence/verify-2026-11-25-105050.log` |
 
 ## Observational checks
 

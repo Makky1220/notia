@@ -15,9 +15,9 @@
 
 ## Findings
 
-| Severity | Area | Finding | Evidence | Recommendation |
-| -------- | ---- | ------- | -------- | -------------- |
-| (none) | — | No CRITICAL findings. Lint reports only pre-existing `react(set-state-in-effect)` warnings consistent with existing `TemplateSelector` / `App.tsx` patterns. | lint output | None |
+| Severity | Area | Finding                                                                                                                                                      | Evidence    | Recommendation |
+| -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- | -------------- |
+| (none)   | —    | No CRITICAL findings. Lint reports only pre-existing `react(set-state-in-effect)` warnings consistent with existing `TemplateSelector` / `App.tsx` patterns. | lint output | None           |
 
 ## Positive notes
 

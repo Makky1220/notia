@@ -401,7 +401,8 @@ function createWindow(): void {
   // 設定ウィンドウを開く。重複して開かないよう既存ウィンドウがあればフォーカスする。
   ipcMain.handle('open-settings-window', async () => {
     const existing = BrowserWindow.getAllWindows().find(
-      (w) => !w.isDestroyed() && w.webContents.getURL().includes('settings.html'),
+      (w) =>
+        !w.isDestroyed() && w.webContents.getURL().includes('settings.html'),
     );
     if (existing) {
       existing.focus();
@@ -445,7 +446,9 @@ function createSettingsWindow(): void {
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    settingsWindow.loadURL(new URL('settings.html', process.env['ELECTRON_RENDERER_URL']).href);
+    settingsWindow.loadURL(
+      new URL('settings.html', process.env['ELECTRON_RENDERER_URL']).href,
+    );
   } else {
     settingsWindow.loadFile(join(__dirname, '../renderer/settings.html'));
   }
