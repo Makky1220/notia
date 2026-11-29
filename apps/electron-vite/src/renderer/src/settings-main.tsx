@@ -7,11 +7,7 @@ import {
   DEFAULT_FONT_SETTINGS,
   type FontSettings,
 } from './lib/fonts';
-import {
-  applyPluginStyles,
-  applyTheme,
-  DEFAULT_THEME_ID,
-} from './plugins';
+import { applyPluginStyles, applyTheme, DEFAULT_THEME_ID } from './plugins';
 import { type GraphSettings } from '#shared/graph-settings';
 
 applyPluginStyles();
@@ -119,7 +115,9 @@ function SettingsWindow() {
         if (res) {
           void window.api.updateSettings({ vault: { path: res.path } });
           setState((st) =>
-            st ? { ...st, vaultPath: res.path, gitEnabled: res.gitEnabled } : st,
+            st
+              ? { ...st, vaultPath: res.path, gitEnabled: res.gitEnabled }
+              : st,
           );
         }
       }}

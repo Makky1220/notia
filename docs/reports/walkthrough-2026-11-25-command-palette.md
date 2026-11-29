@@ -17,6 +17,7 @@ Re-review fixes applied (PR #69 re-review comments, submitted 2026-11-25):
 5. **`buildCommandRegistry` comment/implementation aligned:** Ids missing from the keymap catalog are now skipped instead of using `byId.get(id)!`.
 
 New files:
+
 - `apps/electron-vite/src/renderer/src/components/ui/CommandPalette/CommandPalette.tsx` — modal dialog with IME suppression, focus restore, focus trap.
 - `apps/electron-vite/src/renderer/src/components/ui/CommandPalette/command-palette.ts` — pure helpers: `filterCommands`, `moveSelection`.
 - `apps/electron-vite/src/renderer/src/components/ui/CommandPalette/index.ts` — barrel export.
@@ -26,18 +27,21 @@ New files:
 - `apps/electron-vite/src/renderer/src/lib/command-registry.test.ts` — unit tests for `buildCommandRegistry`.
 
 Modified files:
+
 - `apps/electron-vite/src/shared/keymap/keymap-catalog.ts` — added `app.command-palette` action (`scope: 'app'`, `defaultCombo: 'mod+p'`).
 - `apps/electron-vite/src/shared/keymap/keymap-catalog.test.ts` — updated action count 18 → 19.
 - `apps/electron-vite/src/renderer/src/App.tsx` — `app.command-palette` keymap handler; `commands` from `buildCommandRegistry`; `handleCommandSelect` with try/catch + `flashStatus`; `app.new-note` parity with keymap.
 - `docs/plans/archive/2026-11-24-command-palette.md` — plan (archived).
 
 Reports (new):
+
 - `docs/reports/self-review-2026-11-25-command-palette.md`
 - `docs/reports/verify-2026-11-25-command-palette.md`
 - `docs/reports/test-2026-11-25-command-palette.md`
 - `docs/reports/walkthrough-2026-11-25-command-palette.md` (this file)
 
 Evidence:
+
 - `docs/evidence/verify-2026-11-25-103820.log` — `run-verify.sh` all verifiers passed.
 
 ## Key files to read first

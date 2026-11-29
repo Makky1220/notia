@@ -1,0 +1,7 @@
+name = "note-app-download"
+compatibility_date = "2026-11-29"
+
+pages_build_output_dir = "dist"
+
+[observability]
+enabled = true
