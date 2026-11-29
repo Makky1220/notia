@@ -8,6 +8,7 @@ publicHoistPattern:
 allowBuilds:
   electron-winstaller: true
   esbuild: true
+  workerd: true
 minimumReleaseAgeExclude:
   - electron-vite@6.0.0
 catalog:
