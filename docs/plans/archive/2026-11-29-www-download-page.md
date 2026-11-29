@@ -1,9 +1,11 @@
 # Plan: Note App Download Page (`apps/www`)
 
 ## Objective
+
 Build a download page for the Electron-based Markdown note app at `apps/www`, deployed to Cloudflare Pages. The page is in English and serves as the marketing/download landing page. It also integrates `void` (void-zero Cloudflare library) as the foundation for a future plugin marketplace.
 
 ## Background
+
 - `apps/www` exists as a minimal Vite + React 19 + TypeScript scaffold (only "Hello" rendered).
 - `@note-app/ui` package provides shared UI components (`Button`, `CommandPalette`, `ContextMenu`, `FontInput`).
 - Desktop app (`apps/electron-vite`) uses Tailwind CSS v4 with `--app-*` theme tokens defined in `index.css` and exposed via `@theme`.
@@ -11,6 +13,7 @@ Build a download page for the Electron-based Markdown note app at `apps/www`, de
 - `void` (v1.12.2) is available on npm and exports Cloudflare-oriented runtimes (`./ai`, `./db`, `./kv`, `./ws`, `./env`).
 
 ## Scope (in this iteration)
+
 1. Add `tailwindcss` + `@tailwindcss/vite` (v4, matching desktop app) to `apps/www`.
 2. Add `void` dependency to `apps/www` for future plugin marketplace.
 3. Create `wrangler.toml` for Cloudflare Pages deployment.
@@ -28,12 +31,14 @@ Build a download page for the Electron-based Markdown note app at `apps/www`, de
 9. Commit with Conventional Commits format: `feat(www): add download page with Cloudflare Pages config and void integration`.
 
 ## Out of scope (future)
+
 - Actual plugin marketplace implementation (void runtime wiring).
 - Actual installer binaries / auto-update.
 - i18n beyond English.
 - Blog / documentation sections beyond FAQ.
 
 ## Acceptance criteria
+
 - `pnpm run dev:www` starts the dev server and shows the download page.
 - `pnpm run build:www` produces a static build suitable for Cloudflare Pages.
 - `wrangler.toml` is present and valid for Cloudflare Pages.
@@ -43,6 +48,7 @@ Build a download page for the Electron-based Markdown note app at `apps/www`, de
 - Typecheck, lint, format, and tests pass.
 
 ## Files to create/modify
+
 - `apps/www/package.json` — add `tailwindcss`, `@tailwindcss/vite`, `void` deps.
 - `apps/www/vite.config.ts` — add Tailwind plugin.
 - `apps/www/src/index.css` — `@import 'tailwindcss'` + `@theme` block with `--app-*` tokens.

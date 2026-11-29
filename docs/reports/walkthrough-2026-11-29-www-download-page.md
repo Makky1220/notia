@@ -7,7 +7,9 @@ This PR adds a download landing page for the Note App desktop application at `ap
 ## Changed files
 
 ### `apps/www/src/App.tsx` (new content, ~380 lines)
+
 Replaces the "Hello" scaffold with the full download page containing six sections:
+
 - **Hero**: tagline, description, macOS/Windows/Linux download buttons, screenshot placeholder
 - **Features**: local-first, FTS5 search, wiki-link graph, Markdown editor, Git autosave, private/secure
 - **Download**: version table with checksums and per-OS download buttons
@@ -16,45 +18,59 @@ Replaces the "Hello" scaffold with the full download page containing six section
 - **Footer**: GitHub, docs, license, privacy policy links
 
 ### `apps/www/src/index.css` (new, 121 lines)
+
 Tailwind CSS v4 import + `--app-*` theme tokens synced with the desktop Electron app (`apps/electron-vite/src/renderer/src/index.css`). Exposes `bg-app-*`, `text-app-*`, `border-app-*`, `ring-app-*` utilities via `@theme`.
 
 ### `apps/www/vite.config.ts` (modified)
+
 Added `@tailwindcss/vite` plugin to the Vite plugin list.
 
 ### `apps/www/package.json` (modified)
+
 Added dependencies: `tailwindcss`, `@tailwindcss/vite`, `lucide-react`, `void`. Added devDependencies: `@testing-library/jest-dom`, `@testing-library/react`, `jsdom`, `vitest`. Added `test` script.
 
 ### `apps/www/vitest.config.ts` (new)
+
 Vitest config with jsdom environment, globals, and setupFiles.
 
 ### `apps/www/src/App.test.tsx` (new, 6 tests)
+
 Smoke tests rendering the App component: page heading, download buttons for all platforms, features section, download table, plugins marketplace placeholder, FAQ section.
 
 ### `apps/www/src/setupTests.ts` (new)
+
 Imports `@testing-library/jest-dom` for DOM matchers.
 
 ### `apps/www/wrangler.toml` (new)
+
 Cloudflare Pages configuration: `name = "note-app-download"`, `pages_build_output_dir = "dist"`.
 
 ### `pnpm-workspace.yaml` (modified)
+
 Added `workerd: true` to `allowBuilds` (required by `void` package's native dependency).
 
 ### `docs/plans/active/2026-11-29-www-download-page.md` (new)
+
 Plan file for this work.
 
 ### `docs/reports/self-review-2026-11-29-www-download-page.md` (new)
+
 Self-review report: 0 CRITICAL, 0 High, 0 Medium, 3 Low findings. Merge recommended.
 
 ### `docs/reports/verify-2026-11-29-www-download-page.md` (new)
+
 Verify report: all acceptance criteria met or partially met. Static analysis passed.
 
 ### `docs/reports/test-2026-11-29-www-download-page.md` (new)
+
 Test report: 6/6 tests passed.
 
 ### `docs/evidence/verify-2026-11-29-072821.log` (new)
+
 Raw static verification output.
 
 ### `docs/evidence/test-2026-11-29-www-download-page.log` (new)
+
 Raw test execution output.
 
 ## Design decisions
@@ -69,14 +85,14 @@ Raw test execution output.
 
 ## Verification summary
 
-| Check | Result |
-|-------|--------|
-| `tsc --noEmit` (www) | Pass |
-| `vp -C apps/www run lint` | Pass (no www warnings) |
-| `vp fmt --check` | Pass |
-| `vp -C apps/www run build` | Pass (static output in `dist/`) |
-| `pnpm run test:www` (vitest) | 6/6 passed |
-| Dev server startup | Pass (localhost:5174) |
+| Check                        | Result                          |
+| ---------------------------- | ------------------------------- |
+| `tsc --noEmit` (www)         | Pass                            |
+| `vp -C apps/www run lint`    | Pass (no www warnings)          |
+| `vp fmt --check`             | Pass                            |
+| `vp -C apps/www run build`   | Pass (static output in `dist/`) |
+| `pnpm run test:www` (vitest) | 6/6 passed                      |
+| Dev server startup           | Pass (localhost:5174)           |
 
 ## Remaining items
 

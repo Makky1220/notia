@@ -8,9 +8,9 @@
 
 ## Test execution
 
-| Suite / Command | Tests | Passed | Failed | Skipped | Duration |
-| --------------- | ----- | ------ | ------ | ------- | -------- |
-| `pnpm run test:www` (vitest) | 6 | 6 | 0 | 0 | 337ms |
+| Suite / Command              | Tests | Passed | Failed | Skipped | Duration |
+| ---------------------------- | ----- | ------ | ------ | ------- | -------- |
+| `pnpm run test:www` (vitest) | 6     | 6      | 0      | 0       | 337ms    |
 
 ## Coverage
 
@@ -23,13 +23,13 @@
 
 | Test | Error | Root cause | Proposed fix |
 | ---- | ----- | ---------- | ------------ |
-| None | — | — | — |
+| None | —     | —          | —            |
 
 ## Regression checks
 
 | Previously broken behavior | Status | Evidence |
 | -------------------------- | ------ | -------- |
-| N/A (new package) | — | — |
+| N/A (new package)          | —      | —        |
 
 ## Test gaps
 

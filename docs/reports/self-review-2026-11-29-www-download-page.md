@@ -18,12 +18,12 @@
 <!-- Area recommended values: naming, readability, unnecessary-change, typo,
      null-safety, debug-code, secrets, exception-handling, security, maintainability -->
 
-| Severity | Area | Finding | Evidence | Recommendation |
-| -------- | ---- | ------- | -------- | -------------- |
-| Low | maintainability | `App.tsx` is a single ~380-line component containing all six page sections | `apps/www/src/App.tsx` lines 128–381 | Consider splitting into per-section components (Hero, Features, Download, Marketplace, FAQ, Footer) if the page grows further |
-| Low | readability | `key={idx}` used in `.map()` for `features`, `downloads`, `faqs` static lists | `apps/www/src/App.tsx` lines 184, 240, 332 | Acceptable for static, non-reordering lists; switch to stable IDs if lists become dynamic |
-| Low | maintainability | Download button `onClick` handlers are empty `() => {}` placeholders | `apps/www/src/App.tsx` lines 143–145, 266 | Wire to actual installer URLs / Releases links when binaries exist |
-| Low | unnecessary-change | `pnpm-workspace.yaml` adds `workerd: true` to `allowBuilds` | `pnpm-workspace.yaml` line 10 | Required for `void` package's `workerd` native dependency; keep |
+| Severity | Area               | Finding                                                                       | Evidence                                   | Recommendation                                                                                                                |
+| -------- | ------------------ | ----------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Low      | maintainability    | `App.tsx` is a single ~380-line component containing all six page sections    | `apps/www/src/App.tsx` lines 128–381       | Consider splitting into per-section components (Hero, Features, Download, Marketplace, FAQ, Footer) if the page grows further |
+| Low      | readability        | `key={idx}` used in `.map()` for `features`, `downloads`, `faqs` static lists | `apps/www/src/App.tsx` lines 184, 240, 332 | Acceptable for static, non-reordering lists; switch to stable IDs if lists become dynamic                                     |
+| Low      | maintainability    | Download button `onClick` handlers are empty `() => {}` placeholders          | `apps/www/src/App.tsx` lines 143–145, 266  | Wire to actual installer URLs / Releases links when binaries exist                                                            |
+| Low      | unnecessary-change | `pnpm-workspace.yaml` adds `workerd: true` to `allowBuilds`                   | `pnpm-workspace.yaml` line 10              | Required for `void` package's `workerd` native dependency; keep                                                               |
 
 No CRITICAL, High, or Medium findings.
 
@@ -39,11 +39,11 @@ No CRITICAL, High, or Medium findings.
 
 ## Tech debt identified
 
-| Debt item | Impact | Why deferred | Trigger to pay down | Related plan/report |
-| --------- | ------ | ------------ | ------------------- | ------------------- |
-| Split `App.tsx` into per-section components | Low | Single file is acceptable for a static marketing page | Page grows beyond current scope or section logic becomes non-trivial | `self-review-2026-11-29-www-download-page.md` |
-| Replace `key={idx}` with stable IDs | Low | Static lists never reorder | Lists become dynamic / fetched | `self-review-2026-11-29-www-download-page.md` |
-| Wire download buttons to real installer URLs | Low | No installers exist yet (v1 pre-release) | Installer binaries published to GitHub Releases | `self-review-2026-11-29-www-download-page.md` |
+| Debt item                                    | Impact | Why deferred                                          | Trigger to pay down                                                  | Related plan/report                           |
+| -------------------------------------------- | ------ | ----------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------- |
+| Split `App.tsx` into per-section components  | Low    | Single file is acceptable for a static marketing page | Page grows beyond current scope or section logic becomes non-trivial | `self-review-2026-11-29-www-download-page.md` |
+| Replace `key={idx}` with stable IDs          | Low    | Static lists never reorder                            | Lists become dynamic / fetched                                       | `self-review-2026-11-29-www-download-page.md` |
+| Wire download buttons to real installer URLs | Low    | No installers exist yet (v1 pre-release)              | Installer binaries published to GitHub Releases                      | `self-review-2026-11-29-www-download-page.md` |
 
 _(No rows appended to `docs/tech-debt/` — all items are minor and tracked in this report.)_
 
