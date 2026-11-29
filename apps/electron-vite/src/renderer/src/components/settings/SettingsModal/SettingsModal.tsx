@@ -41,6 +41,9 @@ interface Props {
   /** Whether system git is available (auto-commit enabled). */
   gitEnabled: boolean;
   onChooseVault: () => void;
+  /** 別ウィンドウ（スタンドアロン）モード。true のときバックドロップを省略し
+   *  モーダルカードをウィンドウいっぱいに広げる。 */
+  standalone?: boolean;
 }
 
 type SettingsSection = "general" | "appearance" | "editor" | "plugins" | "graph" | "keybindings";
@@ -79,6 +82,7 @@ export const SettingsModal = ({
   vaultPath,
   gitEnabled,
   onChooseVault,
+  standalone = false,
 }: Props) => {
   const [themes, setThemes] = useState(getEnabledThemes);
   const [activeSection, setActiveSection] = useState<SettingsSection>("general");
@@ -101,19 +105,37 @@ export const SettingsModal = ({
 
   if (!open) return null;
 
+  const cardClass =
+    "flex flex-col overflow-hidden rounded-xl border border-app-border bg-app-window shadow-[var(--app-shadow-lg)]";
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black" onClick={onClose}>
+    <div
+      className={
+        standalone ? "flex h-screen w-screen" : "fixed inset-0 z-50 flex items-center justify-center bg-black"
+      }
+      onClick={onClose}
+    >
       <div
-        className="flex h-[92vh] w-[min(1100px,94vw)] flex-col overflow-hidden rounded-xl border border-app-border bg-app-window shadow-[var(--app-shadow-lg)]"
+        className={
+          standalone
+            ? `${cardClass} h-full w-full`
+            : `${cardClass} h-[92vh] w-[min(1100px,94vw)]`
+        }
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-app-border px-4 py-3">
-          <h2 className="text-sm font-semibold text-app-text-primary">Settings</h2>
-          <Button variant="icon" size="sm" onClick={onClose} title="Close">
-            <X size={16} />
-          </Button>
-        </div>
-
+        {standalone && platform === "darwin" ? (
+          // macOS の traffic light ボタン（ウィンドウコントロール）と重ならないよう
+          // 上部に空のヘッダー領域を設ける。
+          <div className="h-6 w-full" />
+        ) : standalone ? (
+          <div className="h-4 w-full" />
+        ) : (
+          <div className="flex shrink-0 items-center justify-between border-b border-app-border px-4 py-3">
+            <Button variant="icon" size="sm" onClick={onClose} title="Close">
+              <X size={16} />
+            </Button>
+          </div>
+        )}
         <div className="flex flex-1 overflow-hidden">
           <aside className="w-40 shrink-0 border-r border-app-border p-2">
             {sections.map((s) => (

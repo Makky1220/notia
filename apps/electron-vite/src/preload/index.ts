@@ -60,6 +60,16 @@ const api = {
   resizeWindow: (width: number, height: number) =>
     ipcRenderer.invoke('resize-window', width, height),
 
+  openSettingsWindow: () => ipcRenderer.invoke('open-settings-window'),
+
+  onSettingsChanged: (callback: (settings: unknown) => void) => {
+    const listener = (_event: unknown, settings: unknown) => {
+      callback(settings);
+    };
+    ipcRenderer.on('settings:changed', listener);
+    return () => ipcRenderer.removeListener('settings:changed', listener);
+  },
+
   // ---- vault (local .md store) ----
   getVault: () => ipcRenderer.invoke('vault:get'),
   chooseVault: () => ipcRenderer.invoke('vault:choose'),

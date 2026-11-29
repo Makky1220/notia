@@ -4,7 +4,6 @@ import { Header } from './components/layout/Header';
 import { MarkdownEditor } from './components/editor/MarkdownEditor';
 import { GraphView } from './components/graph/GraphView';
 import { NoteSidebar } from './components/layout/NoteSidebar';
-import { SettingsModal } from './components/settings/SettingsModal';
 import { Button, CommandPalette, type Command } from '@note-app/ui';
 import { TemplateSelector } from './components/ui/TemplateSelector';
 import { buildCommandRegistry } from '#renderer/lib/command-registry';
@@ -22,6 +21,7 @@ import {
   isPluginEnabled,
 } from './plugins';
 import {
+  type AppSettings,
   type GraphData,
   type Note,
   type NoteMeta,
@@ -145,7 +145,6 @@ function App() {
   const [graphSettings, setGraphSettings] = useState<GraphSettings>(
     DEFAULT_GRAPH_SETTINGS,
   );
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
@@ -154,7 +153,6 @@ function App() {
   const [noteTags, setNoteTags] = useState<Tag[]>([]);
   const [trashedNotes, setTrashedNotes] = useState<TrashedNote[]>([]);
   const [vaultPath, setVaultPath] = useState<string | null>(null);
-  const [gitEnabled, setGitEnabled] = useState(true);
   const [vaultReady, setVaultReady] = useState(false);
   const settingsReadyRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -167,7 +165,6 @@ function App() {
   const [keymapOverrides, setKeymapOverrides] = useState<
     Record<string, string>
   >({});
-  const [isKeymapCapturing, setIsKeymapCapturing] = useState(false);
   const [saveRequest, setSaveRequest] = useState(0);
   const [titleFocusRequest, setTitleFocusRequest] = useState(0);
   const [actionStatus, setActionStatus] = useState<string | null>(null);
@@ -290,7 +287,6 @@ function App() {
     const loaded = await window.api.readSettings();
     const vault = await window.api.getVault();
     setVaultPath(vault.path);
-    setGitEnabled(vault.gitEnabled);
     setVaultReady(true);
     hydrateDisabledPlugins(loaded.disabledPlugins);
     configurePluginPersistence((ids) => {
@@ -327,7 +323,6 @@ function App() {
     const res = await window.api.chooseVault();
     if (!res) return;
     setVaultPath(res.path);
-    setGitEnabled(res.gitEnabled);
     await refreshTree();
     await refreshTags().catch(() => {});
     await refreshTrashedNotes().catch(() => {});
@@ -346,6 +341,36 @@ function App() {
       cancelled = true;
     };
   }, [bootstrap]);
+
+  // 他ウィンドウ（設定ウィンドウ等）からの設定変更を即座にメイン画面へ反映する。
+  useEffect(() => {
+    const unsub = window.api.onSettingsChanged?.((next: unknown) => {
+      const settings = next as AppSettings | null;
+      if (!settings) return;
+      // ウォッチャーからの settings:set 再送信を抑止する。
+      syncedSettingsRef.current = true;
+      setThemeId(settings.themeId);
+      setFontSettings(settings.fontSettings);
+      setTransparentBackground(settings.appearance.transparentBackground);
+      setLivePreview(settings.editor.livePreview);
+      setVimMode(settings.editor.vimMode);
+      setKeymapOverrides(settings.keymap ?? {});
+      setGraphSettings((current) =>
+        current.linkDistance === settings.graph.linkDistance &&
+        current.gravity === settings.graph.gravity
+          ? current
+          : settings.graph,
+      );
+      if (settings.vault.path !== null) {
+        setVaultPath(settings.vault.path);
+      }
+      // ウォッチャーを再開する。
+      setTimeout(() => {
+        syncedSettingsRef.current = false;
+      }, 0);
+    });
+    return () => unsub?.();
+  }, []);
 
   const openNote = useCallback(
     async (noteId: string) => {
@@ -783,10 +808,6 @@ function App() {
     void refreshTagFilteredNotes(selectedTagIds);
   }, [refreshTagFilteredNotes, selectedTagIds, tags]);
 
-  const handleSelectTheme = useCallback((id: string) => {
-    setThemeId(id);
-  }, []);
-
   useEffect(() => {
     applyTheme(themeId);
     if (settingsReadyRef.current && !syncedSettingsRef.current) {
@@ -847,11 +868,6 @@ function App() {
   });
 
   useEffect(() => {
-    // Never leave the dispatcher disabled when the settings UI closes.
-    if (!isSettingsOpen) setIsKeymapCapturing(false);
-  }, [isSettingsOpen]);
-
-  useEffect(() => {
     return () => {
       if (actionStatusTimerRef.current)
         clearTimeout(actionStatusTimerRef.current);
@@ -893,7 +909,7 @@ function App() {
     'app.new-note-from-template': () => void handleCreateNote(),
     'app.save-note': () => setSaveRequest((c) => c + 1),
     'app.toggle-sidebar': () => setIsSidebarOpen((v) => !v),
-    'app.open-settings': () => setIsSettingsOpen(true),
+    'app.open-settings': () => void window.api.openSettingsWindow(),
     'app.view-editor': () => setViewMode('editor'),
     'app.view-split': () => setViewMode('split'),
     'app.view-preview': () => setViewMode('preview'),
@@ -965,7 +981,7 @@ function App() {
             setIsSidebarOpen((v) => !v);
             break;
           case 'app.open-settings':
-            setIsSettingsOpen(true);
+            void window.api.openSettingsWindow();
             break;
           case 'app.view-editor':
             setViewMode('editor');
@@ -988,7 +1004,6 @@ function App() {
       handleSaveNote,
       searchInputRef,
       setIsSidebarOpen,
-      setIsSettingsOpen,
       setViewMode,
     ],
   );
@@ -996,7 +1011,7 @@ function App() {
   useKeymapDispatcher({
     bindings: effectiveKeymap,
     actions: keymapActions,
-    disabled: isKeymapCapturing,
+    disabled: false,
   });
 
   return (
@@ -1017,7 +1032,7 @@ function App() {
         onCreateDailyNote={handleCreateDailyNote}
         onDeleteNode={handleDeleteNode}
         onRenameNode={handleRenameNode}
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSettings={() => void window.api.openSettingsWindow()}
         onImportMarkdown={handleImportMarkdown}
         onExportMarkdown={handleExportMarkdown}
         statusMessage={actionStatus}
@@ -1111,29 +1126,6 @@ function App() {
         onClose={() => setIsCommandPaletteOpen(false)}
         commands={commands}
         onSelect={handleCommandSelect}
-      />
-      <SettingsModal
-        open={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        themeId={themeId}
-        onSelectTheme={handleSelectTheme}
-        fontSettings={fontSettings}
-        onChangeFontSettings={setFontSettings}
-        transparentBackground={transparentBackground}
-        onChangeTransparentBackground={setTransparentBackground}
-        livePreview={livePreview}
-        onChangeLivePreview={setLivePreview}
-        vimMode={vimMode}
-        onChangeVimMode={setVimMode}
-        platform={window.api.platform}
-        keymapOverrides={keymapOverrides}
-        onChangeKeymap={setKeymapOverrides}
-        onKeymapCaptureChange={setIsKeymapCapturing}
-        graphSettings={graphSettings}
-        onChangeGraphSettings={setGraphSettings}
-        vaultPath={vaultPath}
-        gitEnabled={gitEnabled}
-        onChooseVault={handleChooseVault}
       />
       {vaultReady && vaultPath === null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">

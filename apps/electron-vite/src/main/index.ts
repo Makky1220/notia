@@ -75,6 +75,10 @@ function createWindow(): void {
         );
       }
     }
+    // 設定変更を他ウィンドウへ通知（別ウィンドウの設定画面も即時反映するため）。
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('settings:changed', stored);
+    }
     return stored;
   });
 
@@ -392,6 +396,58 @@ function createWindow(): void {
     mainWindow.webContents.openDevTools();
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
+  }
+
+  // 設定ウィンドウを開く。重複して開かないよう既存ウィンドウがあればフォーカスする。
+  ipcMain.handle('open-settings-window', async () => {
+    const existing = BrowserWindow.getAllWindows().find(
+      (w) => !w.isDestroyed() && w.webContents.getURL().includes('settings.html'),
+    );
+    if (existing) {
+      existing.focus();
+      return;
+    }
+    createSettingsWindow();
+  });
+}
+
+/** 設定専用ウィンドウを作成する（メインウィンドウとは独立）。 */
+function createSettingsWindow(): void {
+  const settingsWindow = new BrowserWindow({
+    width: 900,
+    height: 700,
+    minWidth: 600,
+    minHeight: 400,
+    titleBarStyle: 'hidden',
+    trafficLightPosition: { x: 12, y: 12 },
+    show: false,
+    autoHideMenuBar: true,
+    resizable: true,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.mjs'),
+      sandbox: false,
+    },
+  });
+
+  settingsWindow.on('ready-to-show', () => {
+    settingsWindow.show();
+  });
+
+  settingsWindow.on('closed', () => {
+    // no-op
+  });
+
+  settingsWindow.webContents.setWindowOpenHandler((details) => {
+    shell.openExternal(details.url);
+    return { action: 'deny' };
+  });
+
+  // HMR for renderer base on electron-vite cli.
+  // Load the remote URL for development or the local html file for production.
+  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+    settingsWindow.loadURL(new URL('settings.html', process.env['ELECTRON_RENDERER_URL']).href);
+  } else {
+    settingsWindow.loadFile(join(__dirname, '../renderer/settings.html'));
   }
 }
 

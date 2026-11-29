@@ -209,6 +209,8 @@ declare global {
       pickImages: () => Promise<PickImagesResult | null>;
       getPathForFile: (file: File) => string;
       resizeWindow: (width: number, height: number) => Promise<void>;
+      openSettingsWindow: () => Promise<void>;
+      onSettingsChanged: (callback: (settings: unknown) => void) => () => void;
       // vault
       getVault: () => Promise<{
         path: string | null;

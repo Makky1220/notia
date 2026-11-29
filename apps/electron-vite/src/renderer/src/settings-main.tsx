@@ -1,0 +1,134 @@
+import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import './index.css';
+import { SettingsModal } from './components/settings/SettingsModal';
+import {
+  applyFontSettings,
+  DEFAULT_FONT_SETTINGS,
+  type FontSettings,
+} from './lib/fonts';
+import {
+  applyPluginStyles,
+  applyTheme,
+  DEFAULT_THEME_ID,
+} from './plugins';
+import { type GraphSettings } from '#shared/graph-settings';
+
+applyPluginStyles();
+applyTheme(DEFAULT_THEME_ID);
+applyFontSettings(DEFAULT_FONT_SETTINGS);
+
+interface SettingsState {
+  themeId: string;
+  fontSettings: FontSettings;
+  transparentBackground: boolean;
+  livePreview: boolean;
+  vimMode: boolean;
+  graphSettings: GraphSettings;
+  keymapOverrides: Record<string, string>;
+  vaultPath: string | null;
+  gitEnabled: boolean;
+}
+
+function SettingsWindow() {
+  const [state, setState] = useState<SettingsState | null>(null);
+  const settingsRef = useRef<SettingsState | null>(null);
+
+  const loadSettings = useCallback(async () => {
+    const loaded = await window.api.readSettings();
+    const vault = await window.api.getVault();
+    const next: SettingsState = {
+      themeId: loaded.themeId,
+      fontSettings: loaded.fontSettings,
+      transparentBackground: loaded.appearance.transparentBackground,
+      livePreview: loaded.editor.livePreview,
+      vimMode: loaded.editor.vimMode,
+      graphSettings: loaded.graph,
+      keymapOverrides: loaded.keymap ?? {},
+      vaultPath: vault.path,
+      gitEnabled: vault.gitEnabled,
+    };
+    settingsRef.current = next;
+    setState(next);
+  }, []);
+
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
+
+  // 他ウィンドウ（メインウィンドウ等）からの設定変更を即座に反映する。
+  useEffect(() => {
+    const unsub = window.api.onSettingsChanged?.((next: unknown) => {
+      const settings = next as Partial<SettingsState>;
+      const merged = { ...(settingsRef.current ?? {}), ...settings };
+      settingsRef.current = merged as SettingsState;
+      setState(merged as SettingsState);
+    });
+    return () => unsub?.();
+  }, []);
+
+  if (!state) return null;
+
+  return (
+    <SettingsModal
+      open
+      onClose={() => window.close()}
+      standalone
+      themeId={state.themeId}
+      onSelectTheme={(id) => {
+        void window.api.updateSettings({ themeId: id });
+        setState((s) => (s ? { ...s, themeId: id } : s));
+      }}
+      fontSettings={state.fontSettings}
+      onChangeFontSettings={(s) => {
+        void window.api.updateSettings({ fontSettings: s });
+        setState((st) => (st ? { ...st, fontSettings: s } : st));
+      }}
+      transparentBackground={state.transparentBackground}
+      onChangeTransparentBackground={(enabled) => {
+        void window.api.updateSettings({
+          appearance: { transparentBackground: enabled },
+        });
+        setState((st) => (st ? { ...st, transparentBackground: enabled } : st));
+      }}
+      livePreview={state.livePreview}
+      onChangeLivePreview={(enabled) => {
+        void window.api.updateSettings({ editor: { livePreview: enabled } });
+        setState((st) => (st ? { ...st, livePreview: enabled } : st));
+      }}
+      vimMode={state.vimMode}
+      onChangeVimMode={(enabled) => {
+        void window.api.updateSettings({ editor: { vimMode: enabled } });
+        setState((st) => (st ? { ...st, vimMode: enabled } : st));
+      }}
+      platform={window.api.platform}
+      keymapOverrides={state.keymapOverrides}
+      onChangeKeymap={(next) => {
+        void window.api.updateSettings({ keymap: next });
+        setState((st) => (st ? { ...st, keymapOverrides: next } : st));
+      }}
+      graphSettings={state.graphSettings}
+      onChangeGraphSettings={(next) => {
+        void window.api.updateSettings({ graph: next });
+        setState((st) => (st ? { ...st, graphSettings: next } : st));
+      }}
+      vaultPath={state.vaultPath}
+      gitEnabled={state.gitEnabled}
+      onChooseVault={async () => {
+        const res = await window.api.chooseVault();
+        if (res) {
+          void window.api.updateSettings({ vault: { path: res.path } });
+          setState((st) =>
+            st ? { ...st, vaultPath: res.path, gitEnabled: res.gitEnabled } : st,
+          );
+        }
+      }}
+    />
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <SettingsWindow />
+  </StrictMode>,
+);
