@@ -115,7 +115,7 @@ rules all still describe this loop.
 
 ## Architecture
 
-pnpm workspace のモノレポ構成。ルートは Vite+（`vite-plus`）の lint / fmt / check / staged とワークスペース全体のスクリプトを持つツールチェーン専用パッケージで、Electron アプリ本体は `apps/electron-vite`（`@note-app/desktop`）に置く。main / renderer 双方から使うキーマップ純関数はアプリ内の `src/shared/` に同居させ、`#shared/keymap` エイリアスで参照する。
+pnpm workspace のモノレポ構成。ルートは Vite+（`vite-plus`）の lint / fmt / check / staged とワークスペース全体のスクリプトを持つツールチェーン専用パッケージで、Electron アプリ本体は `apps/electron-vite`（`@note-app/desktop`）、マーケティング / ダウンロードサイトは `apps/www` に置く。main / renderer 双方から使うキーマップ純関数はアプリ内の `src/shared/` に同居させ、`#shared/keymap` エイリアスで参照する。
 
 - `apps/electron-vite/src/main/db/` — SQLite（スキーマ / 読み取り専用インデックスリポジトリ）
 - `apps/electron-vite/src/main/vault/` — vault 層の本体（frontmatter パーサ、`.md` 読み書き、インデックス再構築、ファイルウォッチ、vault サービス、system git `git.ts`、移行・インポート）
@@ -124,5 +124,6 @@ pnpm workspace のモノレポ構成。ルートは Vite+（`vite-plus`）の li
 - `apps/electron-vite/src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
 - `apps/electron-vite/src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / TrashList / SettingsModal / vault 選択 UI / グラフビュー `components/graph/GraphView/`）
 - `apps/electron-vite/src/shared/keymap/` — キーマップ純関数（`#shared/keymap`）
+- `apps/www/` — マーケティング / ダウンロードサイト（React + Vite + Tailwind CSS v4、Cloudflare Pages 配信）
 
-ルートの `pnpm run <task>` は `vp -C apps/electron-vite run <task>` でアプリへ委譲します。アプリ単体の作業は `vp -C apps/electron-vite <command>`（例: `vp -C apps/electron-vite dev`）でも実行できます。
+ルートの `pnpm run <task>:desktop` は `vp -C apps/electron-vite run <task>`、`<task>:www` は `vp -C apps/www run <task>` で各アプリへ委譲します。単体の作業は `vp -C apps/<app> <command>`（例: `vp -C apps/www dev`）でも実行できます。
