@@ -6,7 +6,7 @@ import { type AttachImageInput, type AttachImageResult } from '#shared/image';
 
 import { Autosave } from '#renderer/lib/autosave';
 import { attachInputForFile, insertImages } from '#renderer/lib/image-insert';
-import { Button } from '@note-app/ui';
+import { Button } from '@notia/ui';
 import { Editor } from '../Editor';
 import { MarkdownToolbar } from '../MarkdownToolbar';
 import { Preview } from '../Preview';

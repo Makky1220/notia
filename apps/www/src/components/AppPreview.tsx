@@ -48,7 +48,7 @@ export function AppPreview() {
             <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
           </div>
           <span className="flex-1 text-center text-[10px] font-medium text-app-text-muted">
-            Note App — Notes
+            Notia — Notes
           </span>
           <div className="flex gap-2 text-app-text-muted">
             <Search className="h-3 w-3" />

@@ -39,9 +39,9 @@ const MAX_BUFFER = 10 * 1024 * 1024;
 /** Fallback identity for repositories without a configured `user.name`/`email`. */
 const FALLBACK_IDENTITY = [
   '-c',
-  'user.name=Note App',
+  'user.name=Notia',
   '-c',
-  'user.email=note-app@localhost',
+  'user.email=notia@localhost',
 ] as const;
 
 /**

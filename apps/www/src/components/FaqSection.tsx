@@ -5,9 +5,9 @@ import { SectionHeading } from './SectionHeading';
 
 const FAQS = [
   {
-    question: 'Is Note App really offline?',
+    question: 'Is Notia really offline?',
     answer:
-      'Yes. Note App is a desktop application that runs entirely on your machine. Your notes, search index, settings, and history all live locally. There is no server to talk to.',
+      'Yes. Notia is a desktop application that runs entirely on your machine. Your notes, search index, settings, and history all live locally. There is no server to talk to.',
   },
   {
     question: 'Where are my notes stored?',

@@ -25,7 +25,7 @@ describe('Homepage', () => {
     ).not.toBeNull();
 
     const downloadLinks = screen.getAllByRole('link', {
-      name: /Download Note App/i,
+      name: /Download Notia/i,
     });
     expect(downloadLinks.length).toBeGreaterThan(0);
     for (const link of downloadLinks) {
@@ -71,7 +71,7 @@ describe('Homepage', () => {
       expect(
         screen.getByRole('heading', {
           level: 3,
-          name: `Note App for ${platform}`,
+          name: `Notia for ${platform}`,
         }),
       ).not.toBeNull();
     }
@@ -89,9 +89,9 @@ describe('Homepage', () => {
     render(<App />);
 
     const question = screen.getByRole('button', {
-      name: 'Is Note App really offline?',
+      name: 'Is Notia really offline?',
     });
-    const panelName = 'Is Note App really offline?';
+    const panelName = 'Is Notia really offline?';
 
     expect(attribute(question, 'aria-expanded')).toBe('true');
     expect(screen.queryByRole('region', { name: panelName })).not.toBeNull();
@@ -130,6 +130,6 @@ describe('Homepage', () => {
     const footer = screen.getByRole('contentinfo');
     expect(
       attribute(within(footer).getByRole('link', { name: 'GitHub' }), 'href'),
-    ).toBe('https://github.com/Makky1220/note-app-desktop');
+    ).toBe('https://github.com/Makky1220/notia');
   });
 });

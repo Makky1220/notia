@@ -388,7 +388,7 @@ const FEATURES = [
     eyebrow: 'Git autosave',
     title: 'A safety net for every change',
     description:
-      'The vault is a local Git repository. Note App auto-commits your changes every few seconds, so you can always look back — without pushing anything anywhere.',
+      'The vault is a local Git repository. Notia auto-commits your changes every few seconds, so you can always look back — without pushing anything anywhere.',
     bullets: [
       'Automatic commits after edits settle',
       'Standard Git history you already know',

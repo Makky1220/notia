@@ -22,14 +22,14 @@ export function FinalCta() {
             Ready to own your notes?
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-app-text-secondary">
-            Start with a folder of Markdown files. Note App keeps everything
+            Start with a folder of Markdown files. Notia keeps everything
             readable, searchable, and yours.
           </p>
 
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <CtaButton href="#download" size="lg">
               <Download className="h-4.5 w-4.5" />
-              Download Note App
+              Download Notia
             </CtaButton>
             <CtaButton
               href={GITHUB_URL}

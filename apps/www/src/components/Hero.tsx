@@ -31,7 +31,7 @@ export function Hero() {
             </h1>
 
             <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-app-text-secondary sm:text-lg">
-              Note App is a local-first Markdown workspace with instant offline
+              Notia is a local-first Markdown workspace with instant offline
               search, wiki-link graphs, and Git-backed history. No account, no
               cloud, no tracking.
             </p>
@@ -40,7 +40,7 @@ export function Hero() {
           <div className="mt-9 flex animate-fade-up flex-col items-center justify-center gap-3 [animation-delay:120ms] sm:flex-row">
             <CtaButton href="#download" size="lg">
               <Download className="h-4.5 w-4.5" />
-              Download Note App
+              Download Notia
             </CtaButton>
             <CtaButton
               href={GITHUB_URL}

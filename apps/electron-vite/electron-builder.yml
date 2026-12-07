@@ -1,5 +1,5 @@
-appId: com.note-app.app
-productName: note-app
+appId: com.notia.app
+productName: Notia
 directories:
   buildResources: build
 # The app directory is apps/electron-vite, so only app-local metadata needs to
@@ -22,7 +22,7 @@ asarUnpack:
   - resources/**
 afterSign: build/notarize.js
 win:
-  executableName: vue-ts
+  executableName: notia
 nsis:
   artifactName: ${productName}-${version}-setup.${ext}
   shortcutName: ${productName}

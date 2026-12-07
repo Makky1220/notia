@@ -32,7 +32,7 @@ export function DownloadSection() {
       <div className="mx-auto max-w-6xl">
         <SectionHeading
           eyebrow="Download"
-          title="Download Note App"
+          title="Download Notia"
           description="Available for macOS, Windows, and Linux. The first public build is on its way."
         />
 
@@ -52,7 +52,7 @@ export function DownloadSection() {
               </div>
 
               <h3 className="mt-5 text-base font-semibold text-app-text-primary">
-                Note App for {platform.name}
+                Notia for {platform.name}
               </h3>
               <p className="mt-1 text-sm text-app-text-muted">
                 {platform.requirement}

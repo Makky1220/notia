@@ -1,6 +1,6 @@
 # ローカルデータモデル（vault ・ SQLite 派生インデックス）
 
-この doc は note-app-desktop の**ローカルデータモデル**の参照です。v1 で持っていたクラウド同期（サーバー・同期プロトコル）は M4 で完全に削除されました。クラウド同期・認証はこのアプリに**存在しません**。
+この doc は Notia の**ローカルデータモデル**の参照です。v1 で持っていたクラウド同期（サーバー・同期プロトコル）は M4 で完全に削除されました。クラウド同期・認証はこのアプリに**存在しません**。
 
 データは 2 つの層で成り立ちます。
 
@@ -131,7 +131,7 @@ SQLite の FK はどのテーブルにも宣言しません（整合性は repos
 
 ## Git autosave
 
-- `vault/git.ts` は system git（`execFile`）をラップします。`ensureRepo(root)`（未初期化時のみ `git init`）、`gitIsAvailable()` プローブ、author 未設定時のフォールバック identity（`user.name=Note App` / `user.email=note-app@localhost`）
+- `vault/git.ts` は system git（`execFile`）をラップします。`ensureRepo(root)`（未初期化時のみ `git init`）、`gitIsAvailable()` プローブ、author 未設定時のフォールバック identity（`user.name=Notia` / `user.email=notia@localhost`）
 - `vault/service.ts`（vault-service）が vault 変更を 2.5 秒デバウンスして `chore: autosave <YYYY-MM-DD HH:mm:ss>` で auto-commit します（repo の Conventional Commits ガードに適合）。push は v1 対象外です
 - `git add -A` で全変更をステージし、`.git` 内部は対象外（git 自身が管理）
 

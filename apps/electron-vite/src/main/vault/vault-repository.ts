@@ -1050,11 +1050,11 @@ export async function getOrCreateDailyNote(
 // ---------------------------------------------------------------------------
 // Templates
 //
-// Templates are stored as `.md` files in `.note-app/templates/` at the vault root.
+// Templates are stored as `.md` files in `.notia/templates/` at the vault root.
 // The directory is created automatically when the vault is opened.
 // ---------------------------------------------------------------------------
 
-const TEMPLATES_DIR = '.note-app/templates';
+const TEMPLATES_DIR = '.notia/templates';
 
 /** Ensure the templates directory exists. */
 export async function ensureTemplatesDir(root: string): Promise<void> {
@@ -1068,7 +1068,7 @@ export interface TemplateMeta {
 }
 
 /**
- * List all templates in `.note-app/templates/`.
+ * List all templates in `.notia/templates/`.
  * Returns an array of template metadata (name from filename, content for preview).
  * Returns empty array if directory doesn't exist or has no `.md` files.
  */

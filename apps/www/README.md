@@ -1,6 +1,6 @@
-# Note App — Website (`apps/www`)
+# Notia — Website (`apps/www`)
 
-The marketing and download landing page for [Note App](../electron-vite). It is a
+The marketing and download landing page for [Notia](../electron-vite). It is a
 static React site built with Vite and Tailwind CSS v4, deployed to Cloudflare Pages.
 
 The page is English-only and uses the same `--app-*` theme tokens as the desktop

@@ -26,9 +26,7 @@ export function SiteFooter() {
             className="inline-flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-app-accent"
           >
             <img src="/favicon.svg" alt="" className="h-7 w-7" />
-            <span className="text-sm font-semibold tracking-tight">
-              Note App
-            </span>
+            <span className="text-sm font-semibold tracking-tight">Notia</span>
           </a>
           <p className="mt-3 text-sm leading-relaxed text-app-text-muted">
             A local-first Markdown workspace. Your notes stay on your machine.
@@ -91,7 +89,7 @@ export function SiteFooter() {
       </div>
 
       <div className="mx-auto mt-10 flex max-w-6xl flex-col gap-2 border-t border-app-border/40 pt-6 text-xs text-app-text-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>© {CURRENT_YEAR} Note App contributors.</p>
+        <p>© {CURRENT_YEAR} Notia contributors.</p>
         <p>Local-first, by design.</p>
       </div>
     </footer>

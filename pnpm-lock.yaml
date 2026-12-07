@@ -227,7 +227,7 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.3
         version: 1.2.5
-      '@note-app/ui':
+      '@notia/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@replit/codemirror-vim':

@@ -12,7 +12,7 @@ const VALUE_PROPS = [
     icon: CloudOff,
     title: 'No account. No cloud.',
     description:
-      'There is no sign-up, no sync server, and no telemetry. Note App works exactly the same with the network unplugged.',
+      'There is no sign-up, no sync server, and no telemetry. Notia works exactly the same with the network unplugged.',
   },
   {
     icon: Zap,
@@ -32,7 +32,7 @@ export function ValueProps() {
         <SectionHeading
           eyebrow="Why local-first"
           title="Own your notes, literally."
-          description="Most note apps keep your writing in a database you cannot see. Note App keeps it in files you can read, move, and version with the tools you already trust."
+          description="Most note apps keep your writing in a database you cannot see. Notia keeps it in files you can read, move, and version with the tools you already trust."
         />
 
         <div className="mt-14 grid gap-5 md:grid-cols-3">

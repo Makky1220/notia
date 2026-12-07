@@ -7,7 +7,7 @@ import {
   parseCombo,
   resolveKeymap,
 } from '#shared/keymap';
-import { Button } from '@note-app/ui';
+import { Button } from '@notia/ui';
 
 interface Props {
   /** Persisted keymap overrides (action id → canonical combo). */

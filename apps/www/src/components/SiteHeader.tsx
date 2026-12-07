@@ -26,7 +26,7 @@ export function SiteHeader() {
           className="flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-app-accent"
         >
           <img src="/favicon.svg" alt="" className="h-7 w-7" />
-          <span className="text-sm font-semibold tracking-tight">Note App</span>
+          <span className="text-sm font-semibold tracking-tight">Notia</span>
         </a>
 
         <nav
@@ -49,7 +49,7 @@ export function SiteHeader() {
             href={GITHUB_URL}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Note App on GitHub"
+            aria-label="Notia on GitHub"
             className="hidden h-9 w-9 items-center justify-center rounded-md text-app-text-muted transition-colors hover:bg-app-surface hover:text-app-text-primary sm:inline-flex"
           >
             <GitHubIcon className="h-[18px] w-[18px]" />
