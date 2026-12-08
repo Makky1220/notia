@@ -78,7 +78,7 @@ export const GemojiShortcodes: Story = {
  * still exercising the `http:` pass-through branch of `toAssetUrl`.
  */
 const previewOriginImage = (): string =>
-  new URL('/favicon.svg', window.location.origin).href;
+  new URL('/favicon.png', window.location.origin).href;
 
 const imageDoc = (): string =>
   ['![photo](assets/photo.png)', '', `![remote](${previewOriginImage()})`].join(

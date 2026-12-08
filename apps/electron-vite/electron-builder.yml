@@ -20,15 +20,16 @@ files:
   - '!debug-storybook.log'
 asarUnpack:
   - resources/**
-afterSign: build/notarize.js
 win:
   executableName: notia
+  icon: build/icon.ico
 nsis:
   artifactName: ${productName}-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
 mac:
+  icon: build/notia.icon
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     - NSCameraUsageDescription: Application requests access to the device's camera.
@@ -38,6 +39,7 @@ mac:
 dmg:
   artifactName: ${productName}-${version}.${ext}
 linux:
+  icon: build/icon.png
   target:
     - AppImage
     - snap
