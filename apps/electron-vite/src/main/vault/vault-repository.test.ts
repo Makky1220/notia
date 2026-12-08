@@ -957,13 +957,13 @@ describe('tags and daily notes survive a rescan', () => {
 });
 
 describe('templates', () => {
-  const templatesDir = '.note-app/templates';
+  const templatesDir = '.notia/templates';
 
   beforeEach(async () => {
     await fs.mkdir(path.join(root, templatesDir), { recursive: true });
   });
 
-  it('ensureTemplatesDir creates .note-app/templates when missing', async () => {
+  it('ensureTemplatesDir creates .notia/templates when missing', async () => {
     await fs.rm(path.join(root, templatesDir), {
       recursive: true,
       force: true,

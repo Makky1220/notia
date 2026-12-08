@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type TemplateMeta } from '#preload/index.d';
-import { Button } from '@note-app/ui';
+import { Button } from '@notia/ui';
 import { BUILTIN_TEMPLATES } from '../../../templates';
 
 export interface TemplateSelectorProps {
@@ -222,7 +222,7 @@ export function TemplateSelector({
           <span>
             テンプレートは{' '}
             <code className="font-mono bg-app-bg-secondary px-1 rounded">
-              .note-app/templates/
+              .notia/templates/
             </code>
             に{' '}
             <code className="font-mono bg-app-bg-secondary px-1 rounded">

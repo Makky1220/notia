@@ -4,7 +4,7 @@ import { Header } from './components/layout/Header';
 import { MarkdownEditor } from './components/editor/MarkdownEditor';
 import { GraphView } from './components/graph/GraphView';
 import { NoteSidebar } from './components/layout/NoteSidebar';
-import { Button, CommandPalette, type Command } from '@note-app/ui';
+import { Button, CommandPalette, type Command } from '@notia/ui';
 import { TemplateSelector } from './components/ui/TemplateSelector';
 import { buildCommandRegistry } from '#renderer/lib/command-registry';
 import {

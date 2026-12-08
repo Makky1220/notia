@@ -16,9 +16,9 @@ export const mockFolderTree: TreeItem[] = [
     children: [
       {
         type: 'note',
-        id: 'note-note-app',
-        name: 'note-app',
-        title: 'note-app',
+        id: 'note-notia',
+        name: 'notia',
+        title: 'notia',
         folderId: 'folder-projects',
         updatedAt: 1,
       },
@@ -67,16 +67,16 @@ export const mockFolderTree: TreeItem[] = [
 ];
 
 export const mockSelectedNote: NoteMeta = {
-  id: 'note-note-app',
-  title: 'note-app',
+  id: 'note-notia',
+  title: 'notia',
   folderId: 'folder-projects',
   updatedAt: 1,
 };
 
 export const mockSearchResults: SearchResult[] = [
   {
-    id: 'note-note-app',
-    title: 'note-app',
+    id: 'note-notia',
+    title: 'notia',
     folderId: 'folder-projects',
     snippet: 'a **Markdown** note app built with React',
   },
@@ -124,8 +124,8 @@ export const mockTags: Tag[] = [
 /** `listNotesByTag` が返す形の、タグフィルタ結果。 */
 export const mockTagFilteredNotes: NoteMeta[] = [
   {
-    id: 'note-note-app',
-    title: 'note-app',
+    id: 'note-notia',
+    title: 'notia',
     folderId: 'folder-projects',
     updatedAt: 1,
   },
@@ -176,7 +176,7 @@ const mermaidBlock = [
 ].join('\n');
 
 export const sampleMarkdown = [
-  '# Note App Desktop',
+  '# Notia',
   '',
   'A **Markdown** note app built with *Electron* and ~~plain text~~ React.',
   '',

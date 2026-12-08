@@ -1,49 +1,135 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import App from './App.tsx';
 
-describe('App', () => {
-  it('renders the download page without crashing', () => {
+const FEATURE_HEADINGS = [
+  'Markdown that stays out of your way',
+  'Connect the dots between notes',
+  'Find anything without a round-trip',
+  'A safety net for every change',
+];
+
+function attribute(element: HTMLElement | null, name: string) {
+  return element?.getAttribute(name) ?? null;
+}
+
+describe('Homepage', () => {
+  it('renders the hero and primary call to action', () => {
     render(<App />);
-    expect(screen.queryByRole('heading', { name: 'Note App' })).not.toBeNull();
+
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: /Your notes\. Your files\./,
+      }),
+    ).not.toBeNull();
+
+    const downloadLinks = screen.getAllByRole('link', {
+      name: /Download Notia/i,
+    });
+    expect(downloadLinks.length).toBeGreaterThan(0);
+    for (const link of downloadLinks) {
+      expect(attribute(link, 'href')).toBe('#download');
+    }
   });
 
-  it('renders download buttons for all platforms', () => {
+  it('exposes the main navigation anchors', () => {
     render(<App />);
+
+    const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(
-      screen.queryByRole('button', { name: /Download for macOS/i }),
-    ).not.toBeNull();
+      attribute(within(nav).getByRole('link', { name: 'Features' }), 'href'),
+    ).toBe('#features');
     expect(
-      screen.queryByRole('button', { name: /Download for Windows/i }),
-    ).not.toBeNull();
+      attribute(
+        within(nav).getByRole('link', { name: 'Why local-first' }),
+        'href',
+      ),
+    ).toBe('#why');
     expect(
-      screen.queryByRole('button', { name: /Download for Linux/i }),
-    ).not.toBeNull();
+      attribute(within(nav).getByRole('link', { name: 'Download' }), 'href'),
+    ).toBe('#download');
+    expect(
+      attribute(within(nav).getByRole('link', { name: 'FAQ' }), 'href'),
+    ).toBe('#faq');
   });
 
-  it('renders the features section', () => {
+  it('renders the four feature showcases', () => {
     render(<App />);
-    expect(
-      screen.queryByRole('heading', { name: /Everything you need for notes/i }),
-    ).not.toBeNull();
+
+    for (const heading of FEATURE_HEADINGS) {
+      expect(
+        screen.getByRole('heading', { level: 3, name: heading }),
+      ).not.toBeNull();
+    }
   });
 
-  it('renders the download table', () => {
+  it('renders download cards without fake release metadata', () => {
     render(<App />);
-    expect(screen.queryByRole('heading', { name: /Download/i })).not.toBeNull();
+
+    for (const platform of ['macOS', 'Windows', 'Linux']) {
+      expect(
+        screen.getByRole('heading', {
+          level: 3,
+          name: `Notia for ${platform}`,
+        }),
+      ).not.toBeNull();
+    }
+
+    expect(
+      screen.getAllByRole('button', { name: /Not available yet/i }),
+    ).toHaveLength(3);
+    expect(screen.getAllByText('Coming soon')).toHaveLength(3);
+
+    expect(screen.queryByText(/sha256/i)).toBeNull();
+    expect(screen.queryByText('1.0.0')).toBeNull();
   });
 
-  it('renders the plugins marketplace placeholder', () => {
+  it('toggles the FAQ accordion', () => {
     render(<App />);
-    expect(
-      screen.queryByRole('heading', { name: /Plugins & Marketplace/i }),
-    ).not.toBeNull();
+
+    const question = screen.getByRole('button', {
+      name: 'Is Notia really offline?',
+    });
+    const panelName = 'Is Notia really offline?';
+
+    expect(attribute(question, 'aria-expanded')).toBe('true');
+    expect(screen.queryByRole('region', { name: panelName })).not.toBeNull();
+
+    fireEvent.click(question);
+    expect(attribute(question, 'aria-expanded')).toBe('false');
+    expect(screen.queryByRole('region', { name: panelName })).toBeNull();
+
+    fireEvent.click(question);
+    expect(attribute(question, 'aria-expanded')).toBe('true');
+    expect(screen.queryByRole('region', { name: panelName })).not.toBeNull();
   });
 
-  it('renders the FAQ section', () => {
+  it('opens and closes the mobile menu', () => {
     render(<App />);
+
+    expect(screen.queryByRole('navigation', { name: 'Mobile' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+
+    const closeButton = screen.getByRole('button', { name: 'Close menu' });
+    expect(attribute(closeButton, 'aria-expanded')).toBe('true');
+
+    const mobileNav = screen.getByRole('navigation', { name: 'Mobile' });
     expect(
-      screen.queryByRole('heading', { name: /Frequently asked questions/i }),
+      within(mobileNav).getByRole('link', { name: 'Features' }),
     ).not.toBeNull();
+
+    fireEvent.click(within(mobileNav).getByRole('link', { name: 'Features' }));
+    expect(screen.queryByRole('navigation', { name: 'Mobile' })).toBeNull();
+  });
+
+  it('links to the GitHub repository from the footer', () => {
+    render(<App />);
+
+    const footer = screen.getByRole('contentinfo');
+    expect(
+      attribute(within(footer).getByRole('link', { name: 'GitHub' }), 'href'),
+    ).toBe('https://github.com/Makky1220/notia');
   });
 });

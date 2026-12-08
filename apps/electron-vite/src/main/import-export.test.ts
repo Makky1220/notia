@@ -49,7 +49,7 @@ describe('markdown export', () => {
 
   beforeEach(async () => {
     db = openDb();
-    destDir = await fs.mkdtemp(join(tmpdir(), 'note-app-export-dest-'));
+    destDir = await fs.mkdtemp(join(tmpdir(), 'notia-export-dest-'));
   });
 
   afterEach(async () => {

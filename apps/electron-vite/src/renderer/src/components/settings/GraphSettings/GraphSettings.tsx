@@ -8,7 +8,7 @@ import {
   MIN_LINK_DISTANCE,
   type GraphSettings as GraphSettingsValue,
 } from '#shared/graph-settings';
-import { Button } from '@note-app/ui';
+import { Button } from '@notia/ui';
 
 interface Props {
   /** 現在の設定値（親側で保持する）。 */

@@ -8,7 +8,7 @@ import {
   DEFAULT_GRAPH_SETTINGS,
   type GraphSettings as GraphSettingsValue,
 } from '#shared/graph-settings';
-import { Button, FontInput } from '@note-app/ui';
+import { Button, FontInput } from '@notia/ui';
 import { GraphSettings } from '../GraphSettings';
 import { KeymapSettings } from '../KeymapSettings';
 import { PluginManager } from '../PluginManager';

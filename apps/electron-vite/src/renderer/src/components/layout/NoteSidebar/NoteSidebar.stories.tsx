@@ -123,10 +123,10 @@ export const SearchResults: Story = {
     searchResults: mockSearchResults,
   },
   play: async ({ canvas, args }) => {
-    expect(canvas.getByText('note-app')).toBeTruthy();
-    await userEvent.click(canvas.getByText('note-app'));
+    expect(canvas.getByText('notia')).toBeTruthy();
+    await userEvent.click(canvas.getByText('notia'));
     expect(args.onSelectNote).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'note-note-app', type: 'note' }),
+      expect.objectContaining({ id: 'note-notia', type: 'note' }),
     );
   },
 };
