@@ -16,6 +16,7 @@ export default defineConfig({
     bracketSameLine: false,
     ignorePatterns: [
       'node_modules',
+      'apps/electron-vite/build',
       'apps/electron-vite/out',
       'apps/electron-vite/dist',
       'storybook-static',
@@ -26,6 +27,7 @@ export default defineConfig({
   lint: {
     plugins: ['react', 'typescript', 'oxc'],
     ignorePatterns: [
+      'apps/electron-vite/build',
       'apps/electron-vite/out',
       'apps/electron-vite/dist',
       'storybook-static',

@@ -7,6 +7,7 @@ import {
   type PickImagesResult,
 } from '#shared/image';
 import icon from '../../resources/icon.png?asset';
+import { configureAppIdentity } from './app-identity';
 import { installAssetProtocol, registerAssetScheme } from './asset-protocol';
 import { getDatabase } from './db/database';
 import * as repo from './db/repositories';
@@ -21,6 +22,10 @@ import {
   backdropForPlatform,
   FALLBACK_BACKGROUND,
 } from './window-backdrop';
+
+// The application identity (and its userData directory) must be configured
+// before any module asks Electron for the userData path.
+configureAppIdentity();
 
 // The custom protocol must be registered before `app.whenReady()`.
 registerAssetScheme();
@@ -460,6 +465,11 @@ function createSettingsWindow(): void {
 app.whenReady().then(async () => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.notia.app');
+
+  // Packaged builds get the dock icon from the bundle; Mirror it in dev.
+  if (is.dev && process.platform === 'darwin') {
+    app.dock?.setIcon(icon);
+  }
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.

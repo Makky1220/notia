@@ -98,3 +98,10 @@ docs/reports/pipeline-execution-*.json
 # END RALPH MANAGED
 .vitest/
 .vite-hooks/
+
+# Electron packaging icons live under build/ (otherwise ignored above).
+!apps/electron-vite/build/
+!apps/electron-vite/build/icon.ico
+!apps/electron-vite/build/icon.png
+!apps/electron-vite/build/notia.icon/
+!apps/electron-vite/build/notia.icon/**
