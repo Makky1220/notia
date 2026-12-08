@@ -18,6 +18,7 @@ export function FinalCta() {
 
         <div className="relative">
           <img src="/favicon.png" alt="" className="mx-auto h-12 w-12" />
+          <img src="/favicon.svg" alt="" className="mx-auto h-12 w-12" />
           <h2 className="mt-6 text-3xl font-semibold tracking-tight text-balance text-app-text-primary md:text-4xl">
             Ready to own your notes?
           </h2>
