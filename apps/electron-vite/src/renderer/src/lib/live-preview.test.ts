@@ -142,18 +142,16 @@ describe('buildLivePreviewDecorations', () => {
       from: 2,
       to: 5,
     });
-    expect(
-      (decos.find((d) => d.kind === 'widget')?.widget as { checked: boolean })
-        .checked,
-    ).toBe(false);
+    expect(decos.find((d) => d.kind === 'widget')?.widget).toMatchObject({
+      checked: false,
+    });
   });
 
   it('marks a completed checkbox as checked', () => {
     const decos = decorationsFor('- [x] done');
-    expect(
-      (decos.find((d) => d.kind === 'widget')?.widget as { checked: boolean })
-        .checked,
-    ).toBe(true);
+    expect(decos.find((d) => d.kind === 'widget')?.widget).toMatchObject({
+      checked: true,
+    });
   });
 
   it('reveals raw syntax on the active line', () => {
