@@ -232,6 +232,26 @@ describe('settings', () => {
     expect(settings.keymap['not-a-real-action']).toBeUndefined();
   });
 
+  it('keeps sibling fields on a partial group update', () => {
+    const db = openDb();
+    storeSettings(db, {
+      fontSettings: { ui: 'Inter', editor: 'Fira Code', size: 14 },
+    });
+    storeSettings(db, { fontSettings: { size: 20 } });
+    expect(getStoredSettings(db).fontSettings).toEqual({
+      ui: 'Inter',
+      editor: 'Fira Code',
+      size: 20,
+    });
+
+    storeSettings(db, { editor: { livePreview: true } });
+    storeSettings(db, { editor: { vimMode: true } });
+    expect(getStoredSettings(db).editor).toEqual({
+      livePreview: true,
+      vimMode: true,
+    });
+  });
+
   it('keeps the sibling graph field on a partial graph update', () => {
     const db = openDb();
     storeSettings(db, { graph: { linkDistance: 1.2 } });

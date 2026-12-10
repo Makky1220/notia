@@ -346,22 +346,35 @@ export function getStoredSettings(db: DatabaseSync): AppSettings {
   }
 }
 
+/** セクション単位の部分更新を、現在値との深いマージにする。 */
+function mergeSection<T>(current: T, partial: unknown): T {
+  if (
+    typeof partial !== 'object' ||
+    partial === null ||
+    Array.isArray(partial)
+  ) {
+    return current;
+  }
+  return { ...current, ...(partial as Record<string, unknown>) } as T;
+}
+
 export function storeSettings(
   db: DatabaseSync,
   partial: Record<string, unknown>,
 ): AppSettings {
   const current = getStoredSettings(db);
-  // `graph` だけは深いマージにする。浅マージ（`{ ...current, ...partial }`）だと
-  // セクション全体が置換され、`{ graph: { gravity } }` のような部分更新で
-  // 兄弟の `linkDistance` が既定値へ戻ってしまう。他のセクションは従来どおり。
-  const partialGraph =
-    typeof partial.graph === 'object' && partial.graph !== null
-      ? (partial.graph as Record<string, unknown>)
-      : {};
+  // 各セクションを deep merge する。浅マージ（`{ ...current, ...partial }`）だと
+  // `{ editor: { vimMode } }` のような部分更新で兄弟の `livePreview` が既定値へ
+  // 戻ってしまう。配列やスカラー（keymap / disabledPlugins / themeId）は置換のまま。
   const next = mergeSettings({
     ...current,
     ...partial,
-    graph: { ...current.graph, ...partialGraph },
+    fontSettings: mergeSection(current.fontSettings, partial.fontSettings),
+    trash: mergeSection(current.trash, partial.trash),
+    vault: mergeSection(current.vault, partial.vault),
+    appearance: mergeSection(current.appearance, partial.appearance),
+    editor: mergeSection(current.editor, partial.editor),
+    graph: mergeSection(current.graph, partial.graph),
   });
   const timestamp = now();
   db.prepare(
