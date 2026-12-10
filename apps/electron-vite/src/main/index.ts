@@ -46,16 +46,7 @@ function vaultRoot(): string {
   return root;
 }
 
-function createWindow(): void {
-  // 起動時に保存済みの透過設定を読み、初回描画から背景材質を反映する。
-  const backdrop = backdropForPlatform(
-    process.platform,
-    repo.getStoredSettings(db).appearance.transparentBackground,
-  );
-  // macOS vibrancy / Windows acrylic のいずれかが有効か。
-  const backdropEnabled =
-    backdrop.vibrancy !== null || backdrop.backgroundMaterial === 'acrylic';
-
+function registerIpcHandlers(): void {
   // ---- settings (synced app preferences, stored in SQLite) ----
   ipcMain.handle('settings:get', async () => {
     return repo.getStoredSettings(db);
@@ -353,6 +344,30 @@ function createWindow(): void {
     }
   });
 
+  // 設定ウィンドウを開く。重複して開かないよう既存ウィンドウがあればフォーカスする。
+  ipcMain.handle('open-settings-window', async () => {
+    const existing = BrowserWindow.getAllWindows().find(
+      (w) =>
+        !w.isDestroyed() && w.webContents.getURL().includes('settings.html'),
+    );
+    if (existing) {
+      existing.focus();
+      return;
+    }
+    createSettingsWindow();
+  });
+}
+
+function createWindow(): void {
+  // 起動時に保存済みの透過設定を読み、初回描画から背景材質を反映する。
+  const backdrop = backdropForPlatform(
+    process.platform,
+    repo.getStoredSettings(db).appearance.transparentBackground,
+  );
+  // macOS vibrancy / Windows acrylic のいずれかが有効か。
+  const backdropEnabled =
+    backdrop.vibrancy !== null || backdrop.backgroundMaterial === 'acrylic';
+
   // Create the browser window.
   const mainWindow = new BrowserWindow({
     width: 1200,
@@ -402,19 +417,6 @@ function createWindow(): void {
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
   }
-
-  // 設定ウィンドウを開く。重複して開かないよう既存ウィンドウがあればフォーカスする。
-  ipcMain.handle('open-settings-window', async () => {
-    const existing = BrowserWindow.getAllWindows().find(
-      (w) =>
-        !w.isDestroyed() && w.webContents.getURL().includes('settings.html'),
-    );
-    if (existing) {
-      existing.focus();
-      return;
-    }
-    createSettingsWindow();
-  });
 }
 
 /** 設定専用ウィンドウを作成する（メインウィンドウとは独立）。 */
@@ -480,6 +482,10 @@ app.whenReady().then(async () => {
 
   // Serve vault images to the renderer before the window loads.
   installAssetProtocol(() => vaultService.getRoot());
+
+  // IPC handlers are registered once for the app lifetime; window re-creation
+  // (e.g. macOS dock activate) must not register them a second time.
+  registerIpcHandlers();
 
   createWindow();
 
