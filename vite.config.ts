@@ -36,6 +36,9 @@ export default defineConfig({
     ],
     rules: {
       'react/rules-of-hooks': 'error',
+      // prop→state 同期や非同期ロード effect を正当なパターンとして多用して
+      // いるため無効化する (React Compiler の助言ルール)。
+      'react/set-state-in-effect': 'off',
       'react/only-export-components': [
         'warn',
         {
