@@ -76,28 +76,30 @@ export const Default: Story = {
     const canvas = within(canvasElement);
 
     const changeButtons = canvas.getAllByRole('button', { name: 'Change' });
-    expect(changeButtons).toHaveLength(17);
+    await expect(changeButtons).toHaveLength(17);
     // No overrides → no per-row Reset buttons, no custom badges.
-    expect(canvas.queryByRole('button', { name: 'Reset' })).toBeNull();
-    expect(canvas.queryByText('custom')).toBeNull();
-    expect(canvas.getByRole('button', { name: 'Reset all' })).toBeTruthy();
+    await expect(canvas.queryByRole('button', { name: 'Reset' })).toBeNull();
+    await expect(canvas.queryByText('custom')).toBeNull();
+    await expect(
+      canvas.getByRole('button', { name: 'Reset all' }),
+    ).toBeTruthy();
 
     // First catalog row is app.search-notes.
     await userEvent.click(changeButtons[0]);
     await userEvent.keyboard('{Control>}k{/Control}');
 
-    await waitFor(() => {
-      expect(canvas.getByText('custom')).toBeTruthy();
+    await waitFor(async () => {
+      await expect(canvas.getByText('custom')).toBeTruthy();
     });
-    await waitFor(() => {
-      expect(args.onChange).toHaveBeenCalledWith({
+    await waitFor(async () => {
+      await expect(args.onChange).toHaveBeenCalledWith({
         'app.search-notes': 'ctrl+k',
       });
     });
     // Capture signal: a true call (recording started) precedes the final
     // false call (recording stopped) — the mount effect already emitted false.
-    expect(args.onCaptureChange).toHaveBeenCalledWith(true);
-    expect(args.onCaptureChange).toHaveBeenLastCalledWith(false);
+    await expect(args.onCaptureChange).toHaveBeenCalledWith(true);
+    await expect(args.onCaptureChange).toHaveBeenLastCalledWith(false);
   },
 };
 
@@ -115,10 +117,10 @@ export const DuplicateBlocked: Story = {
     await userEvent.click(changeButtons[1]);
     await userEvent.keyboard('{Control>}k{/Control}');
 
-    await waitFor(() => {
-      expect(canvas.getByText(/already assigned/)).toBeTruthy();
+    await waitFor(async () => {
+      await expect(canvas.getByText(/already assigned/)).toBeTruthy();
     });
-    expect(args.onChange).not.toHaveBeenCalled();
+    await expect(args.onChange).not.toHaveBeenCalled();
   },
 };
 
@@ -136,11 +138,13 @@ export const ModifierlessWarning: Story = {
     await userEvent.click(changeButtons[5]);
     await userEvent.keyboard('{F5}');
 
-    await waitFor(() => {
-      expect(args.onChange).toHaveBeenCalledWith({ 'app.view-editor': 'f5' });
+    await waitFor(async () => {
+      await expect(args.onChange).toHaveBeenCalledWith({
+        'app.view-editor': 'f5',
+      });
     });
-    await waitFor(() => {
-      expect(canvas.getByText(/no modifier/)).toBeTruthy();
+    await waitFor(async () => {
+      await expect(canvas.getByText(/no modifier/)).toBeTruthy();
     });
   },
 };
@@ -156,16 +160,16 @@ export const EscapeCancels: Story = {
     const changeButtons = canvas.getAllByRole('button', { name: 'Change' });
 
     await userEvent.click(changeButtons[0]);
-    await waitFor(() => {
-      expect(canvas.getByText(/Press a key…/)).toBeTruthy();
+    await waitFor(async () => {
+      await expect(canvas.getByText(/Press a key…/)).toBeTruthy();
     });
 
     await userEvent.keyboard('{Escape}');
 
-    await waitFor(() => {
-      expect(canvas.queryByText(/Press a key…/)).toBeNull();
+    await waitFor(async () => {
+      await expect(canvas.queryByText(/Press a key…/)).toBeNull();
     });
-    expect(args.onChange).not.toHaveBeenCalled();
+    await expect(args.onChange).not.toHaveBeenCalled();
   },
 };
 
@@ -179,20 +183,22 @@ export const BackspaceResets: Story = {
     const canvas = within(canvasElement);
 
     // The overridden row has a per-row Reset button (exact name ≠ "Reset all").
-    expect(canvas.getAllByRole('button', { name: 'Reset' })).toHaveLength(1);
+    await expect(canvas.getAllByRole('button', { name: 'Reset' })).toHaveLength(
+      1,
+    );
     const changeButtons = canvas.getAllByRole('button', { name: 'Change' });
 
     await userEvent.click(changeButtons[5]); // app.view-editor row
     await userEvent.keyboard('{Backspace}');
 
-    await waitFor(() => {
-      expect(args.onChange).toHaveBeenCalledWith({});
+    await waitFor(async () => {
+      await expect(args.onChange).toHaveBeenCalledWith({});
     });
     // The removed override no longer shows Reset or the custom badge.
-    await waitFor(() => {
-      expect(canvas.queryByRole('button', { name: 'Reset' })).toBeNull();
+    await waitFor(async () => {
+      await expect(canvas.queryByRole('button', { name: 'Reset' })).toBeNull();
     });
-    expect(canvas.queryByText('custom')).toBeNull();
+    await expect(canvas.queryByText('custom')).toBeNull();
   },
 };
 
@@ -207,8 +213,8 @@ export const ResetAll: Story = {
 
     await userEvent.click(canvas.getByRole('button', { name: 'Reset all' }));
 
-    await waitFor(() => {
-      expect(args.onChange).toHaveBeenCalledWith({});
+    await waitFor(async () => {
+      await expect(args.onChange).toHaveBeenCalledWith({});
     });
   },
 };

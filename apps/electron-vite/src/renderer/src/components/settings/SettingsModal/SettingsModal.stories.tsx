@@ -97,12 +97,12 @@ export const TransparentBackground: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getByText('Appearance')).toBeTruthy();
+    await expect(canvas.getByText('Appearance')).toBeTruthy();
     const toggle = canvas.getByRole('checkbox', {
       name: /Transparent background/i,
     }) as HTMLInputElement;
-    expect(toggle.checked).toBe(true);
-    expect(toggle.disabled).toBe(false);
+    await expect(toggle.checked).toBe(true);
+    await expect(toggle.disabled).toBe(false);
   },
 };
 
@@ -121,11 +121,13 @@ export const TransparencyUnsupported: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getByText('Not supported on this platform.')).toBeTruthy();
+    await expect(
+      canvas.getByText('Not supported on this platform.'),
+    ).toBeTruthy();
     const toggle = canvas.getByRole('checkbox', {
       name: /Transparent background/i,
     }) as HTMLInputElement;
-    expect(toggle.disabled).toBe(true);
+    await expect(toggle.disabled).toBe(true);
   },
 };
 
@@ -144,12 +146,12 @@ export const LivePreviewEnabled: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getByText('Editor')).toBeTruthy();
+    await expect(canvas.getByText('Editor')).toBeTruthy();
     const toggle = canvas.getByRole('checkbox', {
       name: /Live preview/i,
     }) as HTMLInputElement;
-    expect(toggle.checked).toBe(true);
-    expect(toggle.disabled).toBe(false);
+    await expect(toggle.checked).toBe(true);
+    await expect(toggle.disabled).toBe(false);
   },
 };
 
@@ -170,11 +172,11 @@ export const Keybindings: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getByText('Keybindings')).toBeTruthy();
-    expect(canvas.getByText('Search notes')).toBeTruthy();
+    await expect(canvas.getByText('Keybindings')).toBeTruthy();
+    await expect(canvas.getByText('Search notes')).toBeTruthy();
     // Mac-rendered glyph for the `ctrl+k` override (formatCombo on macOS).
-    expect(canvas.getByText('⌃K')).toBeTruthy();
-    expect(canvas.getByText('Reset all')).toBeTruthy();
+    await expect(canvas.getByText('⌃K')).toBeTruthy();
+    await expect(canvas.getByText('Reset all')).toBeTruthy();
   },
 };
 
@@ -194,16 +196,18 @@ export const GraphSection: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    expect(canvas.getByText('Graph')).toBeTruthy();
-    expect(canvas.getByRole('slider', { name: /Link distance/i })).toBeTruthy();
-    expect(
+    await expect(canvas.getByText('Graph')).toBeTruthy();
+    await expect(
+      canvas.getByRole('slider', { name: /Link distance/i }),
+    ).toBeTruthy();
+    await expect(
       canvas.getByRole('slider', { name: /Center gravity/i }),
     ).toBeTruthy();
-    expect(
+    await expect(
       canvas.getByRole('button', { name: 'Reset to defaults' }),
     ).toBeTruthy();
     // 渡した値が数値表示に反映されている
-    expect(canvas.getByText('1.20')).toBeTruthy();
-    expect(canvas.getByText('4.0')).toBeTruthy();
+    await expect(canvas.getByText('1.20')).toBeTruthy();
+    await expect(canvas.getByText('4.0')).toBeTruthy();
   },
 };

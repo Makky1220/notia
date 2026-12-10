@@ -123,9 +123,9 @@ export const SearchResults: Story = {
     searchResults: mockSearchResults,
   },
   play: async ({ canvas, args }) => {
-    expect(canvas.getByText('notia')).toBeTruthy();
+    await expect(canvas.getByText('notia')).toBeTruthy();
     await userEvent.click(canvas.getByText('notia'));
-    expect(args.onSelectNote).toHaveBeenCalledWith(
+    await expect(args.onSelectNote).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'note-notia', type: 'note' }),
     );
   },
@@ -140,7 +140,7 @@ export const SearchEmpty: Story = {
     searchResults: [],
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('No matching notes')).toBeTruthy();
+    await expect(canvas.getByText('No matching notes')).toBeTruthy();
   },
 };
 
@@ -155,7 +155,7 @@ export const SearchTyping: Story = {
     const input = canvas.getByRole('textbox', { name: 'Search notes' });
     await userEvent.type(input, 'side');
     await expect(input).toHaveValue('side');
-    expect(args.onSearchQueryChange).toHaveBeenLastCalledWith('side');
+    await expect(args.onSearchQueryChange).toHaveBeenLastCalledWith('side');
   },
 };
 
@@ -172,7 +172,7 @@ export const SearchEscapeClears: Story = {
     await expect(input).toHaveValue('side');
     await userEvent.keyboard('{Escape}');
     await expect(input).toHaveValue('');
-    expect(args.onSearchQueryChange).toHaveBeenLastCalledWith('');
+    await expect(args.onSearchQueryChange).toHaveBeenLastCalledWith('');
   },
 };
 
@@ -183,8 +183,8 @@ export const TagsTab: Story = {
     onSidebarTabChange: fn(),
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('urgent')).toBeTruthy();
-    expect(canvas.getByText('日本語')).toBeTruthy();
+    await expect(canvas.getByText('urgent')).toBeTruthy();
+    await expect(canvas.getByText('日本語')).toBeTruthy();
   },
 };
 
@@ -196,7 +196,7 @@ export const TagsTabEmpty: Story = {
     tags: [],
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('No tags yet')).toBeTruthy();
+    await expect(canvas.getByText('No tags yet')).toBeTruthy();
   },
 };
 
@@ -208,11 +208,11 @@ export const TagsTabWithSelection: Story = {
     selectedTagIds: ['tag-urgent'],
   },
   play: async ({ canvas, args }) => {
-    expect(canvas.getByText('1 selected')).toBeTruthy();
+    await expect(canvas.getByText('1 selected')).toBeTruthy();
     await userEvent.click(
       canvas.getByRole('button', { name: 'Clear tag selection' }),
     );
-    expect(args.onClearSelection).toHaveBeenCalled();
+    await expect(args.onClearSelection).toHaveBeenCalled();
   },
 };
 
@@ -223,8 +223,8 @@ export const TrashTab: Story = {
     onSidebarTabChange: fn(),
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('2 trashed')).toBeTruthy();
-    expect(canvas.getByText('draft idea')).toBeTruthy();
+    await expect(canvas.getByText('2 trashed')).toBeTruthy();
+    await expect(canvas.getByText('draft idea')).toBeTruthy();
   },
 };
 
@@ -236,7 +236,7 @@ export const TrashTabEmpty: Story = {
     trashedNotes: [],
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('Trash is empty')).toBeTruthy();
+    await expect(canvas.getByText('Trash is empty')).toBeTruthy();
   },
 };
 
@@ -250,13 +250,15 @@ export const TrashTabOperations: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Restore draft idea' }),
     );
-    expect(args.onRestoreTrash).toHaveBeenCalledWith('note-deleted-recent');
+    await expect(args.onRestoreTrash).toHaveBeenCalledWith(
+      'note-deleted-recent',
+    );
     await userEvent.click(
       canvas.getByRole('button', { name: 'Purge draft idea' }),
     );
-    expect(args.onPurgeTrash).toHaveBeenCalledWith('note-deleted-recent');
+    await expect(args.onPurgeTrash).toHaveBeenCalledWith('note-deleted-recent');
     await userEvent.click(canvas.getByRole('button', { name: 'Empty trash' }));
-    expect(args.onPurgeAllTrash).toHaveBeenCalled();
+    await expect(args.onPurgeAllTrash).toHaveBeenCalled();
   },
 };
 
@@ -270,9 +272,9 @@ export const TagFilterResults: Story = {
     tagFilteredNotes: mockTagFilteredNotes,
   },
   play: async ({ canvas, args }) => {
-    expect(canvas.getByText('2 tagged notes')).toBeTruthy();
+    await expect(canvas.getByText('2 tagged notes')).toBeTruthy();
     await userEvent.click(canvas.getByText('README'));
-    expect(args.onSelectNote).toHaveBeenCalledWith(
+    await expect(args.onSelectNote).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'note-readme', type: 'note' }),
     );
   },
@@ -288,7 +290,7 @@ export const TagFilterEmpty: Story = {
     tagFilteredNotes: [],
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('No notes with these tags')).toBeTruthy();
+    await expect(canvas.getByText('No notes with these tags')).toBeTruthy();
   },
 };
 
@@ -306,7 +308,7 @@ export const TagFilterUntitled: Story = {
   play: async ({ canvas, args }) => {
     // タグ付き一覧でも空タイトルは "Untitled" と出す
     await userEvent.click(canvas.getByText('Untitled'));
-    expect(args.onSelectNote).toHaveBeenCalledWith(
+    await expect(args.onSelectNote).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'note-untitled', type: 'note' }),
     );
   },

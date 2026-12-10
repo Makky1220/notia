@@ -51,17 +51,17 @@ export const Default: Story = {
     const header = getHeader(canvasElement);
 
     // ヘッダー自体は drag、メニューボタンは no-drag の内側にある
-    expect(appRegion(header)).toBe('drag');
+    await expect(appRegion(header)).toBe('drag');
     const menuButton = header.querySelector('button');
-    expect(menuButton).not.toBeNull();
-    expect(closestNoDrag(menuButton)).not.toBeNull();
+    await expect(menuButton).not.toBeNull();
+    await expect(closestNoDrag(menuButton)).not.toBeNull();
 
     // グラフ切替ボタンは右端の no-drag の内側にある
     const graphButton = canvas.getByRole('button', { name: 'Graph view' });
-    expect(closestNoDrag(graphButton)).not.toBeNull();
+    await expect(closestNoDrag(graphButton)).not.toBeNull();
 
     await userEvent.click(menuButton!);
-    expect(args.onMenuClick).toHaveBeenCalled();
+    await expect(args.onMenuClick).toHaveBeenCalled();
   },
 };
 
@@ -75,14 +75,14 @@ export const SidebarClosed: Story = {
   play: async ({ canvasElement, args }) => {
     const header = getHeader(canvasElement);
 
-    expect(appRegion(header)).toBe('drag');
+    await expect(appRegion(header)).toBe('drag');
     const menuButton = header.querySelector('button');
-    expect(menuButton).not.toBeNull();
-    expect(closestNoDrag(menuButton)).not.toBeNull();
+    await expect(menuButton).not.toBeNull();
+    await expect(closestNoDrag(menuButton)).not.toBeNull();
 
     // サイドバーが閉じていてもメニューボタンは押せる
     await userEvent.click(menuButton!);
-    expect(args.onMenuClick).toHaveBeenCalled();
+    await expect(args.onMenuClick).toHaveBeenCalled();
   },
 };
 
@@ -97,11 +97,11 @@ export const GraphToggle: Story = {
     const graphButton = canvas.getByRole('button', { name: 'Graph view' });
 
     // ノート表示中は aria-pressed が false、右端の no-drag の内側にある
-    expect(graphButton.getAttribute('aria-pressed')).toBe('false');
-    expect(closestNoDrag(graphButton)).not.toBeNull();
+    await expect(graphButton.getAttribute('aria-pressed')).toBe('false');
+    await expect(closestNoDrag(graphButton)).not.toBeNull();
 
     await userEvent.click(graphButton);
-    expect(args.onToggleMainView).toHaveBeenCalledTimes(1);
+    await expect(args.onToggleMainView).toHaveBeenCalledTimes(1);
   },
 };
 
@@ -116,9 +116,9 @@ export const GraphToggleActive: Story = {
     const graphButton = canvas.getByRole('button', { name: 'Graph view' });
 
     // グラフ表示中は aria-pressed が true
-    expect(graphButton.getAttribute('aria-pressed')).toBe('true');
+    await expect(graphButton.getAttribute('aria-pressed')).toBe('true');
 
     await userEvent.click(graphButton);
-    expect(args.onToggleMainView).toHaveBeenCalledTimes(1);
+    await expect(args.onToggleMainView).toHaveBeenCalledTimes(1);
   },
 };

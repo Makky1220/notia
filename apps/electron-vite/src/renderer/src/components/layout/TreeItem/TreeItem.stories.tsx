@@ -117,6 +117,6 @@ export const FileUntitled: Story = {
   },
   play: async ({ canvas }) => {
     // 新規ノートは空タイトルで作成されるため、一覧では "Untitled" と出す
-    expect(canvas.getByText('Untitled')).toBeTruthy();
+    await expect(canvas.getByText('Untitled')).toBeTruthy();
   },
 };

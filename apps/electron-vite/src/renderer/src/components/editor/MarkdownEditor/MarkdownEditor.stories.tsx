@@ -106,9 +106,9 @@ export const DropImage: Story = {
       linked: false,
     });
 
-    const content = await waitFor(() => {
+    const content = await waitFor(async () => {
       const element = canvasElement.querySelector<HTMLElement>('.cm-content');
-      expect(element).not.toBeNull();
+      await expect(element).not.toBeNull();
       return element as HTMLElement;
     });
 
@@ -127,10 +127,12 @@ export const DropImage: Story = {
       }),
     );
 
-    await waitFor(() => {
-      expect(content.textContent).toContain('![dropped](assets/dropped.png)');
+    await waitFor(async () => {
+      await expect(content.textContent).toContain(
+        '![dropped](assets/dropped.png)',
+      );
     });
-    expect(args.onAttachImage).toHaveBeenCalledTimes(1);
+    await expect(args.onAttachImage).toHaveBeenCalledTimes(1);
   },
 };
 
@@ -146,8 +148,10 @@ export const WithTags: Story = {
     onRemoveTag: fn(),
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('urgent')).toBeTruthy();
-    expect(canvas.getByRole('combobox', { name: 'Add tag' })).toBeTruthy();
+    await expect(canvas.getByText('urgent')).toBeTruthy();
+    await expect(
+      canvas.getByRole('combobox', { name: 'Add tag' }),
+    ).toBeTruthy();
   },
 };
 
@@ -163,9 +167,11 @@ export const WithTagsAllAssigned: Story = {
     onRemoveTag: fn(),
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('日本語')).toBeTruthy();
+    await expect(canvas.getByText('日本語')).toBeTruthy();
     // 全部付け済みなら追加コントロールは出さない
-    expect(canvas.queryByRole('combobox', { name: 'Add tag' })).toBeNull();
+    await expect(
+      canvas.queryByRole('combobox', { name: 'Add tag' }),
+    ).toBeNull();
   },
 };
 
@@ -210,11 +216,11 @@ export const FocusesTitleOnCreate: Story = {
       'Note title',
     ) as HTMLInputElement;
     // 時点ではまだフォーカスされていない
-    expect(document.activeElement).not.toBe(titleInput);
+    await expect(document.activeElement).not.toBe(titleInput);
 
     await userEvent.click(canvas.getByRole('button', { name: 'Create note' }));
 
-    expect(document.activeElement).toBe(titleInput);
+    await expect(document.activeElement).toBe(titleInput);
   },
 };
 
@@ -233,14 +239,14 @@ export const TitlesUntitledNoteAfterCreate: Story = {
     ) as HTMLInputElement;
 
     await userEvent.click(canvas.getByRole('button', { name: 'Create note' }));
-    expect(document.activeElement).toBe(titleInput);
+    await expect(document.activeElement).toBe(titleInput);
 
     // 無題のままだからプレースホルダ（＝空タイトル）が残っている
-    expect(titleInput.value).toBe('');
+    await expect(titleInput.value).toBe('');
 
     // Enter は blur のみという既存挙動を維持している
     await userEvent.type(titleInput, 'Shopping list{Enter}');
-    expect(args.onRename).toHaveBeenCalledWith(
+    await expect(args.onRename).toHaveBeenCalledWith(
       'note-untitled',
       'Shopping list',
     );
@@ -248,6 +254,6 @@ export const TitlesUntitledNoteAfterCreate: Story = {
     // 入力を消して blur しても rename はしない（無題のまま）
     await userEvent.clear(titleInput);
     await userEvent.tab();
-    expect(args.onRename).toHaveBeenCalledTimes(1);
+    await expect(args.onRename).toHaveBeenCalledTimes(1);
   },
 };

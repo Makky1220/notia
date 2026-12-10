@@ -62,19 +62,19 @@ export const EmojiCompletion: Story = {
     await userEvent.click(content);
     await userEvent.type(content, ':thu');
 
-    await waitFor(() => {
-      expect(
+    await waitFor(async () => {
+      await expect(
         canvasElement.querySelector('.cm-tooltip-autocomplete'),
       ).not.toBeNull();
     });
-    await waitFor(() => {
-      expect(
+    await waitFor(async () => {
+      await expect(
         canvasElement.querySelector('.cm-tooltip-autocomplete')?.textContent,
       ).toContain('thumbsup');
     });
 
     const view = (args.onViewReady as any).mock.calls[0][0] as EditorView;
-    expect({ status: completionStatus(view.state) }).toEqual({
+    await expect({ status: completionStatus(view.state) }).toEqual({
       status: 'active',
     });
 
@@ -83,10 +83,10 @@ export const EmojiCompletion: Story = {
     await new Promise((resolve) => setTimeout(resolve, 150));
     await userEvent.keyboard('{Enter}');
 
-    await waitFor(() => {
-      expect(canvasElement.textContent).toContain(':thumbsup:');
+    await waitFor(async () => {
+      await expect(canvasElement.textContent).toContain(':thumbsup:');
     });
-    expect(args.onChange).toHaveBeenCalled();
+    await expect(args.onChange).toHaveBeenCalled();
   },
 };
 
@@ -102,7 +102,9 @@ export const EmojiCompletionNoMatch: Story = {
     await userEvent.type(content, ':qqq');
 
     await new Promise((resolve) => setTimeout(resolve, 400));
-    expect(canvasElement.querySelector('.cm-tooltip-autocomplete')).toBeNull();
+    await expect(
+      canvasElement.querySelector('.cm-tooltip-autocomplete'),
+    ).toBeNull();
   },
 };
 
@@ -130,22 +132,22 @@ export const CodeBlockCompletion: Story = {
             ? await result
             : result
         ) as CompletionResult | null;
-        expect(resolved?.options?.length ?? 0).toBeGreaterThan(0);
+        await expect(resolved?.options?.length ?? 0).toBeGreaterThan(0);
       },
       { timeout: 5000 },
     );
 
     startCompletion(view);
     await waitFor(
-      () => {
-        expect(
+      async () => {
+        await expect(
           canvasElement.querySelector('.cm-tooltip-autocomplete'),
         ).not.toBeNull();
       },
       { timeout: 5000 },
     );
-    await waitFor(() => {
-      expect(
+    await waitFor(async () => {
+      await expect(
         canvasElement.querySelector('.cm-tooltip-autocomplete')?.textContent,
       ).toContain('print');
     });
@@ -166,15 +168,15 @@ export const CodeBlockKeywordCompletion: Story = {
 
     startCompletion(view);
     await waitFor(
-      () => {
-        expect(
+      async () => {
+        await expect(
           canvasElement.querySelector('.cm-tooltip-autocomplete'),
         ).not.toBeNull();
       },
       { timeout: 5000 },
     );
-    await waitFor(() => {
-      expect(
+    await waitFor(async () => {
+      await expect(
         canvasElement.querySelector('.cm-tooltip-autocomplete')?.textContent,
       ).toContain('public');
     });
@@ -191,17 +193,17 @@ export const LivePreview: Story = {
     livePreview: true,
   },
   play: async ({ canvasElement }) => {
-    await waitFor(() => {
-      expect(
+    await waitFor(async () => {
+      await expect(
         canvasElement.querySelector('.cm-live-inline-code'),
       ).not.toBeNull();
     });
 
     const content = canvasElement.querySelector('.cm-content') as HTMLElement;
     // 見出しマーカー `#` とバッククォートが隠れ、本文だけが残る。
-    expect(content.textContent).toContain('Title');
-    expect(content.textContent).not.toContain('#');
-    expect(content.textContent).not.toContain('`');
+    await expect(content.textContent).toContain('Title');
+    await expect(content.textContent).not.toContain('#');
+    await expect(content.textContent).not.toContain('`');
   },
 };
 
@@ -214,8 +216,8 @@ export const LivePreviewTaskCheckbox: Story = {
     livePreview: true,
   },
   play: async ({ canvasElement, args }) => {
-    await waitFor(() => {
-      expect(
+    await waitFor(async () => {
+      await expect(
         canvasElement.querySelector('.cm-live-task-checkbox'),
       ).not.toBeNull();
     });
@@ -223,13 +225,13 @@ export const LivePreviewTaskCheckbox: Story = {
     const checkbox = canvasElement.querySelector(
       '.cm-live-task-checkbox',
     ) as HTMLInputElement;
-    expect(checkbox.checked).toBe(false);
+    await expect(checkbox.checked).toBe(false);
 
     await userEvent.click(checkbox);
 
     // `[ ]` → `[x]` に置換され、チェック済みウィジェットで再描画される。
-    await waitFor(() => {
-      expect(
+    await waitFor(async () => {
+      await expect(
         (
           canvasElement.querySelector(
             '.cm-live-task-checkbox',
@@ -237,7 +239,7 @@ export const LivePreviewTaskCheckbox: Story = {
         ).checked,
       ).toBe(true);
     });
-    expect((args.onChange as any).mock.calls.at(-1)[0]).toContain('[x]');
+    await expect((args.onChange as any).mock.calls.at(-1)[0]).toContain('[x]');
   },
 };
 
@@ -252,16 +254,18 @@ export const TransparentGutter: Story = {
     // エディタ本文と同じ 1 層だけを見せる。
     document.documentElement.dataset.transparent = 'true';
     try {
-      await waitFor(() => {
-        expect(canvasElement.querySelector('.cm-gutters')).not.toBeNull();
+      await waitFor(async () => {
+        await expect(canvasElement.querySelector('.cm-gutters')).not.toBeNull();
       });
 
       const gutter = canvasElement.querySelector('.cm-gutters') as HTMLElement;
       const editor = canvasElement.querySelector('.cm-editor') as HTMLElement;
 
-      expect(getComputedStyle(gutter).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      await expect(getComputedStyle(gutter).backgroundColor).toBe(
+        'rgba(0, 0, 0, 0)',
+      );
       // ガターの背後にはエディタ本体の半透明背景がある（穴ではない）
-      expect(getComputedStyle(editor).backgroundColor).not.toBe(
+      await expect(getComputedStyle(editor).backgroundColor).not.toBe(
         'rgba(0, 0, 0, 0)',
       );
     } finally {

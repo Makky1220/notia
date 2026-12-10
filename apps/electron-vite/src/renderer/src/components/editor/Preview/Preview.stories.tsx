@@ -63,12 +63,14 @@ export const GemojiShortcodes: Story = {
 
     const preview = canvasElement.querySelector('.preview');
     const body = preview?.querySelector('p');
-    expect(body?.textContent).toBe('Hello 😄 at 12:30 and 👍');
+    await expect(body?.textContent).toBe('Hello 😄 at 12:30 and 👍');
 
     const inlineCode = preview?.querySelector('p code');
-    expect(inlineCode?.textContent).toBe(':wink:');
+    await expect(inlineCode?.textContent).toBe(':wink:');
 
-    expect(preview?.querySelector('pre')?.textContent).toContain("':smile:'");
+    await expect(preview?.querySelector('pre')?.textContent).toContain(
+      "':smile:'",
+    );
   },
 };
 
@@ -90,17 +92,17 @@ export const ImageSources: Story = {
     doc: imageDoc(),
   },
   play: async ({ canvasElement }) => {
-    const images = await waitFor(() => {
+    const images = await waitFor(async () => {
       const found =
         canvasElement.querySelectorAll<HTMLImageElement>('.preview-image');
-      expect(found).toHaveLength(2);
+      await expect(found).toHaveLength(2);
       return found;
     });
 
-    expect(images[0].getAttribute('src')).toBe(
+    await expect(images[0].getAttribute('src')).toBe(
       'note-asset://vault/assets/photo.png',
     );
-    expect(images[1].getAttribute('src')).toBe(previewOriginImage());
+    await expect(images[1].getAttribute('src')).toBe(previewOriginImage());
   },
 };
 
@@ -109,35 +111,35 @@ export const ImageLightbox: Story = {
     doc: `![remote](${previewOriginImage()})`,
   },
   play: async ({ canvasElement }) => {
-    const image = await waitFor(() => {
+    const image = await waitFor(async () => {
       const found =
         canvasElement.querySelector<HTMLImageElement>('.preview-image');
-      expect(found).not.toBeNull();
+      await expect(found).not.toBeNull();
       return found as HTMLImageElement;
     });
 
     // Click-to-open.
     await userEvent.click(image);
 
-    const dialog = await waitFor(() => {
+    const dialog = await waitFor(async () => {
       const found = document.querySelector<HTMLElement>('[role="dialog"]');
-      expect(found).not.toBeNull();
+      await expect(found).not.toBeNull();
       return found as HTMLElement;
     });
-    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    await expect(dialog.getAttribute('aria-modal')).toBe('true');
 
     // Escape closes. Focus return is covered by the ImageViewer story, where
     // the trigger is guaranteed to remain focusable.
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => {
-      expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await waitFor(async () => {
+      await expect(document.querySelector('[role="dialog"]')).toBeNull();
     });
 
     // Close button.
     await userEvent.click(image);
-    const closeDialog = await waitFor(() => {
+    const closeDialog = await waitFor(async () => {
       const found = document.querySelector<HTMLElement>('[role="dialog"]');
-      expect(found).not.toBeNull();
+      await expect(found).not.toBeNull();
       return found as HTMLElement;
     });
     await userEvent.click(
@@ -145,27 +147,27 @@ export const ImageLightbox: Story = {
         name: 'Close image preview',
       }),
     );
-    await waitFor(() => {
-      expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await waitFor(async () => {
+      await expect(document.querySelector('[role="dialog"]')).toBeNull();
     });
 
     // Backdrop click (the image itself must not close it).
     await userEvent.click(image);
-    const backdropDialog = await waitFor(() => {
+    const backdropDialog = await waitFor(async () => {
       const found = document.querySelector<HTMLElement>('[role="dialog"]');
-      expect(found).not.toBeNull();
+      await expect(found).not.toBeNull();
       return found as HTMLElement;
     });
     const viewerImage = backdropDialog.querySelector<HTMLImageElement>(
       '.image-viewer-image',
     );
-    expect(viewerImage).not.toBeNull();
+    await expect(viewerImage).not.toBeNull();
     viewerImage?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    await expect(document.querySelector('[role="dialog"]')).not.toBeNull();
 
     backdropDialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await waitFor(() => {
-      expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await waitFor(async () => {
+      await expect(document.querySelector('[role="dialog"]')).toBeNull();
     });
   },
 };

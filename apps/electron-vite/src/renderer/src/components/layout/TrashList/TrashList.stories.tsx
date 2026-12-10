@@ -36,8 +36,8 @@ export const Default: Story = {
     ...baseArgs,
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('2 trashed')).toBeTruthy();
-    expect(canvas.getByText('draft idea')).toBeTruthy();
+    await expect(canvas.getByText('2 trashed')).toBeTruthy();
+    await expect(canvas.getByText('draft idea')).toBeTruthy();
   },
 };
 
@@ -47,7 +47,7 @@ export const UntitledShownAsLabel: Story = {
   },
   play: async ({ canvas }) => {
     // 空タイトルのノートは "Untitled" と表示する
-    expect(canvas.getByText('Untitled')).toBeTruthy();
+    await expect(canvas.getByText('Untitled')).toBeTruthy();
   },
 };
 
@@ -57,9 +57,11 @@ export const Empty: Story = {
     notes: [],
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('Trash is empty')).toBeTruthy();
+    await expect(canvas.getByText('Trash is empty')).toBeTruthy();
     // 空のときは Empty trash ボタンは表示しない
-    expect(canvas.queryByRole('button', { name: 'Empty trash' })).toBeNull();
+    await expect(
+      canvas.queryByRole('button', { name: 'Empty trash' }),
+    ).toBeNull();
   },
 };
 
@@ -71,7 +73,7 @@ export const RestoreNote: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Restore draft idea' }),
     );
-    expect(args.onRestore).toHaveBeenCalledWith('note-deleted-recent');
+    await expect(args.onRestore).toHaveBeenCalledWith('note-deleted-recent');
   },
 };
 
@@ -83,7 +85,7 @@ export const PurgeNote: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Purge draft idea' }),
     );
-    expect(args.onPurge).toHaveBeenCalledWith('note-deleted-recent');
+    await expect(args.onPurge).toHaveBeenCalledWith('note-deleted-recent');
   },
 };
 
@@ -93,6 +95,6 @@ export const EmptyTrash: Story = {
   },
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Empty trash' }));
-    expect(args.onPurgeAll).toHaveBeenCalled();
+    await expect(args.onPurgeAll).toHaveBeenCalled();
   },
 };

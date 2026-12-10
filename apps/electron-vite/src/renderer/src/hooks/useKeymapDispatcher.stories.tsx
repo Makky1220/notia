@@ -88,8 +88,8 @@ export const AppActionFires: Story = {
     const canvas = within(canvasElement);
     // mod+f → app.search-notes
     dispatchKey('f', 'KeyF', MOD_KEY);
-    await waitFor(() => {
-      expect(canvas.getByTestId('fired').textContent).toContain(
+    await waitFor(async () => {
+      await expect(canvas.getByTestId('fired').textContent).toContain(
         'app.search-notes',
       );
     });
@@ -105,12 +105,12 @@ export const EditorActionFires: Story = {
     const canvas = within(canvasElement);
     // mod+k → editor.insert-link
     dispatchKey('k', 'KeyK', MOD_KEY);
-    await waitFor(() => {
-      expect(canvas.getByTestId('fired').textContent).toContain(
+    await waitFor(async () => {
+      await expect(canvas.getByTestId('fired').textContent).toContain(
         'editor.insert-link',
       );
     });
-    expect(args.actions['editor.insert-link'] as any).toHaveBeenCalled();
+    await expect(args.actions['editor.insert-link'] as any).toHaveBeenCalled();
   },
 };
 
@@ -126,18 +126,18 @@ export const ModifierlessGuardSkipsInput: Story = {
     await userEvent.click(canvas.getByTestId('input'));
     dispatchKey('F5', 'F5');
     await waitABit();
-    expect(canvas.getByTestId('fired').textContent).toBe('none');
-    expect(args.actions['app.save-note'] as any).not.toHaveBeenCalled();
+    await expect(canvas.getByTestId('fired').textContent).toBe('none');
+    await expect(args.actions['app.save-note'] as any).not.toHaveBeenCalled();
 
     // Blur the input (click a non-focusable div) — now the combo fires.
     await userEvent.click(canvas.getByTestId('fired'));
     dispatchKey('F5', 'F5');
-    await waitFor(() => {
-      expect(canvas.getByTestId('fired').textContent).toContain(
+    await waitFor(async () => {
+      await expect(canvas.getByTestId('fired').textContent).toContain(
         'app.save-note',
       );
     });
-    expect(args.actions['app.save-note'] as any).toHaveBeenCalled();
+    await expect(args.actions['app.save-note'] as any).toHaveBeenCalled();
   },
 };
 
@@ -151,6 +151,6 @@ export const DisabledSkips: Story = {
     const canvas = within(canvasElement);
     dispatchKey('f', 'KeyF', MOD_KEY);
     await waitABit();
-    expect(canvas.getByTestId('fired').textContent).toBe('none');
+    await expect(canvas.getByTestId('fired').textContent).toBe('none');
   },
 };

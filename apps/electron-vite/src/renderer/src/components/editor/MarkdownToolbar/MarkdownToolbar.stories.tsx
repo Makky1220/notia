@@ -49,6 +49,6 @@ export const PickImage: Story = {
   },
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByTitle('Insert image'));
-    expect(args.onPickImages).toHaveBeenCalledTimes(1);
+    await expect(args.onPickImages).toHaveBeenCalledTimes(1);
   },
 };

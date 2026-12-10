@@ -46,7 +46,7 @@ export const WithSelection: Story = {
     selectedTagIds: ['tag-urgent', 'tag-work'],
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('2 selected')).toBeTruthy();
+    await expect(canvas.getByText('2 selected')).toBeTruthy();
   },
 };
 
@@ -56,7 +56,7 @@ export const Empty: Story = {
     tags: [],
   },
   play: async ({ canvas }) => {
-    expect(canvas.getByText('No tags yet')).toBeTruthy();
+    await expect(canvas.getByText('No tags yet')).toBeTruthy();
   },
 };
 
@@ -66,7 +66,7 @@ export const ToggleTag: Story = {
   },
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByText('urgent'));
-    expect(args.onToggleTag).toHaveBeenCalledWith('tag-urgent');
+    await expect(args.onToggleTag).toHaveBeenCalledWith('tag-urgent');
   },
 };
 
@@ -77,7 +77,7 @@ export const CreateTag: Story = {
   play: async ({ canvas, args }) => {
     const input = canvas.getByRole('textbox', { name: 'New tag name' });
     await userEvent.type(input, 'idea{Enter}');
-    expect(args.onCreateTag).toHaveBeenCalledWith('idea');
+    await expect(args.onCreateTag).toHaveBeenCalledWith('idea');
     await expect(input).toHaveValue('');
   },
 };
@@ -89,7 +89,7 @@ export const CreateTagIgnoresBlank: Story = {
   play: async ({ canvas, args }) => {
     const input = canvas.getByRole('textbox', { name: 'New tag name' });
     await userEvent.type(input, '   {Enter}');
-    expect(args.onCreateTag).not.toHaveBeenCalled();
+    await expect(args.onCreateTag).not.toHaveBeenCalled();
   },
 };
 
@@ -106,7 +106,10 @@ export const RenameTag: Story = {
     const input = canvas.getByRole('textbox', { name: 'Rename tag recipe' });
     await userEvent.clear(input);
     await userEvent.type(input, 'cooking{Enter}');
-    expect(args.onRenameTag).toHaveBeenCalledWith('tag-recipe', 'cooking');
+    await expect(args.onRenameTag).toHaveBeenCalledWith(
+      'tag-recipe',
+      'cooking',
+    );
   },
 };
 
@@ -120,7 +123,7 @@ export const DeleteTag: Story = {
       keys: '[MouseRight]',
     });
     await userEvent.click(canvas.getByText('Delete'));
-    expect(args.onDeleteTag).toHaveBeenCalledWith('tag-work');
+    await expect(args.onDeleteTag).toHaveBeenCalledWith('tag-work');
   },
 };
 
@@ -133,6 +136,6 @@ export const ClearSelection: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Clear tag selection' }),
     );
-    expect(args.onClearSelection).toHaveBeenCalled();
+    await expect(args.onClearSelection).toHaveBeenCalled();
   },
 };

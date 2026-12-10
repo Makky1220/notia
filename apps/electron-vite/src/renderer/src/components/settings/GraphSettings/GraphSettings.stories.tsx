@@ -44,19 +44,19 @@ export const Default: Story = {
     const centerGravity = canvas.getByRole('slider', {
       name: /Center gravity/i,
     });
-    expect(linkDistance).toBeTruthy();
-    expect(centerGravity).toBeTruthy();
+    await expect(linkDistance).toBeTruthy();
+    await expect(centerGravity).toBeTruthy();
 
     // 既定値の表示（linkDistance 0.60 / gravity 2.0）
-    expect(canvas.getByText('0.60')).toBeTruthy();
-    expect(canvas.getByText('2.0')).toBeTruthy();
+    await expect(canvas.getByText('0.60')).toBeTruthy();
+    await expect(canvas.getByText('2.0')).toBeTruthy();
 
     // スライダーは実ブラウザのキーボード操作で値を 1 ステップ動かす
     linkDistance.focus();
     await userEvent.keyboard('{ArrowRight}');
 
-    await waitFor(() => {
-      expect(args.onChange).toHaveBeenCalledWith({
+    await waitFor(async () => {
+      await expect(args.onChange).toHaveBeenCalledWith({
         linkDistance: expect.closeTo(0.65, 5),
         gravity: 2,
       });
@@ -67,8 +67,8 @@ export const Default: Story = {
       canvas.getByRole('button', { name: 'Reset to defaults' }),
     );
 
-    await waitFor(() => {
-      expect(args.onChange).toHaveBeenCalledWith({
+    await waitFor(async () => {
+      await expect(args.onChange).toHaveBeenCalledWith({
         linkDistance: 0.6,
         gravity: 2,
       });

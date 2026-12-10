@@ -157,9 +157,9 @@ export const Default: Story = {
     onOpenNote: fn(),
   },
   play: async ({ canvas, args }) => {
-    expect(canvas.getAllByRole('button')).toHaveLength(5);
+    await expect(canvas.getAllByRole('button')).toHaveLength(5);
     await userEvent.click(canvas.getByRole('button', { name: 'Alpha' }));
-    expect(args.onOpenNote).toHaveBeenCalledWith('n1');
+    await expect(args.onOpenNote).toHaveBeenCalledWith('n1');
   },
 };
 
@@ -192,17 +192,17 @@ export const HoverHighlightsNeighbors: Story = {
   },
   play: async ({ canvas }) => {
     await userEvent.hover(canvas.getByRole('button', { name: 'Alpha' }));
-    await waitFor(() => {
+    await waitFor(async () => {
       // ホバー中ノードと隣接ノードはハイライト、非隣接は減光される
-      expect(
+      await expect(
         canvas.getByRole('button', { name: 'Alpha' }).dataset.highlighted,
       ).toBe('true');
-      expect(
+      await expect(
         canvas.getByRole('button', { name: 'Beta' }).dataset.highlighted,
       ).toBe('true');
-      expect(canvas.getByRole('button', { name: 'Delta' }).dataset.dimmed).toBe(
-        'true',
-      );
+      await expect(
+        canvas.getByRole('button', { name: 'Delta' }).dataset.dimmed,
+      ).toBe('true');
     });
   },
 };
@@ -228,8 +228,8 @@ export const CustomSettings: Story = {
   ),
   play: async ({ canvas }) => {
     // 左右それぞれのビューが 5 ノード分のボタンを描画する
-    await waitFor(() => {
-      expect(canvas.getAllByRole('button')).toHaveLength(10);
+    await waitFor(async () => {
+      await expect(canvas.getAllByRole('button')).toHaveLength(10);
     });
 
     const [custom, fallback] = canvas.getAllByRole('button', {
@@ -243,10 +243,10 @@ export const CustomSettings: Story = {
 
     const customTransform = custom.style.transform;
     const fallbackTransform = fallback.style.transform;
-    expect(customTransform).not.toBe('');
-    expect(fallbackTransform).not.toBe('');
+    await expect(customTransform).not.toBe('');
+    await expect(fallbackTransform).not.toBe('');
     // 力学パラメータが違うので平衡位置も違う
-    expect(customTransform).not.toBe(fallbackTransform);
+    await expect(customTransform).not.toBe(fallbackTransform);
   },
 };
 
@@ -267,7 +267,7 @@ export const SettingsChangeKeepsPositions: Story = {
   ),
   play: async ({ canvas }) => {
     const nodeButtons = canvas.getAllByRole('button', { name: NODE_NAME });
-    expect(nodeButtons).toHaveLength(5);
+    await expect(nodeButtons).toHaveLength(5);
 
     // 1 フレームごとの位置を記録する
     const frames = new Map<Element, string[]>();
@@ -293,30 +293,30 @@ export const SettingsChangeKeepsPositions: Story = {
     );
 
     // 設定変更で再加熱され、位置が動き出す
-    await waitFor(() => {
-      expect(nodeButtons[0]!.style.transform).not.toBe(
+    await waitFor(async () => {
+      await expect(nodeButtons[0]!.style.transform).not.toBe(
         before.get(nodeButtons[0]!),
       );
     });
 
     // 複数フレームかけて動く（アニメーションで再平衡する）
-    await waitFor(() => {
+    await waitFor(async () => {
       const total = [...frames.values()].reduce(
         (sum, list) => sum + list.length,
         0,
       );
-      expect(total).toBeGreaterThan(1);
+      await expect(total).toBeGreaterThan(1);
     });
 
     // 1 フレーム目の移動は小さい = 作り直さず位置を保ったまま再平衡する
     for (const node of nodeButtons) {
       const start = parseTranslate(before.get(node) ?? '');
-      expect(start).not.toBeNull();
+      await expect(start).not.toBeNull();
       const first = (frames.get(node) ?? [])
         .map(parseTranslate)
         .find((point) => point && distance(start!, point) > 0.5);
-      expect(first).toBeTruthy();
-      expect(distance(start!, first!)).toBeLessThan(40);
+      await expect(first).toBeTruthy();
+      await expect(distance(start!, first!)).toBeLessThan(40);
     }
   },
 };

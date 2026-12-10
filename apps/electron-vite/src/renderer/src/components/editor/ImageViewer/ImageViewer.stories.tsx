@@ -31,22 +31,24 @@ export const Open: Story = {
     const dialog = await screen.findByRole('dialog', {
       name: 'Image preview: Sample image',
     });
-    expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(screen.getByRole('img', { name: 'Sample image' })).toBeTruthy();
+    await expect(dialog.getAttribute('aria-modal')).toBe('true');
+    await expect(
+      screen.getByRole('img', { name: 'Sample image' }),
+    ).toBeTruthy();
 
     // Close button.
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Close image preview' }),
     );
-    expect(args.onClose).toHaveBeenCalledTimes(1);
+    await expect(args.onClose).toHaveBeenCalledTimes(1);
 
     // Escape.
     await userEvent.keyboard('{Escape}');
-    expect(args.onClose).toHaveBeenCalledTimes(2);
+    await expect(args.onClose).toHaveBeenCalledTimes(2);
 
     // Backdrop click (the dialog itself, not the image or the button).
     dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(args.onClose).toHaveBeenCalledTimes(3);
+    await expect(args.onClose).toHaveBeenCalledTimes(3);
   },
 };
 
@@ -77,9 +79,9 @@ export const FocusReturnsToTrigger: Story = {
 
     await screen.findByRole('dialog', { name: 'Image preview: Sample image' });
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(async () => {
+      await expect(screen.queryByRole('dialog')).toBeNull();
     });
-    expect(document.activeElement).toBe(trigger);
+    await expect(document.activeElement).toBe(trigger);
   },
 };
