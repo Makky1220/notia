@@ -503,7 +503,11 @@ app.whenReady().then(async () => {
   // vault が開いているときだけ retention を過ぎたゴミ箱ノートを sweep する。
   const root = vaultService.getRoot();
   if (root) {
-    await vault.sweepExpiredTrash(db, root, settings.trash.retentionDays);
+    try {
+      await vault.sweepExpiredTrash(db, root, settings.trash.retentionDays);
+    } catch (error) {
+      console.error('[vault] failed to sweep expired trash:', error);
+    }
   }
 
   app.on('activate', function () {
