@@ -470,8 +470,9 @@ function App() {
     const next = await window.api.getTree();
     setTree(next);
     expandDaily(next);
+    scheduleGraphRefresh();
     await openNote(note.id);
-  }, [openNote, expandDaily]);
+  }, [openNote, expandDaily, scheduleGraphRefresh]);
 
   const handleCalendarSelectNote = useCallback(
     async (noteId: string) => {
@@ -504,11 +505,12 @@ function App() {
 
       const note = await window.api.createNote({ content });
       await refreshTree();
+      scheduleGraphRefresh();
       await openNote(note.id);
       // タイトル入力欄にフォーカス
       setTitleFocusRequest((n) => n + 1);
     },
-    [refreshTree, openNote],
+    [refreshTree, openNote, scheduleGraphRefresh],
   );
 
   const handleDeleteNode = useCallback(
@@ -535,8 +537,15 @@ function App() {
       await refreshTrashedNotes().catch(() => {
         // no-op; the trash tab simply stays empty
       });
+      scheduleGraphRefresh();
     },
-    [activeNoteId, refreshTree, refreshTrashedNotes, setActiveContent],
+    [
+      activeNoteId,
+      refreshTree,
+      refreshTrashedNotes,
+      setActiveContent,
+      scheduleGraphRefresh,
+    ],
   );
 
   const handleRenameNode = useCallback(
@@ -555,8 +564,9 @@ function App() {
         }
       }
       await refreshTree();
+      scheduleGraphRefresh();
     },
-    [activeNoteId, refreshTree, setActiveContent],
+    [activeNoteId, refreshTree, setActiveContent, scheduleGraphRefresh],
   );
 
   const handleToggleFolder = useCallback((id: string) => {
@@ -572,11 +582,12 @@ function App() {
     const result = await window.api.importMarkdown();
     if (!result) return;
     await refreshTree();
+    scheduleGraphRefresh();
     const message = result.failed
       ? `Imported ${result.imported}, skipped ${result.skipped} (${result.failed} failed)`
       : `Imported ${result.imported}, skipped ${result.skipped}`;
     flashStatus(message);
-  }, [refreshTree, flashStatus]);
+  }, [refreshTree, flashStatus, scheduleGraphRefresh]);
 
   const handleExportMarkdown = useCallback(async () => {
     const result = await window.api.exportMarkdown();
@@ -734,8 +745,9 @@ function App() {
         return;
       }
       await refreshAfterTrashChange();
+      scheduleGraphRefresh();
     },
-    [flashStatus, refreshAfterTrashChange],
+    [flashStatus, refreshAfterTrashChange, scheduleGraphRefresh],
   );
 
   const handlePurgeTrash = useCallback(
@@ -749,8 +761,9 @@ function App() {
         return;
       }
       await refreshAfterTrashChange();
+      scheduleGraphRefresh();
     },
-    [flashStatus, refreshAfterTrashChange],
+    [flashStatus, refreshAfterTrashChange, scheduleGraphRefresh],
   );
 
   const handlePurgeAllTrash = useCallback(async () => {
@@ -767,7 +780,8 @@ function App() {
       return;
     }
     await refreshAfterTrashChange();
-  }, [flashStatus, refreshAfterTrashChange]);
+    scheduleGraphRefresh();
+  }, [flashStatus, refreshAfterTrashChange, scheduleGraphRefresh]);
 
   /** ノートに付与するタグ id 集合を差分計算して反映する。 */
   const applyNoteTagIds = useCallback(
