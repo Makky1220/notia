@@ -281,7 +281,7 @@ export function searchNotes(db: DatabaseSync, query: string): SearchResult[] {
   const ftsQuery = trimmed.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
   const rows =
-    [...ftsQuery].length >= 3
+    Array.from(ftsQuery).length >= 3
       ? (db
           .prepare(
             `SELECT n.id, n.title, n.folder_id AS folderId,
