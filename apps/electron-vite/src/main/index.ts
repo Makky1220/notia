@@ -441,10 +441,6 @@ function createSettingsWindow(): void {
     settingsWindow.show();
   });
 
-  settingsWindow.on('closed', () => {
-    // no-op
-  });
-
   settingsWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url);
     return { action: 'deny' };
