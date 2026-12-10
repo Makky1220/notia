@@ -15,6 +15,14 @@
 永続化 effect（`themeId` / `fontSettings` / `keymap` / `appearance`）は、起動時の
 bootstrap 直後に同一値の `settings:set` を 1 回ずつ送信する。
 
+## 更新（2026-12-10 / 解消）
+
+`settingsReadyRef` を廃止し、「読み込み完了」を表す `settingsLoaded` state と
+「永続化許可」を表す `persistEnabledRef` に分離した。bootstrap の値を反映した
+コミットの後にだけ persist effect が書き込むため、起動直後の同一値 `settings:set`
+は送信されない。`syncedSettingsRef` は他ウィンドウ（設定ウィンドウ）からの
+`settings:changed` エコーバック抑止として引き続き使う。
+
 ## Impact
 
 - 起動ごとに同期対象フィールド数ぶん（現在 4 件）の冗長な `settings:set` IPC。

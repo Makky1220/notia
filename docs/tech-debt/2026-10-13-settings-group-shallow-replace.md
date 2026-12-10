@@ -25,6 +25,13 @@
 ときの同種の課題。`graph` で行った「グループ単位の deep merge」を一般化して
 適用するか、フラットなパッチ API へ移すかは未決。
 
+## 更新（2026-12-10 / 解消）
+
+`storeSettings` のグループ単位 deep merge を `editor` / `appearance` / `fontSettings` /
+`trash` / `vault` / `graph` に一般化した（`src/main/db/repositories.ts` の
+`mergeSection`）。`{ editor: { vimMode } }` のような部分更新でも兄弟フィールドが
+保持されるようになり、`repositories.test.ts` にグループ単位の部分更新テストを追加した。
+
 ## Impact
 
 - 将来 `editor` や `appearance` に 2 つ目のフィールドを追加したとき、

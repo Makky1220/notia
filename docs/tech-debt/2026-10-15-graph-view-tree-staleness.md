@@ -14,6 +14,14 @@
 エコー抑止されるため）。したがってグラフ表示中にこれらを行うと、グラフは次の再取得まで
 古いままになります。
 
+## 更新（2026-12-10 / 解消）
+
+ツリー操作の成功後に `scheduleGraphRefresh()` を呼ぶようにした
+（`handleCreateDailyNote` / `handleTemplateSelect` / `handleDeleteNode` /
+`handleRenameNode` / `handleImportMarkdown` / `handleRestoreTrash` /
+`handlePurgeTrash` / `handlePurgeAllTrash`）。グラフ表示中のみ 400ms デバウンスで
+再取得する既存ヘルパを再利用している。
+
 ## Impact
 
 - グラフ表示中にノートを削除しても、そのノード / エッジが表示に残る。
