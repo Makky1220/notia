@@ -22,6 +22,7 @@ import {
   backdropForPlatform,
   FALLBACK_BACKGROUND,
 } from './window-backdrop';
+import { normalizeWindowSize } from './window-size';
 
 // The application identity (and its userData directory) must be configured
 // before any module asks Electron for the userData path.
@@ -337,9 +338,11 @@ function registerIpcHandlers(): void {
 
   // ---- window ----
   ipcMain.handle('resize-window', async (_, width: number, height: number) => {
+    const size = normalizeWindowSize(width, height);
+    if (!size) return;
     const win = BrowserWindow.getAllWindows()[0];
     if (win) {
-      win.setSize(width, height);
+      win.setSize(size.width, size.height);
       win.center();
     }
   });
