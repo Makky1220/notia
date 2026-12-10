@@ -36,11 +36,9 @@ interface MarkdownImageProps {
  * inspectable, and a status span reports that the image is unavailable.
  */
 const MarkdownImage = ({ src, alt, title, onOpen }: MarkdownImageProps) => {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  // src が変われば失敗状態は自動的に解除される（effect でのリセット不要）。
+  const failed = failedSrc === src;
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLImageElement>) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -61,7 +59,7 @@ const MarkdownImage = ({ src, alt, title, onOpen }: MarkdownImageProps) => {
         aria-label={`Open image: ${alt || 'image'}`}
         style={failed ? { display: 'none' } : undefined}
         onClick={onOpen}
-        onError={() => setFailed(true)}
+        onError={() => setFailedSrc(src)}
         onKeyDown={handleKeyDown}
       />
       {failed && (
@@ -153,7 +151,7 @@ export const Preview = ({ doc, onCheckboxToggle }: Props) => {
         console.error('not worked remark parse', error);
       }
     };
-    processMarkdown();
+    void processMarkdown();
   }, [doc, onCheckboxToggle, openViewer]);
 
   return (

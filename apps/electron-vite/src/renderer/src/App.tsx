@@ -878,10 +878,7 @@ function App() {
 
   useEffect(() => {
     const query = searchQuery.trim();
-    if (!query) {
-      setSearchResults([]);
-      return;
-    }
+    if (!query) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       void window.api
@@ -1043,7 +1040,7 @@ function App() {
         onCalendarCreateDailyNote={handleCalendarCreateDailyNote}
         searchQuery={searchQuery}
         onSearchQueryChange={setSearchQuery}
-        searchResults={searchResults}
+        searchResults={searchQuery.trim() ? searchResults : []}
         searchInputRef={searchInputRef}
         tags={tags}
         selectedTagIds={selectedTagIds}

@@ -1,5 +1,4 @@
 import { Menu, Network } from 'lucide-react';
-import { useEffect, useState } from 'react';
 
 import { Button } from '@notia/ui';
 
@@ -16,13 +15,9 @@ export const Header = ({
   mainView,
   onToggleMainView,
 }: Props) => {
-  const [isMac, setIsMac] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setIsMac(navigator.userAgent.includes('Mac'));
-    }
-  }, []);
+  // プラットフォーム判定はレンダー時に確定する静的値なので state にしない。
+  const isMac =
+    typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
 
   return (
     <header

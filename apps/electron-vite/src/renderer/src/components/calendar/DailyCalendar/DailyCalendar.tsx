@@ -37,7 +37,7 @@ export const DailyCalendar = ({
   onSelectNote,
   onCreateDailyNote,
 }: Props) => {
-  const today = new Date();
+  const [today] = useState(() => new Date());
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
 

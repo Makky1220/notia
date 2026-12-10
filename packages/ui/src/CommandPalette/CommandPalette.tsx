@@ -69,7 +69,7 @@ export function CommandPalette({
         return;
       }
     },
-    [isOpen, filtered, selectedIndex, onClose, onSelect],
+    [filtered, selectedIndex, onClose, onSelect],
   );
 
   const handleQueryChange = useCallback(

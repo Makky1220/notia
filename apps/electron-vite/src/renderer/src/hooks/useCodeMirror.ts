@@ -56,6 +56,8 @@ const useCodeMirror = (props: Props) => {
     ((files: File[], pos: number) => void) | undefined
   >(props.onDropFiles);
   const suppressOnChangeRef = useRef(false);
+  // エディタ生成時の初期値のみ参照する。以後の切替は compartment effect で反映する。
+  const initialVimModeRef = useRef(props.vimMode);
 
   useEffect(() => {
     onChangeRef.current = props.onChange;
@@ -101,7 +103,7 @@ const useCodeMirror = (props: Props) => {
           livePreviewCompartment.of(
             props.livePreview ? livePreviewExtension : [],
           ),
-          vimCompartment.of(props.vimMode ? vim() : []),
+          vimCompartment.of(initialVimModeRef.current ? vim() : []),
           EditorView.lineWrapping,
           EditorView.domEventHandlers({
             dragover(event) {

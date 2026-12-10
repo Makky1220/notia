@@ -26,7 +26,7 @@ interface SettingsState {
   gitEnabled: boolean;
 }
 
-function SettingsWindow() {
+export function SettingsWindow() {
   const [state, setState] = useState<SettingsState | null>(null);
   const settingsRef = useRef<SettingsState | null>(null);
 
