@@ -49,6 +49,37 @@ export const EmptyDocument: Story = {
   },
 };
 
+export const VimVisualSelection: Story = {
+  args: {
+    initialDoc: 'hello world\n',
+    onChange: fn(),
+    onViewReady: fn(),
+    vimMode: true,
+  },
+  play: async ({ canvasElement, args }) => {
+    const content = within(canvasElement).getByRole('textbox');
+    await userEvent.click(content);
+
+    const view = (args.onViewReady as any).mock.calls[0][0] as EditorView;
+    // ビジュアルモード相当の非空選択を張る。Vim モード中はネイティブの
+    // ::selection が透明化されるため、drawSelection のレイヤーに
+    // ハイライトが描画されることを確認する。
+    view.dispatch({ selection: { anchor: 0, head: 2 } });
+    view.focus();
+
+    await expect(
+      canvasElement.querySelector('.cm-scroller.cm-vimMode'),
+    ).not.toBeNull();
+    await waitFor(async () => {
+      const selection = canvasElement.querySelector(
+        '.cm-selectionLayer .cm-selectionBackground',
+      ) as HTMLElement | null;
+      await expect(selection).not.toBeNull();
+      await expect(selection!.getBoundingClientRect().width).toBeGreaterThan(0);
+    });
+  },
+};
+
 export const EmojiCompletion: Story = {
   args: {
     initialDoc: '',

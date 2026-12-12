@@ -10,6 +10,7 @@ import { languages } from '@codemirror/language-data';
 import { Compartment, EditorState } from '@codemirror/state';
 import {
   EditorView,
+  drawSelection,
   highlightActiveLine,
   highlightActiveLineGutter,
   keymap,
@@ -85,6 +86,9 @@ const useCodeMirror = (props: Props) => {
           indentOnInput(),
           bracketMatching(),
           highlightActiveLine(),
+          // Vim モードはネイティブの ::selection を透明化するため、
+          // ビジュアルモードの選択範囲は drawSelection で描画する。
+          drawSelection(),
           syntaxHighlighting(editorHighlightStyle),
           markdown({
             base: markdownLanguage,
