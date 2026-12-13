@@ -1,5 +1,10 @@
 import { autocompletion } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+} from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import {
   bracketMatching,
@@ -79,7 +84,7 @@ const useCodeMirror = (props: Props) => {
       const startState = EditorState.create({
         doc: props.initialDoc,
         extensions: [
-          keymap.of([...defaultKeymap, ...historyKeymap]),
+          keymap.of([...defaultKeymap, indentWithTab, ...historyKeymap]),
           lineNumbers(),
           highlightActiveLineGutter(),
           history(),
