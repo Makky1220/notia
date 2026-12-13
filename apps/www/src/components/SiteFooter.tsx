@@ -26,7 +26,6 @@ export function SiteFooter() {
             className="inline-flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-app-accent"
           >
             <img src="/favicon.png" alt="" className="h-7 w-7" />
-            <img src="/favicon.svg" alt="" className="h-7 w-7" />
             <span className="text-sm font-semibold tracking-tight">Notia</span>
           </a>
           <p className="mt-3 text-sm leading-relaxed text-app-text-muted">
