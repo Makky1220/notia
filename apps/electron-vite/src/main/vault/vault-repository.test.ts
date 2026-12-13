@@ -34,6 +34,11 @@ import {
   writeVaultFile,
   type VaultFileRead,
 } from './vault-store';
+import {
+  readTagRegistry,
+  setTagColorInRegistry,
+  tagRegistryPath,
+} from './tag-meta';
 
 let root: string;
 let db: DatabaseSync;
@@ -895,6 +900,87 @@ describe('deleteTag', () => {
   it('is a no-op for a missing tag', async () => {
     await expect(deleteTag(db, root, 'tag:missing')).resolves.toBeUndefined();
     expect(tagIds()).toEqual([]);
+  });
+});
+
+describe('tag registry integration', () => {
+  it('persists a created tag so a rebuild cannot drop it', async () => {
+    await createTag(db, root, 'Solo');
+    expect((await readTagRegistry(root)).tags).toEqual([
+      { id: 'tag:solo', name: 'Solo', color: null },
+    ]);
+
+    db.exec(
+      'DELETE FROM note_tags; DELETE FROM tags; DELETE FROM notes; DELETE FROM folders;',
+    );
+    await rebuildVaultIndex(db, root);
+
+    // The DB index no longer knows the tag, but the registry still does.
+    expect(tagRow('tag:solo')).toBeUndefined();
+    expect((await readTagRegistry(root)).tags.map((tag) => tag.id)).toEqual([
+      'tag:solo',
+    ]);
+  });
+
+  it('registers tags assigned to a note', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+    await setNoteTags(db, root, note.id, ['alpha', 'beta']);
+
+    expect((await readTagRegistry(root)).tags.map((tag) => tag.id)).toEqual([
+      'tag:alpha',
+      'tag:beta',
+    ]);
+
+    // Removing the last link keeps the registry entry (0-note tag).
+    await setNoteTags(db, root, note.id, []);
+    expect((await readTagRegistry(root)).tags.map((tag) => tag.id)).toEqual([
+      'tag:alpha',
+      'tag:beta',
+    ]);
+  });
+
+  it('moves colour on rename and keeps the survivor on merge', async () => {
+    await createTag(db, root, 'old');
+    await setTagColorInRegistry(root, 'tag:old', 'old', 'green');
+
+    await renameTag(db, root, 'tag:old', 'new');
+    expect((await readTagRegistry(root)).tags).toEqual([
+      { id: 'tag:new', name: 'new', color: 'green' },
+    ]);
+
+    await createTag(db, root, 'keep');
+    await setTagColorInRegistry(root, 'tag:keep', 'keep', 'blue');
+    await renameTag(db, root, 'tag:new', 'keep');
+
+    const registry = await readTagRegistry(root);
+    expect(registry.tags).toEqual([
+      { id: 'tag:keep', name: 'keep', color: 'blue' },
+    ]);
+  });
+
+  it('renames and deletes a 0-note registry-only tag', async () => {
+    await createTag(db, root, 'solo');
+    // Simulate the tag disappearing from the DB (e.g. an external edit).
+    db.prepare('DELETE FROM tags WHERE id = ?').run('tag:solo');
+
+    const renamed = await renameTag(db, root, 'tag:solo', 'solo-renamed');
+    expect(renamed).toMatchObject({ id: 'tag:solo-renamed' });
+    expect((await readTagRegistry(root)).tags).toEqual([
+      { id: 'tag:solo-renamed', name: 'solo-renamed', color: null },
+    ]);
+
+    await deleteTag(db, root, 'tag:solo-renamed');
+    expect((await readTagRegistry(root)).tags).toEqual([]);
+  });
+
+  it('deletes the registry entry with the tag', async () => {
+    await createTag(db, root, 'gone');
+    expect(await fs.readFile(tagRegistryPath(root), 'utf-8')).toContain(
+      'tag:gone',
+    );
+
+    await deleteTag(db, root, 'tag:gone');
+    expect((await readTagRegistry(root)).tags).toEqual([]);
   });
 });
 

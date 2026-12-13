@@ -242,6 +242,30 @@ describe('createVaultService', () => {
     expect(rec.calls.length).toBe(before);
   });
 
+  it('notifies .notia writes without rebuilding the index', async () => {
+    const rec = recorder();
+    service = createVaultService({ db, onChanged: rec.onChanged });
+    await service.open(root);
+
+    // An index-only row: a full rebuild would drop it (no file backs it).
+    seedNote({ id: 'stale', title: 'stale' });
+
+    await putFile(
+      root,
+      '.notia/tags.json',
+      JSON.stringify({ version: 1, tags: [] }),
+    );
+
+    await vi.waitFor(
+      () => expect(rec.flat()).toContain('.notia/tags.json'),
+      waitOptions,
+    );
+    // Give a hypothetical rebuild time to run before asserting it did not.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(countNotes()).toBe(1);
+    expect(db.prepare('SELECT id FROM notes').get()).toEqual({ id: 'stale' });
+  });
+
   it('auto-commits an external edit after the debounce', async () => {
     service = createVaultService({ db, commitDebounceMs: 30 });
     await service.open(root);

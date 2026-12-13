@@ -37,8 +37,13 @@ const api = {
     ipcRenderer.invoke('tags:get-note-tags', noteId),
   setNoteTags: (noteId: string, tagIds: string[]) =>
     ipcRenderer.invoke('tags:set-note-tags', noteId, tagIds),
-  listNotesByTag: (tagIds: string[]) =>
-    ipcRenderer.invoke('tags:list-notes', tagIds),
+  setTagColor: (id: string, name: string, color: string | null) =>
+    ipcRenderer.invoke('tags:set-color', id, name, color),
+  reorderTags: (ordered: { id: string; name: string }[]) =>
+    ipcRenderer.invoke('tags:reorder', ordered),
+  listNotesByTag: (tagIds: string[], mode: string) =>
+    ipcRenderer.invoke('tags:list-notes', tagIds, mode),
+  listUntaggedNotes: () => ipcRenderer.invoke('tags:list-untagged'),
   searchNotes: (query: string) => ipcRenderer.invoke('notes:search', query),
   listTrashedNotes: () => ipcRenderer.invoke('trash:list'),
   restoreTrashedNote: (id: string) => ipcRenderer.invoke('trash:restore', id),

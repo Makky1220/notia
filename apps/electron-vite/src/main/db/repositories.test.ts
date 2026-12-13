@@ -13,7 +13,9 @@ import {
   listNotes,
   listNotesByTag,
   listTags,
+  listTagsWithCounts,
   listTrashedNotes,
+  listUntaggedNotes,
   searchNotes,
   storeSettings,
 } from './repositories';
@@ -340,6 +342,65 @@ describe('tags repositories', () => {
     softDeleteNote(db, 'gone');
 
     expect(listNotesByTag(db, ['work'])).toHaveLength(0);
+  });
+
+  it('supports AND semantics for multiple tags', () => {
+    const db = openDb();
+    seedNote(db, { id: 'a', title: 'alpha' });
+    seedNote(db, { id: 'b', title: 'beta' });
+    seedNote(db, { id: 'c', title: 'gamma' });
+    seedTag(db, 'work', 'work');
+    seedTag(db, 'recipe', 'recipe');
+    linkTag(db, 'a', 'work');
+    linkTag(db, 'a', 'recipe');
+    linkTag(db, 'b', 'work');
+    linkTag(db, 'c', 'recipe');
+
+    expect(
+      listNotesByTag(db, ['work', 'recipe'], 'all').map((n) => n.id),
+    ).toEqual(['a']);
+    expect(
+      listNotesByTag(db, ['work', 'recipe'], 'any').map((n) => n.id),
+    ).toEqual(['a', 'b', 'c']);
+  });
+
+  it('counts only live notes per tag and records the last use', () => {
+    const db = openDb();
+    seedNote(db, { id: 'a', title: 'alpha' });
+    seedNote(db, { id: 'b', title: 'beta' });
+    seedNote(db, { id: 'trashed', title: 'trashed', deletedAt: at });
+    seedNote(db, { id: 'purged', title: 'purged', purgedAt: at });
+    seedTag(db, 'work', 'work');
+    seedTag(db, 'unused', 'unused');
+    for (const id of ['a', 'b', 'trashed', 'purged']) linkTag(db, id, 'work');
+
+    const counts = new Map(listTagsWithCounts(db).map((tag) => [tag.id, tag]));
+    expect(counts.get('work')?.noteCount).toBe(2);
+    expect(counts.get('work')?.lastUsedAt).toBe(at);
+    expect(counts.get('unused')?.noteCount).toBe(0);
+    expect(counts.get('unused')?.lastUsedAt).toBeNull();
+  });
+
+  it('lists only live notes without any active tag', () => {
+    const db = openDb();
+    seedNote(db, { id: 'tagged', title: 'tagged' });
+    seedNote(db, { id: 'untagged', title: 'untagged' });
+    seedNote(db, { id: 'trashed', title: 'trashed', deletedAt: at });
+    seedNote(db, { id: 'purged', title: 'purged', purgedAt: at });
+    seedNote(db, { id: 'orphan', title: 'orphan' });
+    seedTag(db, 'work', 'work');
+    seedTag(db, 'deleted-tag', 'deleted-tag');
+    db.prepare(`UPDATE tags SET deleted_at = ? WHERE id = ?`).run(
+      at,
+      'deleted-tag',
+    );
+    linkTag(db, 'tagged', 'work');
+    linkTag(db, 'orphan', 'deleted-tag');
+
+    expect(listUntaggedNotes(db).map((n) => n.id)).toEqual([
+      'orphan',
+      'untagged',
+    ]);
   });
 });
 

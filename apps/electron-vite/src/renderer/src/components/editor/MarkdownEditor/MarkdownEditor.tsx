@@ -3,6 +3,10 @@ import { Plus, Tag as TagIcon, X } from 'lucide-react';
 import { type EditorView } from '@codemirror/view';
 import { type Note, type Tag, type ViewMode } from '#preload/index.d';
 import { type AttachImageInput, type AttachImageResult } from '#shared/image';
+import { tagColorHex, type TagColor } from '#shared/tag-meta';
+
+/** Assigned tags come from the DB; the optional colour comes from the registry. */
+type TagWithColor = Tag & { color?: TagColor | null };
 
 import { Autosave } from '#renderer/lib/autosave';
 import { attachInputForFile, insertImages } from '#renderer/lib/image-insert';
@@ -38,7 +42,7 @@ interface Props {
   titleFocusRequest?: number;
   onEditorViewReady?: (view: EditorView) => void;
   noteTags?: Tag[];
-  allTags?: Tag[];
+  allTags?: TagWithColor[];
   onAddTag?: (tagId: string) => void;
   onRemoveTag?: (tagId: string) => void;
   /** 画像ファイルを vault へ保存する（main の `image:attach`）。 */
@@ -107,6 +111,11 @@ export const MarkdownEditor = ({
     const assigned = new Set(assignedTags.map((t) => t.id));
     return (allTags ?? []).filter((t) => !assigned.has(t.id));
   }, [allTags, assignedTags]);
+
+  const tagColorById = useMemo(
+    () => new Map((allTags ?? []).map((tag) => [tag.id, tag.color])),
+    [allTags],
+  );
 
   // 選択肢から外れた値を保持したまま送信しないよう、現在の選択肢に限定する
   const selectedTagId = tagOptions.some((t) => t.id === pendingTagId)
@@ -331,25 +340,36 @@ export const MarkdownEditor = ({
       </div>
       {(assignedTags.length > 0 || tagOptions.length > 0) && (
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-app-border bg-app-bg px-4 py-1.5">
-          {assignedTags.map((tag) => (
-            <span
-              key={tag.id}
-              className="flex max-w-[12rem] items-center gap-1 rounded-full border border-app-border bg-app-surface px-2 py-0.5 text-xs text-app-text-secondary"
-            >
-              <TagIcon size={11} className="shrink-0 text-app-accent" />
-              <span className="truncate">{tag.name}</span>
-              {onRemoveTag && (
-                <button
-                  type="button"
-                  onClick={() => onRemoveTag(tag.id)}
-                  aria-label={`Remove tag ${tag.name}`}
-                  className="shrink-0 rounded p-0.5 text-app-text-muted hover:bg-app-hover hover:text-app-text-primary"
-                >
-                  <X size={11} />
-                </button>
-              )}
-            </span>
-          ))}
+          {assignedTags.map((tag) => {
+            const hex = tagColorHex(tagColorById.get(tag.id));
+            return (
+              <span
+                key={tag.id}
+                className="flex max-w-[12rem] items-center gap-1 rounded-full border border-app-border bg-app-surface px-2 py-0.5 text-xs text-app-text-secondary"
+              >
+                {hex === null ? (
+                  <TagIcon size={11} className="shrink-0 text-app-accent" />
+                ) : (
+                  <span
+                    aria-hidden
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: hex }}
+                  />
+                )}
+                <span className="truncate">{tag.name}</span>
+                {onRemoveTag && (
+                  <button
+                    type="button"
+                    onClick={() => onRemoveTag(tag.id)}
+                    aria-label={`Remove tag ${tag.name}`}
+                    className="shrink-0 rounded p-0.5 text-app-text-muted hover:bg-app-hover hover:text-app-text-primary"
+                  >
+                    <X size={11} />
+                  </button>
+                )}
+              </span>
+            );
+          })}
 
           {tagOptions.length > 0 && onAddTag && (
             <div className="flex items-center gap-1">
