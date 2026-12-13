@@ -2,10 +2,10 @@ import type {
   EditorTab,
   NoteMeta,
   SearchResult,
-  Tag,
   TrashedNote,
   TreeItem,
 } from '#preload/index.d';
+import type { TagSummary } from '#shared/tag-meta';
 
 export const mockFolderTree: TreeItem[] = [
   {
@@ -94,30 +94,47 @@ export const mockSearchResults: SearchResult[] = [
   },
 ];
 
-export const mockTags: Tag[] = [
+/** `tags:list` が返す形の、色・件数・手動順付きタグ一覧。 */
+export const mockTags: TagSummary[] = [
   {
-    id: 'tag-urgent',
+    id: 'tag:urgent',
     name: 'urgent',
     createdAt: 1,
     updatedAt: 5,
+    noteCount: 3,
+    lastUsedAt: 5,
+    color: 'red',
+    order: 0,
   },
   {
-    id: 'tag-recipe',
+    id: 'tag:recipe',
     name: 'recipe',
     createdAt: 2,
     updatedAt: 4,
+    noteCount: 1,
+    lastUsedAt: 4,
+    color: 'green',
+    order: 1,
   },
   {
-    id: 'tag-work',
+    id: 'tag:work',
     name: 'Work',
     createdAt: 3,
     updatedAt: 3,
+    noteCount: 2,
+    lastUsedAt: 3,
+    color: 'blue',
+    order: 2,
   },
   {
-    id: 'tag-ippai',
+    id: 'tag:ippai',
     name: '日本語',
     createdAt: 4,
     updatedAt: 2,
+    noteCount: 0,
+    lastUsedAt: null,
+    color: null,
+    order: 3,
   },
 ];
 

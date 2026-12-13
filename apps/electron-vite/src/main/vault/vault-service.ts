@@ -38,6 +38,17 @@ import { startVaultWatcher, type VaultWatcher } from './watcher';
 /** Delay before a scheduled vault commit runs (ms). */
 const DEFAULT_COMMIT_DEBOUNCE_MS = 2500;
 
+/**
+ * Whether a watcher-reported path can change the derived index. `''` means
+ * "unknown — rescan everything"; `.notia/` (templates, tag registry) does not
+ * contribute notes and is excluded from the full rebuild.
+ */
+function affectsIndex(relPath: string): boolean {
+  return (
+    relPath === '' || (relPath !== '.notia' && !relPath.startsWith('.notia/'))
+  );
+}
+
 export interface VaultService {
   /** Active vault root, or `null` before `open`/after `close`. */
   getRoot(): string | null;
@@ -150,6 +161,13 @@ export function createVaultService(options: VaultServiceOptions): VaultService {
 
   const handleWatcherChange = (root: string, relPaths: string[]): void => {
     scheduleCommit(root);
+    // `.notia/` holds presentation metadata (templates, tags.json). It is
+    // notified so the renderer can refresh, but never forces a full vault
+    // rescan: only `.md` files under the vault affect the index.
+    if (!relPaths.some(affectsIndex)) {
+      if (currentRoot === root) onChanged?.(relPaths);
+      return;
+    }
     if (activeRebuild !== null) {
       rebuildQueued = true;
       return;

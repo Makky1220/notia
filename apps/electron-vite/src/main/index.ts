@@ -6,6 +6,7 @@ import {
   type AttachImageInput,
   type PickImagesResult,
 } from '#shared/image';
+import { isTagColor, isTagFilterMode, normalizeTagId } from '#shared/tag-meta';
 import icon from '../../resources/icon.png?asset';
 import { configureAppIdentity } from './app-identity';
 import { installAssetProtocol, registerAssetScheme } from './asset-protocol';
@@ -14,6 +15,12 @@ import * as repo from './db/repositories';
 import { buildGraph } from './graph/graph-data';
 import { exportMarkdownDirectory } from './import-export';
 import { attachImage } from './vault/assets';
+import {
+  listTagSummaries,
+  reorderTagRegistry,
+  setTagColorInRegistry,
+  summarizeDbTags,
+} from './vault/tag-meta';
 import * as vault from './vault/vault-repository';
 import { createVaultService } from './vault/vault-service';
 import { importMarkdownIntoVault } from './vault/vault-import';
@@ -45,6 +52,16 @@ function vaultRoot(): string {
   const root = vaultService.getRoot();
   if (!root) throw new Error('vault not configured');
   return root;
+}
+
+/** Sidebar list shape: drop note content from a repository row. */
+function toNoteMeta(note: repo.Note) {
+  return {
+    id: note.id,
+    title: note.title,
+    folderId: note.folderId,
+    updatedAt: note.updatedAt,
+  };
 }
 
 function registerIpcHandlers(): void {
@@ -138,7 +155,9 @@ function registerIpcHandlers(): void {
 
   // ---- tags ----
   ipcMain.handle('tags:list', async () => {
-    return repo.listTags(db);
+    const root = vaultService.getRoot();
+    if (!root) return summarizeDbTags(repo.listTagsWithCounts(db));
+    return listTagSummaries(db, root);
   });
 
   ipcMain.handle('tags:create', async (_, name: string) => {
@@ -164,15 +183,57 @@ function registerIpcHandlers(): void {
     },
   );
 
-  // 複数タグ選択時の絞り込み（OR 結合）。戻り値はサイドバー一覧用の最小形。
-  ipcMain.handle('tags:list-notes', async (_, tagIds: string[]) => {
-    const notes = repo.listNotesByTag(db, tagIds ?? []);
-    return notes.map((note) => ({
-      id: note.id,
-      title: note.title,
-      folderId: note.folderId,
-      updatedAt: note.updatedAt,
-    }));
+  // タグの色（プリセットキー or null）。更新後の一覧を返して再取得を省く。
+  ipcMain.handle(
+    'tags:set-color',
+    async (_, id: string, name: string, color: unknown) => {
+      const root = vaultRoot();
+      const tagId = normalizeTagId(id ?? '');
+      if (tagId === null) return listTagSummaries(db, root);
+      await setTagColorInRegistry(
+        root,
+        tagId,
+        name ?? '',
+        isTagColor(color) ? color : null,
+      );
+      return listTagSummaries(db, root);
+    },
+  );
+
+  // 手動並び順。更新後の一覧を返す。
+  ipcMain.handle(
+    'tags:reorder',
+    async (_, ordered: { id: string; name: string }[]) => {
+      const root = vaultRoot();
+      const seen = new Set<string>();
+      const safe = (Array.isArray(ordered) ? ordered : []).flatMap((entry) => {
+        if (typeof entry?.name !== 'string') return [];
+        const tagId = normalizeTagId(entry.id ?? '');
+        if (tagId === null || seen.has(tagId)) return [];
+        seen.add(tagId);
+        return [{ id: tagId, name: entry.name }];
+      });
+      await reorderTagRegistry(root, safe);
+      return listTagSummaries(db, root);
+    },
+  );
+
+  // 複数タグ選択時の絞り込み。mode = any (OR) / all (AND)。
+  ipcMain.handle(
+    'tags:list-notes',
+    async (_, tagIds: string[], mode: unknown) => {
+      const notes = repo.listNotesByTag(
+        db,
+        tagIds ?? [],
+        isTagFilterMode(mode) ? mode : 'any',
+      );
+      return notes.map(toNoteMeta);
+    },
+  );
+
+  // タグが 1 つも付いていないノート。
+  ipcMain.handle('tags:list-untagged', async () => {
+    return repo.listUntaggedNotes(db).map(toNoteMeta);
   });
 
   // ---- trash (ゴミ箱: 一覧 / 復元 / 完全削除 / 空にする) ----

@@ -18,10 +18,11 @@ import {
   type DailyNoteEntry,
   type NoteMeta,
   type SearchResult,
-  type Tag,
   type TrashedNote,
   type TreeItem,
 } from '#preload/index.d';
+import type { TagColor, TagFilterMode, TagSummary } from '#shared/tag-meta';
+import type { TagSortMode, TagViewNote } from '../../../lib/tag-view';
 import { displayNoteTitle } from '../../../lib/note-title';
 import { TreeItem as TreeItemView } from '../TreeItem';
 import { TagList } from '../TagList';
@@ -72,14 +73,23 @@ interface Props {
   onSearchQueryChange: (query: string) => void;
   searchResults: SearchResult[];
   searchInputRef: RefObject<HTMLInputElement | null>;
-  tags: Tag[];
+  tags: TagSummary[];
   selectedTagIds: string[];
+  tagSortMode: TagSortMode;
+  onTagSortModeChange: (mode: TagSortMode) => void;
+  tagFilterMode: TagFilterMode;
+  onTagFilterModeChange: (mode: TagFilterMode) => void;
+  untaggedCount: number;
+  isUntaggedView: boolean;
+  onShowUntagged: () => void;
   onToggleTag: (id: string) => void;
   onCreateTag: (name: string) => void;
   onRenameTag: (id: string, name: string) => void;
   onDeleteTag: (id: string) => void;
+  onSetTagColor: (id: string, name: string, color: TagColor | null) => void;
+  onReorderTags: (ordered: { id: string; name: string }[]) => void;
   onClearSelection: () => void;
-  tagFilteredNotes: NoteMeta[];
+  tagFilteredNotes: TagViewNote[];
   isTagFiltering: boolean;
   trashedNotes: TrashedNote[];
   onRestoreTrash: (id: string) => void;
@@ -118,10 +128,19 @@ export const NoteSidebar = ({
   searchInputRef,
   tags,
   selectedTagIds,
+  tagSortMode,
+  onTagSortModeChange,
+  tagFilterMode,
+  onTagFilterModeChange,
+  untaggedCount,
+  isUntaggedView,
+  onShowUntagged,
   onToggleTag,
   onCreateTag,
   onRenameTag,
   onDeleteTag,
+  onSetTagColor,
+  onReorderTags,
   onClearSelection,
   tagFilteredNotes,
   isTagFiltering,
@@ -136,6 +155,7 @@ export const NoteSidebar = ({
   } | null>(null);
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const isSearching = searchQuery.trim().length > 0;
+  const isTagView = isTagFiltering || isUntaggedView;
 
   const resizeStartRef = useRef<{ x: number; width: number } | null>(null);
 
@@ -297,11 +317,15 @@ export const NoteSidebar = ({
             </div>
 
             <div className="min-w-[var(--sidebar-width)] flex-1 overflow-y-auto px-2 py-1">
-              {isTagFiltering ? (
+              {isTagView ? (
                 <>
                   <div className="sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 rounded-md bg-app-sidebar px-2 py-1.5 text-[10px] text-app-text-muted">
                     <span className="truncate">
-                      {tagFilteredNotes.length} tagged notes
+                      {isUntaggedView
+                        ? `${tagFilteredNotes.length} untagged notes`
+                        : `${tagFilteredNotes.length} tagged notes${
+                            tagFilterMode === 'all' ? ' · All' : ''
+                          }`}
                     </span>
                     <button
                       type="button"
@@ -318,19 +342,32 @@ export const NoteSidebar = ({
                       key={note.id}
                       type="button"
                       onClick={() => onSelectNote(noteMetaToTreeItem(note))}
-                      className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-app-surface-hover hover:text-app-text-secondary"
+                      className="flex w-full min-w-0 flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-app-surface-hover hover:text-app-text-secondary"
                     >
-                      <FileText size={12} className="shrink-0" />
-                      <span className="truncate">
-                        {displayNoteTitle(note.title)}
+                      <span className="flex w-full min-w-0 items-center gap-2">
+                        <FileText size={12} className="shrink-0" />
+                        <span className="truncate">
+                          {displayNoteTitle(note.title)}
+                        </span>
                       </span>
+                      {note.snippet && (
+                        <span className="w-full truncate pl-5 text-[10px] text-app-text-muted">
+                          {note.snippet}
+                        </span>
+                      )}
                     </button>
                   ))}
 
                   {tagFilteredNotes.length === 0 && (
                     <div className="flex flex-col items-center gap-2 py-12 text-app-text-muted">
                       <TagIcon size={28} />
-                      <p className="text-xs">No notes with these tags</p>
+                      <p className="text-xs">
+                        {isSearching
+                          ? 'No matching notes'
+                          : isUntaggedView
+                            ? 'No untagged notes'
+                            : 'No notes with these tags'}
+                      </p>
                     </div>
                   )}
                 </>
@@ -416,10 +453,19 @@ export const NoteSidebar = ({
             <TagList
               tags={tags}
               selectedTagIds={selectedTagIds}
+              sortMode={tagSortMode}
+              filterMode={tagFilterMode}
+              untaggedCount={untaggedCount}
+              isUntaggedView={isUntaggedView}
               onToggleTag={onToggleTag}
               onCreateTag={onCreateTag}
               onRenameTag={onRenameTag}
               onDeleteTag={onDeleteTag}
+              onSetTagColor={onSetTagColor}
+              onReorderTags={onReorderTags}
+              onSortModeChange={onTagSortModeChange}
+              onFilterModeChange={onTagFilterModeChange}
+              onShowUntagged={onShowUntagged}
               onClearSelection={onClearSelection}
             />
           </div>

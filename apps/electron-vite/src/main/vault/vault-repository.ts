@@ -44,6 +44,12 @@ import {
 import { DEFAULT_TRASH_RETENTION_DAYS } from '../db/settings-model';
 import type { FrontmatterData } from './frontmatter';
 import {
+  readTagRegistry,
+  registerTags,
+  removeTagFromRegistry,
+  renameTagInRegistry,
+} from './tag-meta';
+import {
   deleteVaultFile,
   moveVaultFile,
   readVaultFile,
@@ -807,12 +813,23 @@ export async function setNoteTags(
   const read = await readVaultFile(root, note.rel_path);
   if (!read.ok) return [];
 
+  const registry = await readTagRegistry(root);
+  const registryById = new Map(registry.tags.map((tag) => [tag.id, tag]));
+  // Tags that were on the note before this edit stay registered even when the
+  // edit removes the last note that carried them (0-note tags stay listed).
+  const previous = getNoteTags(db, noteId).map((tag) => ({
+    id: tag.id,
+    name: tag.name,
+  }));
   const links = dedupeTagNames(
     tagIds.map(normalizeTagName).filter((name) => name !== ''),
   ).map((name) => {
     const id = tagIdFor(name);
     const existing = findTagRow(db, id);
-    return { id, name: existing?.name ?? name };
+    return {
+      id,
+      name: existing?.name ?? registryById.get(id)?.name ?? name,
+    };
   });
 
   const timestamp = now();
@@ -823,6 +840,9 @@ export async function setNoteTags(
     read.body,
   );
   rebuildNoteTagLinks(db, noteId, links, timestamp);
+  // Keep registry entries so tags stay listed after their last note is
+  // untagged and can carry colours/order across vault rebuilds.
+  await registerTags(root, [...previous, ...links]);
 
   return getNoteTags(db, noteId);
 }
@@ -831,29 +851,41 @@ export async function setNoteTags(
  * Create a tag, or return the existing one with the same
  * `tag:<lowercased name>` id (never a duplicate).
  *
- * Documented deviation: a tag lives in note frontmatter, so a tag attached to
- * no note has no file to persist it. The index-only row is therefore ephemeral
- * — it survives until the next `rebuildVaultIndex` re-derives the tags from the
- * vault, unless a note is attached to it in the meantime.
+ * The tag is also written to `.notia/tags.json`, so a tag with no attached
+ * note survives the next `rebuildVaultIndex` (which only re-derives tags that
+ * notes actually carry).
  */
 export async function createTag(
   db: DatabaseSync,
-  _root: string,
+  root: string,
   name: string,
 ): Promise<Tag> {
   const normalized = normalizeTagName(name);
   if (normalized === '') throw new Error('tag name must not be empty');
 
   const id = tagIdFor(normalized);
+  const registry = await readTagRegistry(root);
+  const registered = registry.tags.find((tag) => tag.id === id);
   const existing = findTagRow(db, id);
-  if (existing !== null) return toTag(existing);
 
+  if (existing !== null) {
+    await registerTags(root, [{ id, name: existing.name }]);
+    return toTag(existing);
+  }
+
+  const displayName = registered?.name ?? normalized;
   const timestamp = now();
   db.prepare(
     `INSERT INTO tags (id, name, created_at, updated_at, deleted_at)
      VALUES (?, ?, ?, ?, NULL)`,
-  ).run(id, normalized, timestamp, timestamp);
-  return { id, name: normalized, createdAt: timestamp, updatedAt: timestamp };
+  ).run(id, displayName, timestamp, timestamp);
+  await registerTags(root, [{ id, name: displayName }]);
+  return {
+    id,
+    name: displayName,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
 }
 
 /**
@@ -869,81 +901,110 @@ export async function renameTag(
   id: string,
   name: string,
 ): Promise<Tag | null> {
-  const row = findTagRow(db, id);
-  if (row === null) return null;
-
   const normalized = normalizeTagName(name);
   if (normalized === '') throw new Error('tag name must not be empty');
 
+  const row = findTagRow(db, id);
+  const registry = await readTagRegistry(root);
+  const entry = registry.tags.find((tag) => tag.id === id);
+  // A 0-note registry tag has no DB row but still must be renameable.
+  if (row === null && entry === undefined) return null;
+
+  const oldName = row?.name ?? entry!.name;
   const newId = tagIdFor(normalized);
   const timestamp = now();
 
-  const linked = db
-    .prepare('SELECT DISTINCT note_id FROM note_tags WHERE tag_id = ?')
-    .all(id) as unknown as { note_id: string }[];
+  if (row !== null) {
+    const linked = db
+      .prepare('SELECT DISTINCT note_id FROM note_tags WHERE tag_id = ?')
+      .all(id) as unknown as { note_id: string }[];
 
-  for (const link of linked) {
-    const note = findNoteRow(db, link.note_id);
-    if (note === null || note.rel_path === null) continue;
-    const read = await readVaultFile(root, note.rel_path);
-    if (!read.ok) continue;
-    await writeVaultFile(
-      root,
-      note.rel_path,
-      {
-        ...read.data,
-        tags: replaceTagName(readTagNames(read.data), row.name, normalized),
-      },
-      read.body,
-    );
+    for (const link of linked) {
+      const note = findNoteRow(db, link.note_id);
+      if (note === null || note.rel_path === null) continue;
+      const read = await readVaultFile(root, note.rel_path);
+      if (!read.ok) continue;
+      await writeVaultFile(
+        root,
+        note.rel_path,
+        {
+          ...read.data,
+          tags: replaceTagName(readTagNames(read.data), oldName, normalized),
+        },
+        read.body,
+      );
+    }
   }
 
   if (newId === id) {
-    db.prepare('UPDATE tags SET name = ?, updated_at = ? WHERE id = ?').run(
-      normalized,
-      timestamp,
-      id,
-    );
+    if (row !== null) {
+      db.prepare('UPDATE tags SET name = ?, updated_at = ? WHERE id = ?').run(
+        normalized,
+        timestamp,
+        id,
+      );
+    }
+    await renameTagInRegistry(root, id, newId, normalized);
     const updated = findTagRow(db, id);
-    return updated === null ? null : toTag(updated);
+    if (updated !== null) return toTag(updated);
+    const after = await readTagRegistry(root);
+    const moved = after.tags.find((tag) => tag.id === id);
+    return {
+      id,
+      name: moved?.name ?? normalized,
+      createdAt: 0,
+      updatedAt: timestamp,
+    };
   }
 
-  const target = findTagRow(db, newId);
-  db.exec('BEGIN');
-  try {
-    if (target !== null) {
-      // Merge: a note carrying both tags keeps a single link to the survivor.
-      db.prepare(
-        `DELETE FROM note_tags
-         WHERE tag_id = ?
-           AND note_id IN (SELECT note_id FROM note_tags WHERE tag_id = ?)`,
-      ).run(id, newId);
-      db.prepare(
-        'UPDATE note_tags SET tag_id = ?, id = note_id || ? WHERE tag_id = ?',
-      ).run(newId, `:${newId}`, id);
-      db.prepare('DELETE FROM tags WHERE id = ?').run(id);
-      db.prepare('UPDATE tags SET updated_at = ? WHERE id = ?').run(
-        timestamp,
-        newId,
-      );
-    } else {
-      db.prepare(
-        'UPDATE note_tags SET tag_id = ?, id = note_id || ? WHERE tag_id = ?',
-      ).run(newId, `:${newId}`, id);
-      db.prepare('DELETE FROM tags WHERE id = ?').run(id);
-      db.prepare(
-        `INSERT INTO tags (id, name, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, NULL)`,
-      ).run(newId, normalized, row.created_at, timestamp);
+  if (row !== null) {
+    const target = findTagRow(db, newId);
+    db.exec('BEGIN');
+    try {
+      if (target !== null) {
+        // Merge: a note carrying both tags keeps a single link to the survivor.
+        db.prepare(
+          `DELETE FROM note_tags
+           WHERE tag_id = ?
+             AND note_id IN (SELECT note_id FROM note_tags WHERE tag_id = ?)`,
+        ).run(id, newId);
+        db.prepare(
+          'UPDATE note_tags SET tag_id = ?, id = note_id || ? WHERE tag_id = ?',
+        ).run(newId, `:${newId}`, id);
+        db.prepare('DELETE FROM tags WHERE id = ?').run(id);
+        db.prepare('UPDATE tags SET updated_at = ? WHERE id = ?').run(
+          timestamp,
+          newId,
+        );
+      } else {
+        db.prepare(
+          'UPDATE note_tags SET tag_id = ?, id = note_id || ? WHERE tag_id = ?',
+        ).run(newId, `:${newId}`, id);
+        db.prepare('DELETE FROM tags WHERE id = ?').run(id);
+        db.prepare(
+          `INSERT INTO tags (id, name, created_at, updated_at, deleted_at)
+           VALUES (?, ?, ?, ?, NULL)`,
+        ).run(newId, normalized, row.created_at, timestamp);
+      }
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
     }
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
   }
+
+  await renameTagInRegistry(root, id, newId, normalized);
 
   const result = findTagRow(db, newId);
-  return result === null ? null : toTag(result);
+  if (result !== null) return toTag(result);
+  const after = await readTagRegistry(root);
+  const moved = after.tags.find((tag) => tag.id === newId);
+  return {
+    id: newId,
+    name: moved?.name ?? normalized,
+    createdAt: 0,
+    updatedAt: timestamp,
+  };
 }
 
 /**
@@ -957,38 +1018,45 @@ export async function deleteTag(
   id: string,
 ): Promise<void> {
   const row = findTagRow(db, id);
-  if (row === null) return;
+  const registry = await readTagRegistry(root);
+  const entry = registry.tags.find((tag) => tag.id === id);
+  // A 0-note registry tag has no DB row but still must be deletable.
+  if (row === null && entry === undefined) return;
 
-  const oldKey = row.name.toLowerCase();
-  const linked = db
-    .prepare('SELECT DISTINCT note_id FROM note_tags WHERE tag_id = ?')
-    .all(id) as unknown as { note_id: string }[];
+  const oldKey = (row?.name ?? entry!.name).toLowerCase();
+  if (row !== null) {
+    const linked = db
+      .prepare('SELECT DISTINCT note_id FROM note_tags WHERE tag_id = ?')
+      .all(id) as unknown as { note_id: string }[];
 
-  for (const link of linked) {
-    const note = findNoteRow(db, link.note_id);
-    if (note === null || note.rel_path === null) continue;
-    const read = await readVaultFile(root, note.rel_path);
-    if (!read.ok) continue;
-    const tags = readTagNames(read.data).filter(
-      (name) => name.toLowerCase() !== oldKey,
-    );
-    await writeVaultFile(
-      root,
-      note.rel_path,
-      { ...read.data, tags },
-      read.body,
-    );
+    for (const link of linked) {
+      const note = findNoteRow(db, link.note_id);
+      if (note === null || note.rel_path === null) continue;
+      const read = await readVaultFile(root, note.rel_path);
+      if (!read.ok) continue;
+      const tags = readTagNames(read.data).filter(
+        (name) => name.toLowerCase() !== oldKey,
+      );
+      await writeVaultFile(
+        root,
+        note.rel_path,
+        { ...read.data, tags },
+        read.body,
+      );
+    }
+
+    db.exec('BEGIN');
+    try {
+      db.prepare('DELETE FROM note_tags WHERE tag_id = ?').run(id);
+      db.prepare('DELETE FROM tags WHERE id = ?').run(id);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
-  db.exec('BEGIN');
-  try {
-    db.prepare('DELETE FROM note_tags WHERE tag_id = ?').run(id);
-    db.prepare('DELETE FROM tags WHERE id = ?').run(id);
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
+  await removeTagFromRegistry(root, id);
 }
 
 // ---------------------------------------------------------------------------

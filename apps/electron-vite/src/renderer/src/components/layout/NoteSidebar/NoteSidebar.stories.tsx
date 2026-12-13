@@ -61,10 +61,19 @@ const baseArgs = {
   searchInputRef: createRef<HTMLInputElement>(),
   tags: mockTags,
   selectedTagIds: [],
+  tagSortMode: 'manual' as const,
+  onTagSortModeChange: fn(),
+  tagFilterMode: 'any' as const,
+  onTagFilterModeChange: fn(),
+  untaggedCount: 0,
+  isUntaggedView: false,
+  onShowUntagged: fn(),
   onToggleTag: fn(),
   onCreateTag: fn(),
   onRenameTag: fn(),
   onDeleteTag: fn(),
+  onSetTagColor: fn(),
+  onReorderTags: fn(),
   onClearSelection: fn(),
   tagFilteredNotes: [],
   isTagFiltering: false,
@@ -205,7 +214,7 @@ export const TagsTabWithSelection: Story = {
     ...baseArgs,
     sidebarTab: 'tags',
     onSidebarTabChange: fn(),
-    selectedTagIds: ['tag-urgent'],
+    selectedTagIds: ['tag:urgent'],
   },
   play: async ({ canvas, args }) => {
     await expect(canvas.getByText('1 selected')).toBeTruthy();
@@ -267,7 +276,7 @@ export const TagFilterResults: Story = {
     ...baseArgs,
     sidebarTab: 'file',
     onSidebarTabChange: fn(),
-    selectedTagIds: ['tag-urgent', 'tag-work'],
+    selectedTagIds: ['tag:urgent', 'tag:work'],
     isTagFiltering: true,
     tagFilteredNotes: mockTagFilteredNotes,
   },
@@ -285,7 +294,7 @@ export const TagFilterEmpty: Story = {
     ...baseArgs,
     sidebarTab: 'file',
     onSidebarTabChange: fn(),
-    selectedTagIds: ['tag-urgent'],
+    selectedTagIds: ['tag:urgent'],
     isTagFiltering: true,
     tagFilteredNotes: [],
   },
@@ -294,12 +303,43 @@ export const TagFilterEmpty: Story = {
   },
 };
 
+export const TagFilterAllModeBadge: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'file',
+    onSidebarTabChange: fn(),
+    selectedTagIds: ['tag:urgent', 'tag:work'],
+    tagFilterMode: 'all',
+    isTagFiltering: true,
+    tagFilteredNotes: mockTagFilteredNotes,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('2 tagged notes · All')).toBeTruthy();
+  },
+};
+
+export const UntaggedFilterResults: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'file',
+    onSidebarTabChange: fn(),
+    isUntaggedView: true,
+    tagFilteredNotes: [
+      { id: 'note-loose', title: 'loose', folderId: null, updatedAt: 0 },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('1 untagged notes')).toBeTruthy();
+    await expect(canvas.getByText('loose')).toBeTruthy();
+  },
+};
+
 export const TagFilterUntitled: Story = {
   args: {
     ...baseArgs,
     sidebarTab: 'file',
     onSidebarTabChange: fn(),
-    selectedTagIds: ['tag-urgent'],
+    selectedTagIds: ['tag:urgent'],
     isTagFiltering: true,
     tagFilteredNotes: [
       { id: 'note-untitled', title: '', folderId: null, updatedAt: 0 },

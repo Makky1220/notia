@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+import type { TagFilterMode } from '#shared/tag-meta';
+
 import { mergeSettings, type AppSettings } from './settings-model';
 
 export interface Note {
@@ -396,6 +398,19 @@ export interface Tag {
   updatedAt: number;
 }
 
+/** A tag plus the aggregate counts the tag sidebar shows. */
+export interface TagWithCounts extends Tag {
+  /** Live (non-trashed, non-purged) notes carrying this tag. */
+  noteCount: number;
+  /** Most recent `updated_at` among those notes, or `null` for 0 notes. */
+  lastUsedAt: number | null;
+}
+
+interface TagCountRow extends TagRow {
+  note_count: number;
+  last_used_at: number | null;
+}
+
 export function listTags(db: DatabaseSync): Tag[] {
   const rows = db
     .prepare(
@@ -405,6 +420,35 @@ export function listTags(db: DatabaseSync): Tag[] {
     )
     .all() as unknown as TagRow[];
   return rows.map(toTag);
+}
+
+/**
+ * Active tags with a note count and the most recent use. Trashed and purged
+ * notes are excluded, so the badge always matches what the user can open.
+ */
+export function listTagsWithCounts(db: DatabaseSync): TagWithCounts[] {
+  const rows = db
+    .prepare(
+      `SELECT t.id, t.name, t.created_at, t.updated_at,
+              COUNT(DISTINCT n.id) AS note_count,
+              MAX(n.updated_at) AS last_used_at
+       FROM tags t
+       LEFT JOIN note_tags nt
+         ON nt.tag_id = t.id AND nt.deleted_at IS NULL
+       LEFT JOIN notes n
+         ON n.id = nt.note_id
+        AND n.deleted_at IS NULL
+        AND n.purged_at IS NULL
+       WHERE t.deleted_at IS NULL
+       GROUP BY t.id
+       ORDER BY t.name COLLATE NOCASE`,
+    )
+    .all() as unknown as TagCountRow[];
+  return rows.map((row) => ({
+    ...toTag(row),
+    noteCount: row.note_count,
+    lastUsedAt: row.last_used_at,
+  }));
 }
 
 /** Active tags assigned to `noteId`, ordered by name (case-insensitive). */
@@ -421,21 +465,70 @@ export function getNoteTags(db: DatabaseSync, noteId: string): Tag[] {
   return rows.map(toTag);
 }
 
-/** Notes carrying any of `tagIds` (OR semantics). Empty input yields none. */
-export function listNotesByTag(db: DatabaseSync, tagIds: string[]): Note[] {
+/**
+ * Notes carrying tags. `any` keeps notes that carry at least one selected tag
+ * (OR); `all` keeps only notes carrying every selected tag (AND). Empty input
+ * yields none.
+ */
+export function listNotesByTag(
+  db: DatabaseSync,
+  tagIds: string[],
+  mode: TagFilterMode = 'any',
+): Note[] {
   const ids = [...new Set(tagIds)];
   if (ids.length === 0) return [];
 
   const placeholders = ids.map(() => '?').join(', ');
+  const rows =
+    mode === 'all'
+      ? (db
+          .prepare(
+            `SELECT n.id, n.folder_id, n.title, n.content,
+                    n.created_at, n.updated_at
+             FROM notes n
+             JOIN note_tags nt ON nt.note_id = n.id AND nt.deleted_at IS NULL
+             WHERE nt.tag_id IN (${placeholders})
+               AND n.deleted_at IS NULL
+               AND n.purged_at IS NULL
+             GROUP BY n.id
+             HAVING COUNT(DISTINCT nt.tag_id) = ?
+             ORDER BY n.title COLLATE NOCASE`,
+          )
+          .all(...ids, ids.length) as unknown as NoteRow[])
+      : (db
+          .prepare(
+            `SELECT DISTINCT n.id, n.folder_id, n.title, n.content,
+                    n.created_at, n.updated_at
+             FROM notes n
+             JOIN note_tags nt ON nt.note_id = n.id AND nt.deleted_at IS NULL
+             WHERE nt.tag_id IN (${placeholders})
+               AND n.deleted_at IS NULL
+               AND n.purged_at IS NULL
+             ORDER BY n.title COLLATE NOCASE`,
+          )
+          .all(...ids) as unknown as NoteRow[]);
+  return rows.map(toNote);
+}
+
+/** Live notes that carry no active tag at all, newest title order. */
+export function listUntaggedNotes(db: DatabaseSync): Note[] {
   const rows = db
     .prepare(
-      `SELECT DISTINCT n.id, n.folder_id, n.title, n.content,
+      `SELECT n.id, n.folder_id, n.title, n.content,
               n.created_at, n.updated_at
        FROM notes n
-       JOIN note_tags nt ON nt.note_id = n.id AND nt.deleted_at IS NULL
-       WHERE nt.tag_id IN (${placeholders}) AND n.deleted_at IS NULL
+       WHERE n.deleted_at IS NULL
+         AND n.purged_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1
+           FROM note_tags nt
+           JOIN tags t ON t.id = nt.tag_id
+           WHERE nt.note_id = n.id
+             AND nt.deleted_at IS NULL
+             AND t.deleted_at IS NULL
+         )
        ORDER BY n.title COLLATE NOCASE`,
     )
-    .all(...ids) as unknown as NoteRow[];
+    .all() as unknown as NoteRow[];
   return rows.map(toNote);
 }

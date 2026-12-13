@@ -5,6 +5,13 @@ import type {
   PickImagesResult,
 } from '#shared/image';
 import type { GraphSettings } from '#shared/graph-settings';
+import type {
+  TagColor,
+  TagFilterMode,
+  TagSummary,
+} from '#shared/tag-meta';
+
+export type { TagColor, TagFilterMode, TagSummary } from '#shared/tag-meta';
 
 export interface NoteMeta {
   id: string;
@@ -184,13 +191,25 @@ declare global {
       }) => Promise<Folder>;
       renameFolder: (id: string, name: string) => Promise<Folder | null>;
       deleteFolder: (id: string) => Promise<string[]>;
-      listTags: () => Promise<Tag[]>;
+      listTags: () => Promise<TagSummary[]>;
       createTag: (name: string) => Promise<Tag>;
       renameTag: (id: string, name: string) => Promise<Tag | null>;
       deleteTag: (id: string) => Promise<void>;
       getNoteTags: (noteId: string) => Promise<Tag[]>;
       setNoteTags: (noteId: string, tagIds: string[]) => Promise<Tag[]>;
-      listNotesByTag: (tagIds: string[]) => Promise<NoteMeta[]>;
+      setTagColor: (
+        id: string,
+        name: string,
+        color: TagColor | null,
+      ) => Promise<TagSummary[]>;
+      reorderTags: (
+        ordered: { id: string; name: string }[],
+      ) => Promise<TagSummary[]>;
+      listNotesByTag: (
+        tagIds: string[],
+        mode: TagFilterMode,
+      ) => Promise<NoteMeta[]>;
+      listUntaggedNotes: () => Promise<NoteMeta[]>;
       searchNotes: (query: string) => Promise<SearchResult[]>;
       listTrashedNotes: () => Promise<TrashedNote[]>;
       restoreTrashedNote: (id: string) => Promise<Note | null>;
