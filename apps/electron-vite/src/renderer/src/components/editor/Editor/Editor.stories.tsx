@@ -80,6 +80,45 @@ export const VimVisualSelection: Story = {
   },
 };
 
+export const TabIndent: Story = {
+  args: {
+    initialDoc: 'intro\n\n- item one\n- item two\n',
+    onChange: fn(),
+    onViewReady: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const content = within(canvasElement).getByRole('textbox');
+    await userEvent.click(content);
+
+    const view = (args.onViewReady as any).mock.calls[0][0] as EditorView;
+    const text = view.state.doc.toString();
+    const bullet = text.indexOf('- item two');
+
+    // カーソルが行の途中でも、その行全体が 2 スペースインデントされる。
+    view.dispatch({ selection: { anchor: bullet } });
+    view.focus();
+    await userEvent.keyboard('{Tab}');
+    await expect(view.state.doc.toString()).toContain('\n  - item two\n');
+
+    // Shift+Tab で 1 段戻る。
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await expect(view.state.doc.toString()).toContain('\n- item two\n');
+
+    // 複数行選択は選択行すべてがインデントされる。
+    const first = view.state.doc.toString().indexOf('- item one');
+    view.dispatch({
+      selection: {
+        anchor: first,
+        head: view.state.doc.lineAt(bullet).to,
+      },
+    });
+    await userEvent.keyboard('{Tab}');
+    await expect(view.state.doc.toString()).toContain(
+      '  - item one\n  - item two\n',
+    );
+  },
+};
+
 export const EmojiCompletion: Story = {
   args: {
     initialDoc: '',
