@@ -80,6 +80,29 @@ export const VimVisualSelection: Story = {
   },
 };
 
+export const VimNormalModeEnter: Story = {
+  args: {
+    initialDoc: '- item one\n- item two\n',
+    onChange: fn(),
+    onViewReady: fn(),
+    vimMode: true,
+  },
+  play: async ({ canvasElement, args }) => {
+    const content = within(canvasElement).getByRole('textbox');
+    await userEvent.click(content);
+
+    const view = (args.onViewReady as any).mock.calls[0][0] as EditorView;
+    // リスト項目の内側にカーソルを置く。Vim より keymap が先に動くと、
+    // markdown の insertNewlineContinueMarkup がリストを分割してしまう。
+    view.dispatch({ selection: { anchor: 3 } });
+    view.focus();
+
+    const before = view.state.doc.toString();
+    await userEvent.keyboard('{Enter}');
+    await expect(view.state.doc.toString()).toBe(before);
+  },
+};
+
 export const TabIndent: Story = {
   args: {
     initialDoc: 'intro\n\n- item one\n- item two\n',

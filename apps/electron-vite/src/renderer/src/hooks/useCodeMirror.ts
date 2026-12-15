@@ -84,6 +84,11 @@ const useCodeMirror = (props: Props) => {
       const startState = EditorState.create({
         doc: props.initialDoc,
         extensions: [
+          // Vim は他の keymap より先に置く。CodeMirror は keydown ハンドラを
+          // 拡張順に実行し、先に true を返したものが勝つため、後ろに置くと
+          // normal モードの Enter / Backspace が defaultKeymap や markdown の
+          // keymap に奪われる（改行挿入・文字削除になる）。
+          vimCompartment.of(initialVimModeRef.current ? vim() : []),
           keymap.of([...defaultKeymap, indentWithTab, ...historyKeymap]),
           lineNumbers(),
           highlightActiveLineGutter(),
@@ -112,7 +117,6 @@ const useCodeMirror = (props: Props) => {
           livePreviewCompartment.of(
             props.livePreview ? livePreviewExtension : [],
           ),
-          vimCompartment.of(initialVimModeRef.current ? vim() : []),
           EditorView.lineWrapping,
           EditorView.domEventHandlers({
             dragover(event) {
