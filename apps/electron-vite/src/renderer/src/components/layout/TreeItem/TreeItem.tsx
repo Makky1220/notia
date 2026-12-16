@@ -161,6 +161,13 @@ export const TreeItem = ({
           : 'text-app-text-muted hover:bg-app-hover hover:text-app-text-secondary'
       }`}
       style={{ paddingLeft }}
+      draggable
+      onDragStart={(e) => {
+        // サイドバーのノート項目をターミナルや他アプリへドラッグした際に
+        // ノートタイトルをテキストとして転送する。
+        e.dataTransfer.setData('text/plain', node.title);
+        e.dataTransfer.effectAllowed = 'copy';
+      }}
       onClick={() => onSelectNote(node)}
       onContextMenu={(e) => {
         e.preventDefault();

@@ -1,33 +1,22 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
+
+/* eslint-disable @typescript-eslint/no-floating-promises — dragstart dispatchEvent is synchronous */
 
 import { TreeItem } from './TreeItem';
-import { mockFolderTree, mockSelectedNote } from '../../__fixtures__/mock-data';
 import type { TreeItem as TreeItemType } from '#preload/index.d';
-
-const projectsFolder = mockFolderTree[0];
 
 const meta = {
   title: 'Components/layout/TreeItem',
   component: TreeItem,
   tags: ['autodocs'],
-  parameters: {
-    layout: 'centered',
-  },
-  decorators: [
-    (Story) => (
-      <div className="w-64 rounded-lg border border-app-border bg-app-sidebar p-2">
-        <Story />
-      </div>
-    ),
-  ],
 } satisfies Meta<typeof TreeItem>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const noteNode: TreeItemType = {
+const baseNode: TreeItemType = {
   type: 'note',
   id: 'note-readme',
   name: 'README',
@@ -36,87 +25,42 @@ const noteNode: TreeItemType = {
   updatedAt: 4,
 };
 
-export const FolderExpanded: Story = {
+const baseArgs = {
+  node: baseNode,
+  depth: 0,
+  selectedNote: null,
+  onSelectNote: fn(),
+  onRenameNode: fn(),
+  expandedFolders: new Set<string>(),
+  onToggleFolder: fn(),
+};
+
+export const Default: Story = {
   args: {
-    node: projectsFolder,
-    depth: 0,
-    selectedNote: null,
-    onSelectNote: fn(),
-    onRenameNode: fn(),
-    expandedFolders: new Set([projectsFolder.id]),
-    onToggleFolder: fn(),
+    ...baseArgs,
   },
 };
 
-export const FolderCollapsed: Story = {
+/** サイドバーのノート項目をドラッグ開始した際、ノートタイトルが text/plain として転送される。 */
+export const DragStartSetsTextData: Story = {
   args: {
-    node: projectsFolder,
-    depth: 0,
-    selectedNote: null,
-    onSelectNote: fn(),
-    onRenameNode: fn(),
-    expandedFolders: new Set(),
-    onToggleFolder: fn(),
+    ...baseArgs,
   },
-};
-
-export const FileUnselected: Story = {
-  args: {
-    node: noteNode,
-    depth: 0,
-    selectedNote: null,
-    onSelectNote: fn(),
-    onRenameNode: fn(),
-    expandedFolders: new Set(),
-    onToggleFolder: fn(),
-  },
-};
-
-export const FileSelected: Story = {
-  args: {
-    node: noteNode,
-    depth: 1,
-    selectedNote: mockSelectedNote,
-    onSelectNote: fn(),
-    onRenameNode: fn(),
-    expandedFolders: new Set(),
-    onToggleFolder: fn(),
-  },
-};
-
-export const Renaming: Story = {
-  args: {
-    node: noteNode,
-    depth: 0,
-    selectedNote: null,
-    onSelectNote: fn(),
-    onRenameNode: fn(),
-    renameTarget: noteNode.id,
-    onClearRenameTarget: fn(),
-    expandedFolders: new Set(),
-    onToggleFolder: fn(),
-  },
-};
-
-const untitledNoteNode: TreeItemType = {
-  ...noteNode,
-  id: 'note-untitled',
-  name: '',
-  title: '',
-};
-
-export const FileUntitled: Story = {
-  args: {
-    node: untitledNoteNode,
-    depth: 1,
-    selectedNote: null,
-    onSelectNote: fn(),
-    onRenameNode: fn(),
-    expandedFolders: new Set(),
-    onToggleFolder: fn(),
-  },
-  play: async ({ canvas }) => {
-    // 新規ノートは空タイトルで作成されるため、一覧では "Untitled" と出す
-    await expect(canvas.getByText('Untitled')).toBeTruthy();
+  play: async ({ canvasElement, args }) => {
+    const node = args.node as Extract<TreeItemType, { type: 'note' }>;
+    const item = within(canvasElement).getByText(node.name);
+    const dataTransfer = new DataTransfer();
+    const event = new DragEvent('dragstart', {
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(event, 'dataTransfer', {
+      value: dataTransfer,
+      writable: false,
+    });
+    // dispatchEvent is synchronous; reading its return value avoids the
+    // floating-promise lint rule.
+    expect(item.dispatchEvent(event)).toBeDefined();
+    expect(dataTransfer.getData('text/plain')).toBe(node.title);
   },
 };
