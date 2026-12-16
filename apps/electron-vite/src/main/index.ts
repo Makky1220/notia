@@ -121,6 +121,16 @@ function registerIpcHandlers(): void {
     return repo.getNote(db, id);
   });
 
+  // サイドバーのドラッグ用: ノート id → vault 内ファイルの絶対パス。
+  // ドラッグ開始時に同期的に dataTransfer へ書くため、事前取得できる形で返す。
+  ipcMain.handle('note:paths', async () => {
+    const root = vaultRoot();
+    return repo.listNotePaths(db).map(({ id, relPath }) => ({
+      id,
+      path: join(root, relPath),
+    }));
+  });
+
   ipcMain.handle('note:save', async (_, id: string, content: string) => {
     return vault.saveNoteContent(db, vaultRoot(), id, content);
   });

@@ -12,6 +12,7 @@ import {
   listFolders,
   listNotes,
   listNotesByTag,
+  listNotePaths,
   listTags,
   listTagsWithCounts,
   listTrashedNotes,
@@ -45,11 +46,12 @@ function seedNote(
     folderId?: string | null;
     deletedAt?: number | null;
     purgedAt?: number | null;
+    relPath?: string | null;
   },
 ): void {
   db.prepare(
-    `INSERT INTO notes (id, folder_id, title, content, created_at, updated_at, deleted_at, purged_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO notes (id, folder_id, title, content, created_at, updated_at, deleted_at, purged_at, rel_path)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     input.id,
     input.folderId ?? null,
@@ -59,6 +61,7 @@ function seedNote(
     at,
     input.deletedAt ?? null,
     input.purgedAt ?? null,
+    input.relPath ?? null,
   );
 }
 
@@ -148,6 +151,22 @@ describe('tree', () => {
     const noteNode = tree[1];
     if (noteNode.type === 'folder') throw new Error('expected root note');
     expect(noteNode.id).toBe('b-root');
+  });
+});
+
+describe('note paths', () => {
+  it('returns vault-relative paths for live notes only', () => {
+    const db = openDb();
+    seedNote(db, { id: 'a', title: 'a', relPath: 'folder/a.md' });
+    seedNote(db, { id: 'b', title: 'b', relPath: 'b.md' });
+    seedNote(db, { id: 'legacy', title: 'legacy' });
+    seedNote(db, { id: 'deleted', title: 'deleted', relPath: 'x.md' });
+    softDeleteNote(db, 'deleted');
+
+    expect(listNotePaths(db)).toEqual([
+      { id: 'a', relPath: 'folder/a.md' },
+      { id: 'b', relPath: 'b.md' },
+    ]);
   });
 });
 

@@ -18,6 +18,7 @@ const api = {
   createNote: (input?: { title?: string; folderId?: string | null }) =>
     ipcRenderer.invoke('note:create', input),
   readNote: (id: string) => ipcRenderer.invoke('note:read', id),
+  getNotePaths: () => ipcRenderer.invoke('note:paths'),
   saveNote: (id: string, content: string) =>
     ipcRenderer.invoke('note:save', id, content),
   renameNote: (id: string, title: string) =>

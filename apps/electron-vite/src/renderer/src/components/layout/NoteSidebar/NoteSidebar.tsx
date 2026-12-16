@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   Folder,
   Calendar,
@@ -24,6 +24,7 @@ import {
 import type { TagColor, TagFilterMode, TagSummary } from '#shared/tag-meta';
 import type { TagSortMode, TagViewNote } from '../../../lib/tag-view';
 import { displayNoteTitle } from '../../../lib/note-title';
+import { buildNotePathMap } from '../../../lib/note-drag';
 import { TreeItem as TreeItemView } from '../TreeItem';
 import { TagList } from '../TagList';
 import { TrashList } from '../TrashList';
@@ -40,26 +41,6 @@ function noteMetaToTreeItem(note: NoteMeta): TreeItem {
     folderId: note.folderId,
     updatedAt: note.updatedAt,
   };
-}
-
-/** ツリーを走査し、ノートノードの id から vault 内相対パス（`folder/note.md`）へのマップを構築する。 */
-function buildNotePathMap(tree: TreeItem[]): Map<string, string> {
-  const map = new Map<string, string>();
-  const walk = (nodes: TreeItem[], parentPath: string): void => {
-    for (const node of nodes) {
-      if (node.type === 'folder') {
-        const path = parentPath ? `${parentPath}/${node.name}` : node.name;
-        walk(node.children ?? [], path);
-      } else {
-        const path = parentPath
-          ? `${parentPath}/${node.title}.md`
-          : `${node.title}.md`;
-        map.set(node.id, path);
-      }
-    }
-  };
-  walk(tree, '');
-  return map;
 }
 
 interface Props {
@@ -174,7 +155,28 @@ export const NoteSidebar = ({
     node: TreeItem;
   } | null>(null);
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
-  const notePathMap = useMemo(() => buildNotePathMap(tree), [tree]);
+  // ドラッグ開始時に同期的に絶対パスを渡す必要があるため、ノート id →
+  // 絶対パスをツリー更新に合わせて事前取得しておく。
+  const [notePathMap, setNotePathMap] = useState<Map<string, string>>(
+    () => new Map(),
+  );
+  useEffect(() => {
+    let cancelled = false;
+    const load = async (): Promise<void> => {
+      const api = window.api;
+      if (!api?.getNotePaths) return;
+      try {
+        const entries = await api.getNotePaths();
+        if (!cancelled) setNotePathMap(buildNotePathMap(entries));
+      } catch {
+        // 取得できなくてもドラッグはタイトルへフォールバックする。
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [tree]);
   const isSearching = searchQuery.trim().length > 0;
   const isTagView = isTagFiltering || isUntaggedView;
 

@@ -25,7 +25,9 @@ const baseNode: TreeItemType = {
   updatedAt: 4,
 };
 
-const baseNotePathMap = new Map<string, string>([['note-readme', 'README.md']]);
+const baseNotePathMap = new Map<string, string>([
+  ['note-readme', '/vault/README.md'],
+]);
 
 const baseArgs = {
   node: baseNode,
@@ -44,7 +46,7 @@ export const Default: Story = {
   },
 };
 
-/** サイドバーのノート項目をドラッグ開始した際、ノートの vault 内相対パスが text/plain として転送される。 */
+/** サイドバーのノート項目をドラッグ開始した際、vault 内ファイルの絶対パスが転送される。 */
 export const DragStartSetsTextData: Story = {
   args: {
     ...baseArgs,
@@ -64,6 +66,32 @@ export const DragStartSetsTextData: Story = {
     // dispatchEvent is synchronous; reading its return value avoids the
     // floating-promise lint rule.
     expect(item.dispatchEvent(event)).toBeDefined();
-    expect(dataTransfer.getData('text/plain')).toBe('README.md');
+    expect(dataTransfer.getData('text/plain')).toBe('/vault/README.md');
+    expect(dataTransfer.getData('text/uri-list')).toBe(
+      'file:///vault/README.md',
+    );
+  },
+};
+
+/** 絶対パスを取得できていない場合は、表示タイトルへフォールバックして転送する。 */
+export const DragStartFallsBackToTitle: Story = {
+  args: {
+    ...baseArgs,
+    notePathMap: new Map(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const node = args.node as Extract<TreeItemType, { type: 'note' }>;
+    const item = within(canvasElement).getByText(node.name);
+    const dataTransfer = new DataTransfer();
+    const event = new DragEvent('dragstart', {
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(event, 'dataTransfer', {
+      value: dataTransfer,
+      writable: false,
+    });
+    expect(item.dispatchEvent(event)).toBeDefined();
+    expect(dataTransfer.getData('text/plain')).toBe('README');
   },
 };

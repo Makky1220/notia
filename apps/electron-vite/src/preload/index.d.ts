@@ -5,11 +5,7 @@ import type {
   PickImagesResult,
 } from '#shared/image';
 import type { GraphSettings } from '#shared/graph-settings';
-import type {
-  TagColor,
-  TagFilterMode,
-  TagSummary,
-} from '#shared/tag-meta';
+import type { TagColor, TagFilterMode, TagSummary } from '#shared/tag-meta';
 
 export type { TagColor, TagFilterMode, TagSummary } from '#shared/tag-meta';
 
@@ -23,6 +19,12 @@ export interface NoteMeta {
 export interface Note extends NoteMeta {
   content: string;
   createdAt: number;
+}
+
+/** ドラッグ転送用: ノート id と vault 内ファイルの絶対パス。 */
+export interface NotePath {
+  id: string;
+  path: string;
 }
 
 export interface FolderMeta {
@@ -182,6 +184,7 @@ declare global {
         content?: string;
       }) => Promise<Note>;
       readNote: (id: string) => Promise<Note | null>;
+      getNotePaths: () => Promise<NotePath[]>;
       saveNote: (id: string, content: string) => Promise<Note | null>;
       renameNote: (id: string, title: string) => Promise<Note | null>;
       deleteNote: (id: string) => Promise<boolean>;

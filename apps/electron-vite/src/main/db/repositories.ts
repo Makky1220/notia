@@ -149,6 +149,27 @@ export function listNotes(db: DatabaseSync, folderId?: string | null): Note[] {
   return rows.map(toNote);
 }
 
+/** ノート id と、そのノートを支える vault 内ファイルの相対パス。 */
+export interface NotePath {
+  id: string;
+  relPath: string;
+}
+
+/**
+ * ゴミ箱に無いノートの `id` → `rel_path` 一覧。
+ * サイドバーからのドラッグで絶対パスを渡すために使う。
+ */
+export function listNotePaths(db: DatabaseSync): NotePath[] {
+  return db
+    .prepare(
+      `SELECT id, rel_path AS relPath
+         FROM notes
+        WHERE deleted_at IS NULL AND rel_path IS NOT NULL
+        ORDER BY id`,
+    )
+    .all() as unknown as NotePath[];
+}
+
 export function getNote(db: DatabaseSync, id: string): Note | null {
   const row = db
     .prepare(
