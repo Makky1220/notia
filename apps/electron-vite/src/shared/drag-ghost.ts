@@ -12,9 +12,6 @@ export interface DragGhostOptions {
   /** 論理サイズ（CSS px）。 */
   width: number;
   height: number;
-  /** ゴースト内のカーソル位置（CSS px）。 */
-  offsetX: number;
-  offsetY: number;
 }
 
 /** 1×1 の透明 PNG。まだ画像が届いていない間のプレースホルダ。 */

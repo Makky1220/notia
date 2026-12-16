@@ -94,8 +94,6 @@ function options() {
     iconDataUrl: PNG,
     width: 240,
     height: 28,
-    offsetX: 40,
-    offsetY: 10,
   };
 }
 
@@ -134,7 +132,7 @@ describe('drag ghost window', () => {
     expect(win.lastUrl.startsWith('data:text/html;charset=utf-8,')).toBe(true);
   });
 
-  it('shows after the page loads, at the cursor minus the grab offset', () => {
+  it('shows after the page loads, offset from the cursor so it never covers it', () => {
     startDragGhost(options());
     const win = state.windows[0]!;
 
@@ -143,7 +141,7 @@ describe('drag ghost window', () => {
 
     expect(win.visible).toBe(true);
     expect(win.size).toEqual([240, 28]);
-    expect(win.positions).toEqual([[460, 290]]);
+    expect(win.positions).toEqual([[512, 312]]);
     expect(win.lastImage).toContain(PNG);
   });
 
@@ -157,7 +155,7 @@ describe('drag ghost window', () => {
     vi.advanceTimersByTime(16);
 
     expect(win.positions.length).toBeGreaterThan(before);
-    expect(win.positions.at(-1)).toEqual([660, 410]);
+    expect(win.positions.at(-1)).toEqual([712, 432]);
   });
 
   it('reuses the same window for the next drag', () => {
@@ -171,14 +169,12 @@ describe('drag ghost window', () => {
       ...options(),
       width: 200,
       height: 24,
-      offsetX: 0,
-      offsetY: 0,
     });
 
     expect(state.windows).toHaveLength(1);
     expect(win.visible).toBe(true);
     expect(win.size).toEqual([200, 24]);
-    expect(win.positions.at(-1)).toEqual([10, 20]);
+    expect(win.positions.at(-1)).toEqual([22, 32]);
   });
 
   it('ignores invalid icons and sizes', () => {

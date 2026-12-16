@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import {
   buildNotePathMap,
-  dragHotspot,
   isAbsolutePath,
   noteDragText,
   solidBackground,
@@ -61,23 +60,6 @@ describe('toFileUri', () => {
 
   it('keeps Windows drive letters unencoded', () => {
     expect(toFileUri('C:\\vault\\a.md')).toBe('file:///C:/vault/a.md');
-  });
-});
-
-describe('dragHotspot', () => {
-  const rect = { left: 100, top: 200, width: 240, height: 28 };
-
-  it('returns the cursor position inside the row', () => {
-    expect(dragHotspot(150, 210, rect)).toEqual({ x: 50, y: 10 });
-  });
-
-  it('clamps out-of-range positions to the row bounds', () => {
-    expect(dragHotspot(50, 150, rect)).toEqual({ x: 0, y: 0 });
-    expect(dragHotspot(1000, 1000, rect)).toEqual({ x: 240, y: 28 });
-  });
-
-  it('falls back to the center when dragstart reports 0,0', () => {
-    expect(dragHotspot(0, 0, rect)).toEqual({ x: 120, y: 14 });
   });
 });
 

@@ -5,7 +5,6 @@ import { type NoteMeta, type TreeItem as TreeItemType } from '#preload/index.d';
 import { displayNoteTitle } from '../../../lib/note-title';
 import {
   createNoteDragImage,
-  dragHotspot,
   endNoteDragGhost,
   hideDragSource,
   hideNativeDragImage,
@@ -229,13 +228,10 @@ export const TreeItem = ({
     hideDragSource(source);
 
     if (iconDataUrl) {
-      const hotspot = dragHotspot(e.clientX, e.clientY, rect);
       startNoteDragGhost({
         iconDataUrl,
         width: rect.width,
         height: rect.height,
-        offsetX: hotspot.x,
-        offsetY: hotspot.y,
       });
     }
   };
@@ -252,7 +248,7 @@ export const TreeItem = ({
       onDragStart={handleDragStart}
       onDragEnd={() => {
         draggingRef.current = false;
-        endNoteDragGhost();
+        endNoteDragGhost('dragend-element');
       }}
       onClick={() => {
         // ドラッグ中は選択を発火させない（ドラッグとクリックの誤検出を防ぐ）。

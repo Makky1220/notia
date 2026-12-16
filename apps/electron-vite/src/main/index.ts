@@ -22,6 +22,7 @@ import {
   prewarmDragGhost,
   startDragGhost,
 } from './drag-ghost';
+import { traceDrag } from './drag-trace';
 import {
   listTagSummaries,
   reorderTagRegistry,
@@ -134,6 +135,9 @@ function registerIpcHandlers(): void {
   });
   ipcMain.on('drag:ghost-end', () => {
     endDragGhost();
+  });
+  ipcMain.on('drag:trace', (_, event: string) => {
+    traceDrag(`renderer:${event}`);
   });
 
   // サイドバーのドラッグ用: ノート id → vault 内ファイルの絶対パス。

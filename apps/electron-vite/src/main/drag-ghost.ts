@@ -7,6 +7,8 @@ import {
   type DragGhostOptions,
 } from '#shared/drag-ghost';
 
+import { traceDrag } from './drag-trace';
+
 /**
  * HTML5 のネイティブドラッグ画像は macOS でカーソルより遅れて追従することが
  * ある。ここでは透明・クリック透過・最前面の小さなウィンドウをゴーストとして
@@ -20,6 +22,15 @@ import {
 const CURSOR_POLL_MS = 8;
 const MAX_LIFETIME_MS = 60_000;
 const MAX_GHOST_SIZE = 4000;
+/**
+ * カーソルからゴーストウィンドウの左上までの余白。
+ *
+ * カーソルがゴーストウィンドウの上に乗ると、macOS は最前面のこのウィンドウを
+ * ドロップ先として扱い、下にあるターミナルなどへドロップが届かなくなる
+ * （ドロップがゴーストの消滅まで遅れる）。ウィンドウをカーソルの右下へ
+ * ずらして、カーソルが絶対にウィンドウ内に入らないようにする。
+ */
+const GHOST_CURSOR_GAP = 12;
 
 let ghost: BrowserWindow | null = null;
 let ghostReady = false;
@@ -27,8 +38,7 @@ let ghostReady = false;
 let pendingOptions: DragGhostOptions | null = null;
 let moveTimer: NodeJS.Timeout | null = null;
 let lifetimeTimer: NodeJS.Timeout | null = null;
-let offsetX = 0;
-let offsetY = 0;
+let lastCursorLogAt = 0;
 
 function clearTimers(): void {
   if (moveTimer) {
@@ -44,7 +54,16 @@ function clearTimers(): void {
 function moveGhostToCursor(): void {
   if (!ghost || ghost.isDestroyed()) return;
   const point = screen.getCursorScreenPoint();
-  ghost.setPosition(point.x - offsetX, point.y - offsetY, false);
+  const now = Date.now();
+  if (now - lastCursorLogAt >= 250) {
+    lastCursorLogAt = now;
+    traceDrag(`main:cursor ${point.x},${point.y}`);
+  }
+  ghost.setPosition(
+    point.x + GHOST_CURSOR_GAP,
+    point.y + GHOST_CURSOR_GAP,
+    false,
+  );
 }
 
 function normalize(
@@ -101,6 +120,7 @@ function createGhostWindow(): BrowserWindow {
   win.webContents.once('did-finish-load', () => {
     if (win.isDestroyed()) return;
     ghostReady = true;
+    traceDrag('main:ghost-ready');
     if (pendingOptions) {
       const queued = pendingOptions;
       pendingOptions = null;
@@ -117,11 +137,7 @@ function showGhost(win: BrowserWindow, options: DragGhostOptions): void {
     return;
   }
   clearTimers();
-  offsetX = Math.min(Math.max(Math.round(options.offsetX) || 0, 0), size.width);
-  offsetY = Math.min(
-    Math.max(Math.round(options.offsetY) || 0, 0),
-    size.height,
-  );
+  traceDrag(`main:ghost-show ${size.width}x${size.height}`);
 
   win.setContentSize(size.width, size.height);
   // 画像だけ差し替える。ベース64文字列は引用符を含まないので安全に埋め込める。
@@ -134,11 +150,15 @@ function showGhost(win: BrowserWindow, options: DragGhostOptions): void {
     )
     .catch(() => undefined);
 
+  lastCursorLogAt = 0;
   moveGhostToCursor();
   if (!win.isVisible()) win.showInactive();
   moveTimer = setInterval(moveGhostToCursor, CURSOR_POLL_MS);
   // dragend が届かない場合でも、ゴーストが残り続けないようにする。
-  lifetimeTimer = setTimeout(endDragGhost, MAX_LIFETIME_MS);
+  lifetimeTimer = setTimeout(() => {
+    traceDrag('main:lifetime-timeout');
+    endDragGhost();
+  }, MAX_LIFETIME_MS);
 }
 
 /** 起動時にゴーストウィンドウを温めておく（初回ドラッグの遅延をなくす）。 */
@@ -164,6 +184,7 @@ export function startDragGhost(options: DragGhostOptions): void {
 
 /** ゴーストを隠す（何度呼んでも安全）。次のドラッグで再利用する。 */
 export function endDragGhost(): void {
+  if (moveTimer) traceDrag('main:ghost-hide');
   clearTimers();
   pendingOptions = null;
   if (ghost && !ghost.isDestroyed() && ghost.isVisible()) ghost.hide();

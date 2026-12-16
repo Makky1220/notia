@@ -188,6 +188,7 @@ declare global {
       getNotePaths: () => Promise<NotePath[]>;
       startDragGhost: (options: DragGhostOptions) => void;
       endDragGhost: () => void;
+      traceDrag: (event: string) => void;
       saveNote: (id: string, content: string) => Promise<Note | null>;
       renameNote: (id: string, title: string) => Promise<Note | null>;
       deleteNote: (id: string) => Promise<boolean>;
