@@ -32,6 +32,7 @@ export const TreeItem = ({
 }: Props) => {
   const [isRenaming, setIsRenaming] = useState(false);
   const [newName, setNewName] = useState(node.name);
+  const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
     if (renameTarget === node.id) {
@@ -159,16 +160,34 @@ export const TreeItem = ({
         isSelected
           ? 'bg-app-selection text-app-text-primary'
           : 'text-app-text-muted hover:bg-app-hover hover:text-app-text-secondary'
-      }`}
+      } cursor-grab ${isDragging ? 'cursor-grabbing' : ''}`}
       style={{ paddingLeft }}
-      draggable
+      draggable="true"
       onDragStart={(e) => {
+        setIsDragging(true);
+        // ドラッグゴーストをマウス位置に追従させる。ブラウザ標準の
+        // スナップショットだけだとマウス位置とズレて不安定になるため、
+        // 元要素をゴースト画像として明示的に設定し、オフセットを
+        // マウス位置に合わせる。
+        const rect = e.currentTarget.getBoundingClientRect();
+        e.dataTransfer.setDragImage(
+          e.currentTarget,
+          e.clientX - rect.left,
+          e.clientY - rect.top,
+        );
         // サイドバーのノート項目をターミナルや他アプリへドラッグした際に
         // ノートタイトルをテキストとして転送する。
         e.dataTransfer.setData('text/plain', node.title);
         e.dataTransfer.effectAllowed = 'copy';
       }}
-      onClick={() => onSelectNote(node)}
+      onDragEnd={() => {
+        setIsDragging(false);
+      }}
+      onClick={() => {
+        // ドラッグ中は選択を発火させない（ドラッグとクリックの誤検出を防ぐ）。
+        if (isDragging) return;
+        onSelectNote(node);
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
         onContextMenu?.(e, node);
