@@ -3,7 +3,16 @@ import { ChevronRight, Check, X, ChevronDown } from 'lucide-react';
 import { type NoteMeta, type TreeItem as TreeItemType } from '#preload/index.d';
 
 import { displayNoteTitle } from '../../../lib/note-title';
-import { noteDragText, setNoteDragData } from '../../../lib/note-drag';
+import {
+  createNoteDragImage,
+  dragHotspot,
+  endNoteDragGhost,
+  hideNativeDragImage,
+  noteDragText,
+  setNoteDragData,
+  solidBackground,
+  startNoteDragGhost,
+} from '../../../lib/note-drag';
 import { Button } from '@notia/ui';
 
 interface Props {
@@ -187,11 +196,42 @@ export const TreeItem = ({
       displayNoteTitle(node.title),
     );
     setNoteDragData(e.dataTransfer, text);
+    // OS 標準のドラッグ画像は macOS でカーソルに追従しきれないことがある。
+    // ネイティブ画像は隠し、メインプロセスが動かす専用ゴーストを表示する。
+    hideNativeDragImage(e.dataTransfer);
 
-    // ここで setDragImage は呼ばない。画面外に置いた複製要素をドラッグ画像に
-    // すると、macOS の Chromium ではスナップショットのラスタライズが遅れ、
-    // ゴーストがカーソルに追従しないことがある。標準のスナップショットは
-    // 掴んだ位置を正確に保ち、ネイティブのドラッグと同じ追従性になる。
+    const source = e.currentTarget;
+    const rect = source.getBoundingClientRect();
+    const computed = window.getComputedStyle(source);
+    const sidebar = source.closest('aside');
+    const sidebarBackground = sidebar
+      ? window.getComputedStyle(sidebar).backgroundColor
+      : '';
+    const rowBackground = solidBackground(computed.backgroundColor, '');
+    const background = solidBackground(
+      rowBackground,
+      solidBackground(sidebarBackground, '#2b2b2b'),
+    );
+    const iconDataUrl = createNoteDragImage(
+      displayNoteTitle(node.title),
+      rect.width,
+      rect.height,
+      {
+        background,
+        color: computed.color || '#f5f5f5',
+        font: `${computed.fontWeight} ${computed.fontSize} ${computed.fontFamily}`,
+      },
+    );
+    if (iconDataUrl) {
+      const hotspot = dragHotspot(e.clientX, e.clientY, rect);
+      startNoteDragGhost({
+        iconDataUrl,
+        width: rect.width,
+        height: rect.height,
+        offsetX: hotspot.x,
+        offsetY: hotspot.y,
+      });
+    }
   };
 
   return (
@@ -206,6 +246,7 @@ export const TreeItem = ({
       onDragStart={handleDragStart}
       onDragEnd={() => {
         draggingRef.current = false;
+        endNoteDragGhost();
       }}
       onClick={() => {
         // ドラッグ中は選択を発火させない（ドラッグとクリックの誤検出を防ぐ）。

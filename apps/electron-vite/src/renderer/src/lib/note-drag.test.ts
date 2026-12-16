@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import {
   buildNotePathMap,
+  dragHotspot,
   isAbsolutePath,
   noteDragText,
+  solidBackground,
   toFileUri,
+  truncateToWidth,
 } from './note-drag';
 
 describe('buildNotePathMap', () => {
@@ -58,5 +61,49 @@ describe('toFileUri', () => {
 
   it('keeps Windows drive letters unencoded', () => {
     expect(toFileUri('C:\\vault\\a.md')).toBe('file:///C:/vault/a.md');
+  });
+});
+
+describe('dragHotspot', () => {
+  const rect = { left: 100, top: 200, width: 240, height: 28 };
+
+  it('returns the cursor position inside the row', () => {
+    expect(dragHotspot(150, 210, rect)).toEqual({ x: 50, y: 10 });
+  });
+
+  it('clamps out-of-range positions to the row bounds', () => {
+    expect(dragHotspot(50, 150, rect)).toEqual({ x: 0, y: 0 });
+    expect(dragHotspot(1000, 1000, rect)).toEqual({ x: 240, y: 28 });
+  });
+
+  it('falls back to the center when dragstart reports 0,0', () => {
+    expect(dragHotspot(0, 0, rect)).toEqual({ x: 120, y: 14 });
+  });
+});
+
+describe('truncateToWidth', () => {
+  // 1 文字 10px として測る。
+  const measure = (text: string): number => text.length * 10;
+
+  it('keeps text that already fits', () => {
+    expect(truncateToWidth(measure, 'hello', 100)).toBe('hello');
+  });
+
+  it('appends an ellipsis when the text is too wide', () => {
+    expect(truncateToWidth(measure, 'abcdefghij', 60)).toBe('abcde…');
+  });
+});
+
+describe('solidBackground', () => {
+  it('keeps opaque colors', () => {
+    expect(solidBackground('rgb(20, 20, 20)', '#2b2b2b')).toBe(
+      'rgb(20, 20, 20)',
+    );
+  });
+
+  it('replaces transparent backgrounds', () => {
+    expect(solidBackground('rgba(0, 0, 0, 0)', '#2b2b2b')).toBe('#2b2b2b');
+    expect(solidBackground('transparent', '#2b2b2b')).toBe('#2b2b2b');
+    expect(solidBackground('', '#2b2b2b')).toBe('#2b2b2b');
   });
 });
