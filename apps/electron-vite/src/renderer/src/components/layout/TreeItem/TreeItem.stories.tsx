@@ -73,6 +73,40 @@ export const DragStartSetsTextData: Story = {
   },
 };
 
+/** ドラッグ中は OS 標準のゴーストを消し、元の行を透明にする。終了で元に戻す。 */
+export const DragStartHidesNativeGhost: Story = {
+  args: {
+    ...baseArgs,
+  },
+  play: async ({ canvasElement, args }) => {
+    const node = args.node as Extract<TreeItemType, { type: 'note' }>;
+    const item = within(canvasElement).getByText(node.name);
+    const row = item.closest('[draggable="true"]') as HTMLElement;
+    const dataTransfer = new DataTransfer();
+    const event = new DragEvent('dragstart', {
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(event, 'dataTransfer', {
+      value: dataTransfer,
+      writable: false,
+    });
+    expect(item.dispatchEvent(event)).toBeDefined();
+
+    const nativeImage = document.querySelector('img[data-drag-image]');
+    expect(nativeImage).not.toBeNull();
+    expect(nativeImage?.getAttribute('src')).toMatch(
+      /^data:image\/png;base64,/,
+    );
+    expect(row.style.opacity).toBe('0');
+
+    const end = new DragEvent('dragend', { bubbles: true, cancelable: true });
+    expect(item.dispatchEvent(end)).toBeDefined();
+    expect(document.querySelector('img[data-drag-image]')).toBeNull();
+    expect(row.style.opacity).toBe('');
+  },
+};
+
 /** 絶対パスを取得できていない場合は、表示タイトルへフォールバックして転送する。 */
 export const DragStartFallsBackToTitle: Story = {
   args: {

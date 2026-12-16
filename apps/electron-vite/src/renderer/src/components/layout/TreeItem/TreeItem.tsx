@@ -7,6 +7,7 @@ import {
   createNoteDragImage,
   dragHotspot,
   endNoteDragGhost,
+  hideDragSource,
   hideNativeDragImage,
   noteDragText,
   setNoteDragData,
@@ -54,6 +55,8 @@ export const TreeItem = ({
   useEffect(() => {
     const reset = (): void => {
       draggingRef.current = false;
+      // ゴーストが起動していない場合でも、透明にした行を必ず戻す。
+      endNoteDragGhost();
     };
     document.addEventListener('dragend', reset, true);
     document.addEventListener('drop', reset, true);
@@ -222,6 +225,9 @@ export const TreeItem = ({
         font: `${computed.fontWeight} ${computed.fontSize} ${computed.fontFamily}`,
       },
     );
+    // ネイティブ画像が消えない環境でも二重に見えないよう、元の行を透明にする。
+    hideDragSource(source);
+
     if (iconDataUrl) {
       const hotspot = dragHotspot(e.clientX, e.clientY, rect);
       startNoteDragGhost({

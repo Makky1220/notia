@@ -82,12 +82,55 @@ export function solidBackground(value: string, fallback: string): string {
   return value;
 }
 
-/** ネイティブのドラッグ画像をほぼ見えなくする（専用ゴーストに置き換えるため）。 */
+/** 1×1 の透明 PNG（ネイティブのドラッグ画像を消すためだけに使う）。 */
+const TRANSPARENT_PNG =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+let dragImageElement: HTMLImageElement | null = null;
+let hiddenSource: HTMLElement | null = null;
+
+/**
+ * ネイティブのドラッグ画像を消す（専用ゴーストに置き換えるため）。
+ *
+ * `document` に繋がっていない要素を `setDragImage` に渡すと無視されることが
+ * あるので、画面外に置いた 1×1 の透明画像を実際に DOM へ挿し込む。要素は
+ * ドラッグが終わるまで残す必要がある（Chromium は後から画像を作る）。
+ */
 export function hideNativeDragImage(dataTransfer: DataTransfer): void {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1;
-  canvas.height = 1;
-  dataTransfer.setDragImage(canvas, 0, 0);
+  clearNativeDragImage();
+  const img = document.createElement('img');
+  img.setAttribute('data-drag-image', '');
+  img.setAttribute('aria-hidden', 'true');
+  img.src = TRANSPARENT_PNG;
+  img.style.cssText =
+    'position:fixed;top:-10px;left:-10px;width:1px;height:1px;opacity:0.01;pointer-events:none;';
+  document.body.append(img);
+  dataTransfer.setDragImage(img, 0, 0);
+  dragImageElement = img;
+}
+
+/** `hideNativeDragImage` が挿した画像を片付ける。 */
+export function clearNativeDragImage(): void {
+  dragImageElement?.remove();
+  dragImageElement = null;
+}
+
+/**
+ * ドラッグ元の行を透明にする。
+ *
+ * `setDragImage` が無視される環境でも、Chromium は「要素の見た目」を撮って
+ * ネイティブ画像にするため、元を透明にしておけば二重のゴーストが出ない。
+ */
+export function hideDragSource(element: HTMLElement): void {
+  restoreDragSource();
+  hiddenSource = element;
+  element.style.opacity = '0';
+}
+
+/** 透明にしたドラッグ元を元へ戻す。 */
+export function restoreDragSource(): void {
+  hiddenSource?.style.removeProperty('opacity');
+  hiddenSource = null;
 }
 
 /**
@@ -228,6 +271,9 @@ export function startNoteDragGhost(options: {
 
 /** カーソル追従ゴーストを終了する（何度呼んでも安全）。 */
 export function endNoteDragGhost(): void {
+  // ゴーストが起動していなくても、隠したものは必ず元に戻す。
+  restoreDragSource();
+  clearNativeDragImage();
   if (!ghostActive) return;
   ghostActive = false;
   if (ghostWatchdog !== null) {
