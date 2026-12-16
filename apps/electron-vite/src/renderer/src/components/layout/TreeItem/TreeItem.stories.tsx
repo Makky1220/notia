@@ -25,6 +25,8 @@ const baseNode: TreeItemType = {
   updatedAt: 4,
 };
 
+const baseNotePathMap = new Map<string, string>([['note-readme', 'README.md']]);
+
 const baseArgs = {
   node: baseNode,
   depth: 0,
@@ -33,6 +35,7 @@ const baseArgs = {
   onRenameNode: fn(),
   expandedFolders: new Set<string>(),
   onToggleFolder: fn(),
+  notePathMap: baseNotePathMap,
 };
 
 export const Default: Story = {
@@ -41,7 +44,7 @@ export const Default: Story = {
   },
 };
 
-/** サイドバーのノート項目をドラッグ開始した際、ノートタイトルが text/plain として転送される。 */
+/** サイドバーのノート項目をドラッグ開始した際、ノートの vault 内相対パスが text/plain として転送される。 */
 export const DragStartSetsTextData: Story = {
   args: {
     ...baseArgs,
@@ -61,6 +64,6 @@ export const DragStartSetsTextData: Story = {
     // dispatchEvent is synchronous; reading its return value avoids the
     // floating-promise lint rule.
     expect(item.dispatchEvent(event)).toBeDefined();
-    expect(dataTransfer.getData('text/plain')).toBe(node.title);
+    expect(dataTransfer.getData('text/plain')).toBe('README.md');
   },
 };

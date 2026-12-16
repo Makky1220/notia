@@ -42,17 +42,23 @@ export const TreeItem = ({
 
   // ウィンドウの外にドラッグして他アプリへドロップした場合でも、
   // React の onDragEnd が発火しないことがあるため、window レベルで
-  // dragend を捕捉して isDragging を確実にリセットする。
+  // dragend / mouseup / blur を捕捉して isDragging を確実にリセットする。
   // また dragover で preventDefault しないと、ウィンドウ外へのドラッグ中に
   // ブラウザのデフォルト挙動（ページ遷移など）が割り込んで不安定になる。
   useEffect(() => {
     const handleDragEnd = () => setIsDragging(false);
     const handleDragOver = (e: DragEvent) => e.preventDefault();
+    const handleMouseUp = () => setIsDragging(false);
+    const handleBlur = () => setIsDragging(false);
     window.addEventListener('dragend', handleDragEnd);
     window.addEventListener('dragover', handleDragOver);
+    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('blur', handleBlur);
     return () => {
       window.removeEventListener('dragend', handleDragEnd);
       window.removeEventListener('dragover', handleDragOver);
+      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('blur', handleBlur);
     };
   }, []);
 
