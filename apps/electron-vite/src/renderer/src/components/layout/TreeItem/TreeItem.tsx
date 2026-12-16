@@ -16,6 +16,10 @@ interface Props {
   onClearRenameTarget?: () => void;
   expandedFolders: Set<string>;
   onToggleFolder: (id: string) => void;
+  /** ノートノードの場合、vault 内の相対パス（例: `folder/note.md`）。 */
+  notePath?: string;
+  /** ノートノード id から vault 内相対パスへのマップ。再帰子ノードへも伝播する。 */
+  notePathMap?: Map<string, string>;
 }
 
 export const TreeItem = ({
@@ -29,6 +33,8 @@ export const TreeItem = ({
   onClearRenameTarget,
   expandedFolders,
   onToggleFolder,
+  notePath,
+  notePathMap,
 }: Props) => {
   const [isRenaming, setIsRenaming] = useState(false);
   const [newName, setNewName] = useState(node.name);
@@ -162,6 +168,7 @@ export const TreeItem = ({
                 onClearRenameTarget={onClearRenameTarget}
                 expandedFolders={expandedFolders}
                 onToggleFolder={onToggleFolder}
+                notePathMap={notePathMap}
               />
             ))}
           </div>
@@ -192,8 +199,11 @@ export const TreeItem = ({
           e.clientY - rect.top,
         );
         // サイドバーのノート項目をターミナルや他アプリへドラッグした際に
-        // ノートタイトルをテキストとして転送する。
-        e.dataTransfer.setData('text/plain', node.title);
+        // ノートの vault 内相対パスをテキストとして転送する（パスが不明な場合はタイトル）。
+        e.dataTransfer.setData(
+          'text/plain',
+          notePathMap?.get(node.id) ?? notePath ?? node.title,
+        );
         e.dataTransfer.effectAllowed = 'copy';
       }}
       onDragEnd={() => {

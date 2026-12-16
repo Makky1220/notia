@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 import {
   Folder,
   Calendar,
@@ -40,6 +40,26 @@ function noteMetaToTreeItem(note: NoteMeta): TreeItem {
     folderId: note.folderId,
     updatedAt: note.updatedAt,
   };
+}
+
+/** ツリーを走査し、ノートノードの id から vault 内相対パス（`folder/note.md`）へのマップを構築する。 */
+function buildNotePathMap(tree: TreeItem[]): Map<string, string> {
+  const map = new Map<string, string>();
+  const walk = (nodes: TreeItem[], parentPath: string): void => {
+    for (const node of nodes) {
+      if (node.type === 'folder') {
+        const path = parentPath ? `${parentPath}/${node.name}` : node.name;
+        walk(node.children ?? [], path);
+      } else {
+        const path = parentPath
+          ? `${parentPath}/${node.title}.md`
+          : `${node.title}.md`;
+        map.set(node.id, path);
+      }
+    }
+  };
+  walk(tree, '');
+  return map;
 }
 
 interface Props {
@@ -154,6 +174,7 @@ export const NoteSidebar = ({
     node: TreeItem;
   } | null>(null);
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
+  const notePathMap = useMemo(() => buildNotePathMap(tree), [tree]);
   const isSearching = searchQuery.trim().length > 0;
   const isTagView = isTagFiltering || isUntaggedView;
 
@@ -419,6 +440,7 @@ export const NoteSidebar = ({
                       onContextMenu={handleContextMenu}
                       renameTarget={renameTarget}
                       onClearRenameTarget={() => setRenameTarget(null)}
+                      notePathMap={notePathMap}
                     />
                   ))}
 
