@@ -188,27 +188,10 @@ export const TreeItem = ({
     );
     setNoteDragData(e.dataTransfer, text);
 
-    // ライブ DOM をそのままゴーストにすると、ドラッグ中に行が再描画された
-    // 瞬間にゴーストがちらつく。複製を画面外に置き、固定スナップショットを
-    // ゴーストにしてマウス位置に合わせる。
-    const source = e.currentTarget;
-    const rect = source.getBoundingClientRect();
-    const preview = source.cloneNode(true) as HTMLElement;
-    preview.setAttribute('aria-hidden', 'true');
-    preview.style.position = 'fixed';
-    preview.style.top = '-10000px';
-    preview.style.left = '-10000px';
-    preview.style.width = `${rect.width}px`;
-    preview.style.pointerEvents = 'none';
-    document.body.appendChild(preview);
-    e.dataTransfer.setDragImage(
-      preview,
-      e.clientX - rect.left,
-      e.clientY - rect.top,
-    );
-    // setDragImage はこのハンドラ内でスナップショットされる。次のフレームで
-    // 退避用ノードを片付けて DOM を汚さない。
-    requestAnimationFrame(() => preview.remove());
+    // ここで setDragImage は呼ばない。画面外に置いた複製要素をドラッグ画像に
+    // すると、macOS の Chromium ではスナップショットのラスタライズが遅れ、
+    // ゴーストがカーソルに追従しないことがある。標準のスナップショットは
+    // 掴んだ位置を正確に保ち、ネイティブのドラッグと同じ追従性になる。
   };
 
   return (
