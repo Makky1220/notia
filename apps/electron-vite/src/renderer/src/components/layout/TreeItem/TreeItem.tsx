@@ -34,6 +34,22 @@ export const TreeItem = ({
   const [newName, setNewName] = useState(node.name);
   const [isDragging, setIsDragging] = useState(false);
 
+  // ウィンドウの外にドラッグして他アプリへドロップした場合でも、
+  // React の onDragEnd が発火しないことがあるため、window レベルで
+  // dragend を捕捉して isDragging を確実にリセットする。
+  // また dragover で preventDefault しないと、ウィンドウ外へのドラッグ中に
+  // ブラウザのデフォルト挙動（ページ遷移など）が割り込んで不安定になる。
+  useEffect(() => {
+    const handleDragEnd = () => setIsDragging(false);
+    const handleDragOver = (e: DragEvent) => e.preventDefault();
+    window.addEventListener('dragend', handleDragEnd);
+    window.addEventListener('dragover', handleDragOver);
+    return () => {
+      window.removeEventListener('dragend', handleDragEnd);
+      window.removeEventListener('dragover', handleDragOver);
+    };
+  }, []);
+
   useEffect(() => {
     if (renameTarget === node.id) {
       setIsRenaming(true);
