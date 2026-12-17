@@ -30,5 +30,7 @@ describe('dragGhostHtml', () => {
       '<img id="ghost" src="data:image/png;base64,iVBORw0KGgo=" alt="">',
     );
     expect(html).toContain('background:transparent');
+    expect(html).toContain('#ghost{position:fixed;');
+    expect(html).toContain('will-change:transform');
   });
 });

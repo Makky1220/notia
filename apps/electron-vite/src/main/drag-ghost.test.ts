@@ -13,6 +13,7 @@ const { state, FakeWindow } = vi.hoisted(() => {
     destroyed = false;
     visible = false;
     positions: Array<[number, number]> = [];
+    scripts: string[] = [];
     size: [number, number] = [0, 0];
     lastUrl = '';
     lastImage = '';
@@ -22,6 +23,7 @@ const { state, FakeWindow } = vi.hoisted(() => {
     setIgnoreMouseEvents = vi.fn();
     setAlwaysOnTop = vi.fn();
     setVisibleOnAllWorkspaces = vi.fn();
+    setBounds = vi.fn();
     showInactive = vi.fn(() => {
       this.visible = true;
     });
@@ -45,6 +47,7 @@ const { state, FakeWindow } = vi.hoisted(() => {
         if (event === 'did-finish-load') this.finishLoad = callback;
       },
       executeJavaScript: vi.fn((script: string) => {
+        this.scripts.push(script);
         this.lastImage = script;
         return Promise.resolve();
       }),
@@ -68,6 +71,9 @@ const { state, FakeWindow } = vi.hoisted(() => {
   const state = {
     windows: [] as InstanceType<typeof FakeWindow>[],
     cursor: { x: 500, y: 300 },
+    displays: [{ bounds: { x: 0, y: 0, width: 1440, height: 900 } }] as Array<{
+      bounds: { x: number; y: number; width: number; height: number };
+    }>,
   };
 
   return { state, FakeWindow };
@@ -77,6 +83,7 @@ vi.mock('electron', () => ({
   BrowserWindow: FakeWindow,
   screen: {
     getCursorScreenPoint: () => state.cursor,
+    getAllDisplays: () => state.displays,
   },
 }));
 
@@ -102,6 +109,7 @@ describe('drag ghost window', () => {
     vi.useFakeTimers();
     state.windows.length = 0;
     state.cursor = { x: 500, y: 300 };
+    state.displays = [{ bounds: { x: 0, y: 0, width: 1440, height: 900 } }];
   });
 
   afterEach(() => {
@@ -109,15 +117,17 @@ describe('drag ghost window', () => {
     vi.useRealTimers();
   });
 
-  it('prewarms one hidden, click-through, always-on-top window', () => {
+  it('prewarms one hidden, click-through, always-on-top overlay', () => {
     prewarmDragGhost();
     prewarmDragGhost();
 
     expect(state.windows).toHaveLength(1);
     const win = state.windows[0]!;
     expect(win.options).toMatchObject({
-      width: 1,
-      height: 1,
+      x: 0,
+      y: 0,
+      width: 1440,
+      height: 900,
       frame: false,
       transparent: true,
       focusable: false,
@@ -140,7 +150,7 @@ describe('drag ghost window', () => {
     );
   });
 
-  it('shows after the page loads, offset from the cursor so it never covers it', () => {
+  it('shows after the page loads and moves the ghost inside the overlay', () => {
     startDragGhost(options());
     const win = state.windows[0]!;
 
@@ -148,22 +158,26 @@ describe('drag ghost window', () => {
     win.finishLoad?.();
 
     expect(win.visible).toBe(true);
-    expect(win.size).toEqual([240, 28]);
-    expect(win.positions).toEqual([[512, 312]]);
     expect(win.lastImage).toContain(PNG);
+    expect(win.lastImage).toContain('img.style.width=240px');
+    expect(win.lastImage).toContain('img.style.height=28px');
+    expect(win.lastImage).toContain('translate3d(512px,312px,0)');
+    expect(win.setPosition).not.toHaveBeenCalled();
+    expect(win.setContentSize).not.toHaveBeenCalled();
   });
 
-  it('follows the cursor while dragging', () => {
+  it('follows the cursor by transforming the ghost element', () => {
     startDragGhost(options());
     const win = state.windows[0]!;
     win.finishLoad?.();
-    const before = win.positions.length;
+    const before = win.scripts.length;
 
     state.cursor = { x: 700, y: 420 };
     vi.advanceTimersByTime(16);
 
-    expect(win.positions.length).toBeGreaterThan(before);
-    expect(win.positions.at(-1)).toEqual([712, 432]);
+    expect(win.scripts.length).toBeGreaterThan(before);
+    expect(win.scripts.at(-1)).toContain('translate3d(712px,432px,0)');
+    expect(win.setPosition).not.toHaveBeenCalled();
   });
 
   it('reuses the same window for the next drag', () => {
@@ -181,8 +195,45 @@ describe('drag ghost window', () => {
 
     expect(state.windows).toHaveLength(1);
     expect(win.visible).toBe(true);
-    expect(win.size).toEqual([200, 24]);
-    expect(win.positions.at(-1)).toEqual([22, 32]);
+    expect(win.lastImage).toContain('img.style.width=200px');
+    expect(win.lastImage).toContain('img.style.height=24px');
+    expect(win.lastImage).toContain('translate3d(22px,32px,0)');
+  });
+
+  it('covers every display and offsets the ghost by the overlay origin', () => {
+    state.displays = [
+      { bounds: { x: 0, y: 0, width: 1440, height: 900 } },
+      { bounds: { x: -1920, y: 0, width: 1920, height: 1080 } },
+    ];
+    state.cursor = { x: -100, y: 50 };
+
+    startDragGhost(options());
+    const win = state.windows[0]!;
+    win.finishLoad?.();
+
+    expect(win.options).toMatchObject({
+      x: -1920,
+      y: 0,
+      width: 3360,
+      height: 1080,
+    });
+    expect(win.lastImage).toContain('translate3d(1832px,62px,0)');
+  });
+
+  it('resizes the overlay when the displays change before a drag', () => {
+    prewarmDragGhost();
+    const win = state.windows[0]!;
+    win.finishLoad?.();
+
+    state.displays = [{ bounds: { x: 100, y: 50, width: 800, height: 600 } }];
+    state.cursor = { x: 150, y: 80 };
+    startDragGhost(options());
+
+    expect(win.setBounds).toHaveBeenCalledWith(
+      { x: 100, y: 50, width: 800, height: 600 },
+      false,
+    );
+    expect(win.lastImage).toContain('translate3d(62px,42px,0)');
   });
 
   it('ignores invalid icons and sizes', () => {
@@ -195,12 +246,12 @@ describe('drag ghost window', () => {
     startDragGhost(options());
     const win = state.windows[0]!;
     win.finishLoad?.();
-    const moves = win.positions.length;
+    const moves = win.scripts.length;
 
     endDragGhost();
     expect(win.visible).toBe(false);
     vi.advanceTimersByTime(1000);
-    expect(win.positions.length).toBe(moves);
+    expect(win.scripts.length).toBe(moves);
     expect(win.destroyed).toBe(false);
   });
 

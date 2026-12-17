@@ -248,7 +248,7 @@ export const TreeItem = ({
       onDragStart={handleDragStart}
       onDragEnd={() => {
         draggingRef.current = false;
-        endNoteDragGhost('dragend-element');
+        endNoteDragGhost();
       }}
       onClick={() => {
         // ドラッグ中は選択を発火させない（ドラッグとクリックの誤検出を防ぐ）。

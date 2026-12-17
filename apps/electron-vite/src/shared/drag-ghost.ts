@@ -1,9 +1,9 @@
 /**
  * ドラッグ中にカーソルを追従させる専用ゴーストウィンドウの共有定義。
  *
- * HTML5 のネイティブドラッグ画像は macOS でカーソルより遅れて追従することが
- * あるため、メインプロセスがカーソル位置を毎フレーム読んで透明ウィンドウを
- * 動かす。ここには Electron に依存しない純粋な値だけを置く。
+ * HTML5 のネイティブドラッグ中は macOS がウィンドウの移動を遅延させるため、
+ * 画面全体を覆う透明ウィンドウを動かすのではなく、その中のゴースト要素だけを
+ * CSS transform で動かす。ここには Electron に依存しない純粋な値だけを置く。
  */
 
 export interface DragGhostOptions {
@@ -32,8 +32,8 @@ export function dragGhostHtml(iconDataUrl: string): string {
     '<!doctype html>',
     '<html><head><meta charset="utf-8">',
     '<style>',
-    'html,body{margin:0;padding:0;background:transparent;overflow:hidden;}',
-    'img{display:block;width:100%;height:100%;-webkit-user-drag:none;}',
+    'html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;overflow:hidden;}',
+    '#ghost{position:fixed;left:0;top:0;display:block;width:1px;height:1px;transform:translate3d(0,0,0);will-change:transform;-webkit-user-drag:none;}',
     '</style></head>',
     `<body><img id="ghost" src="${iconDataUrl}" alt=""></body></html>`,
   ].join('');

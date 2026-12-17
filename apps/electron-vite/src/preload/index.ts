@@ -23,7 +23,6 @@ const api = {
   startDragGhost: (options: DragGhostOptions) =>
     ipcRenderer.send('drag:ghost-start', options),
   endDragGhost: () => ipcRenderer.send('drag:ghost-end'),
-  traceDrag: (event: string) => ipcRenderer.send('drag:trace', event),
   saveNote: (id: string, content: string) =>
     ipcRenderer.invoke('note:save', id, content),
   renameNote: (id: string, title: string) =>

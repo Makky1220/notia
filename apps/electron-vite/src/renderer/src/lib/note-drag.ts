@@ -207,15 +207,8 @@ let ghostActive = false;
 let ghostWatchdog: number | null = null;
 let lastDragActivity = 0;
 
-let lastActivityTrace = 0;
-
 function markDragActivity(): void {
-  const now = Date.now();
-  lastDragActivity = now;
-  if (now - lastActivityTrace >= 250) {
-    lastActivityTrace = now;
-    trace('activity');
-  }
+  lastDragActivity = Date.now();
 }
 
 function checkGhostWatchdog(): void {
@@ -226,15 +219,7 @@ function checkGhostWatchdog(): void {
   if (document.hasFocus()) return;
   // フォーカスを失っていて `drag` も止まっている = 他アプリへドロップ済み。
   if (Date.now() - lastDragActivity > GHOST_WATCHDOG_MS) {
-    endNoteDragGhost(`watchdog focus=${document.hasFocus()}`);
-  }
-}
-
-function trace(event: string): void {
-  try {
-    window.api?.traceDrag?.(event);
-  } catch {
-    // 計測できなくてもドラッグは続ける。
+    endNoteDragGhost();
   }
 }
 
@@ -248,7 +233,6 @@ export function startNoteDragGhost(options: {
   if (!api?.startDragGhost) return;
   ghostActive = true;
   lastDragActivity = Date.now();
-  trace('ghost-start');
   api.startDragGhost(options);
   document.addEventListener('drag', markDragActivity, true);
   document.addEventListener('dragover', markDragActivity, true);
@@ -262,24 +246,23 @@ export function startNoteDragGhost(options: {
 }
 
 function onDragEnd(): void {
-  endNoteDragGhost('dragend');
+  endNoteDragGhost();
 }
 
 function onDrop(): void {
-  endNoteDragGhost('drop');
+  endNoteDragGhost();
 }
 
 function onWindowBlur(): void {
-  endNoteDragGhost('blur');
+  endNoteDragGhost();
 }
 
 /** カーソル追従ゴーストを終了する（何度呼んでも安全）。 */
-export function endNoteDragGhost(reason = 'manual'): void {
+export function endNoteDragGhost(): void {
   // ゴーストが起動していなくても、隠したものは必ず元に戻す。
   restoreDragSource();
   clearNativeDragImage();
   if (!ghostActive) return;
-  trace(`ghost-end:${reason}`);
   ghostActive = false;
   if (ghostWatchdog !== null) {
     window.clearInterval(ghostWatchdog);
