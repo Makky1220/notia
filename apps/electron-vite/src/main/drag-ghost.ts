@@ -1,4 +1,4 @@
-import { app, BrowserWindow, screen } from 'electron';
+import { BrowserWindow, screen } from 'electron';
 
 import {
   dragGhostHtml,
@@ -105,13 +105,13 @@ function createGhostWindow(): BrowserWindow {
   });
   win.setIgnoreMouseEvents(true, { forward: true });
   win.setAlwaysOnTop(true, 'screen-saver');
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  // macOS では `visibleOnFullScreen: true` を付けると activation policy が
-  // accessory に切り替わり、アプリが Dock とメニューバーから消える。
-  // ゴーストを全画面アプリの上に出しつつ、通常のアプリのまま保つ。
-  if (process.platform === 'darwin') {
-    app.setActivationPolicy('regular');
-  }
+  // macOS では `setVisibleOnAllWorkspaces` が既定でプロセスタイプを
+  // UIElementApplication へ変換し（Dock からアイコンが一時的に消える）、
+  // `skipTransformProcessType: true` で変換をスキップして Dock に残す。
+  win.setVisibleOnAllWorkspaces(true, {
+    visibleOnFullScreen: true,
+    skipTransformProcessType: true,
+  });
   win.on('closed', () => {
     if (ghost === win) {
       ghost = null;

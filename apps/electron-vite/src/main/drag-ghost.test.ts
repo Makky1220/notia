@@ -7,7 +7,7 @@ import {
   vi,
 } from 'vite-plus/test';
 
-const { state, FakeWindow, setActivationPolicy } = vi.hoisted(() => {
+const { state, FakeWindow } = vi.hoisted(() => {
   class FakeWindow {
     options: Record<string, unknown>;
     destroyed = false;
@@ -70,13 +70,10 @@ const { state, FakeWindow, setActivationPolicy } = vi.hoisted(() => {
     cursor: { x: 500, y: 300 },
   };
 
-  const setActivationPolicy = vi.fn();
-
-  return { state, FakeWindow, setActivationPolicy };
+  return { state, FakeWindow };
 });
 
 vi.mock('electron', () => ({
-  app: { setActivationPolicy },
   BrowserWindow: FakeWindow,
   screen: {
     getCursorScreenPoint: () => state.cursor,
@@ -105,7 +102,6 @@ describe('drag ghost window', () => {
     vi.useFakeTimers();
     state.windows.length = 0;
     state.cursor = { x: 500, y: 300 };
-    setActivationPolicy.mockClear();
   });
 
   afterEach(() => {
@@ -136,22 +132,12 @@ describe('drag ghost window', () => {
     expect(win.lastUrl.startsWith('data:text/html;charset=utf-8,')).toBe(true);
   });
 
-  it('restores the regular activation policy on macOS so the Dock stays visible', () => {
-    const original = Object.getOwnPropertyDescriptor(process, 'platform');
-    Object.defineProperty(process, 'platform', {
-      value: 'darwin',
-      configurable: true,
-    });
-    try {
-      prewarmDragGhost();
-      expect(state.windows[0]!.setVisibleOnAllWorkspaces).toHaveBeenCalledWith(
-        true,
-        { visibleOnFullScreen: true },
-      );
-      expect(setActivationPolicy).toHaveBeenCalledWith('regular');
-    } finally {
-      if (original) Object.defineProperty(process, 'platform', original);
-    }
+  it('keeps the Dock icon by skipping the macOS process type transform', () => {
+    prewarmDragGhost();
+    expect(state.windows[0]!.setVisibleOnAllWorkspaces).toHaveBeenCalledWith(
+      true,
+      { visibleOnFullScreen: true, skipTransformProcessType: true },
+    );
   });
 
   it('shows after the page loads, offset from the cursor so it never covers it', () => {
