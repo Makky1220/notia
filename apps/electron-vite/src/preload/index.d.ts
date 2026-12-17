@@ -5,7 +5,6 @@ import type {
   PickImagesResult,
 } from '#shared/image';
 import type { GraphSettings } from '#shared/graph-settings';
-import type { DragGhostOptions } from '#shared/drag-ghost';
 import type { TagColor, TagFilterMode, TagSummary } from '#shared/tag-meta';
 
 export type { TagColor, TagFilterMode, TagSummary } from '#shared/tag-meta';
@@ -186,8 +185,6 @@ declare global {
       }) => Promise<Note>;
       readNote: (id: string) => Promise<Note | null>;
       getNotePaths: () => Promise<NotePath[]>;
-      startDragGhost: (options: DragGhostOptions) => void;
-      endDragGhost: () => void;
       saveNote: (id: string, content: string) => Promise<Note | null>;
       renameNote: (id: string, title: string) => Promise<Note | null>;
       deleteNote: (id: string) => Promise<boolean>;

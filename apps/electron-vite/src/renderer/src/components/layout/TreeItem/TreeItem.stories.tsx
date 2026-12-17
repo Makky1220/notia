@@ -73,8 +73,8 @@ export const DragStartSetsTextData: Story = {
   },
 };
 
-/** ドラッグ中は OS 標準のゴーストを消し、元の行を透明にする。終了で元に戻す。 */
-export const DragStartHidesNativeGhost: Story = {
+/** ドラッグ開始時に独自 DOM を足さず、標準の行スナップショットだけを使う。 */
+export const DragStartUsesNativeImage: Story = {
   args: {
     ...baseArgs,
   },
@@ -93,17 +93,12 @@ export const DragStartHidesNativeGhost: Story = {
     });
     expect(item.dispatchEvent(event)).toBeDefined();
 
-    const nativeImage = document.querySelector('img[data-drag-image]');
-    expect(nativeImage).not.toBeNull();
-    expect(nativeImage?.getAttribute('src')).toMatch(
-      /^data:image\/png;base64,/,
-    );
-    expect(row.style.opacity).toBe('0');
+    expect(document.querySelector('[data-note-drag-preview]')).toBeNull();
+    expect(document.querySelector('img[data-drag-image]')).toBeNull();
+    expect(row.style.opacity).toBe('');
 
     const end = new DragEvent('dragend', { bubbles: true, cancelable: true });
     expect(item.dispatchEvent(end)).toBeDefined();
-    expect(document.querySelector('img[data-drag-image]')).toBeNull();
-    expect(row.style.opacity).toBe('');
   },
 };
 

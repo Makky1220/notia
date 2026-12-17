@@ -5,7 +5,6 @@ import type {
   AttachImageResult,
   PickImagesResult,
 } from '#shared/image';
-import type { DragGhostOptions } from '#shared/drag-ghost';
 
 // Custom APIs for renderer
 const api = {
@@ -20,9 +19,6 @@ const api = {
     ipcRenderer.invoke('note:create', input),
   readNote: (id: string) => ipcRenderer.invoke('note:read', id),
   getNotePaths: () => ipcRenderer.invoke('note:paths'),
-  startDragGhost: (options: DragGhostOptions) =>
-    ipcRenderer.send('drag:ghost-start', options),
-  endDragGhost: () => ipcRenderer.send('drag:ghost-end'),
   saveNote: (id: string, content: string) =>
     ipcRenderer.invoke('note:save', id, content),
   renameNote: (id: string, title: string) =>

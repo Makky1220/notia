@@ -3,16 +3,7 @@ import { ChevronRight, Check, X, ChevronDown } from 'lucide-react';
 import { type NoteMeta, type TreeItem as TreeItemType } from '#preload/index.d';
 
 import { displayNoteTitle } from '../../../lib/note-title';
-import {
-  createNoteDragImage,
-  endNoteDragGhost,
-  hideDragSource,
-  hideNativeDragImage,
-  noteDragText,
-  setNoteDragData,
-  solidBackground,
-  startNoteDragGhost,
-} from '../../../lib/note-drag';
+import { noteDragText, setNoteDragData } from '../../../lib/note-drag';
 import { Button } from '@notia/ui';
 
 interface Props {
@@ -46,16 +37,17 @@ export const TreeItem = ({
   const [isRenaming, setIsRenaming] = useState(false);
   const [newName, setNewName] = useState(node.name);
   // ドラッグ中かどうかは state にしない。state を変えると行が再レンダリングされ、
-  // その再描画がドラッグゴーストのちらつき（特にウィンドウをまたぐとき）を招く。
+  // その再描画がドラッグゴーストのちらつきを招く。
   const draggingRef = useRef(false);
+  // ドラッグ直後に click が発火しても選択しないためのフラグ。
+  // 次の通常クリックの mousedown で解除される。
+  const suppressClickRef = useRef(false);
 
   // ウィンドウ外の他アプリへドロップすると dragend が届かないことがある。
-  // ref だけを倒すので再レンダリングは起きず、クリック誤発火だけを確実に防ぐ。
+  // ref だけを倒すので再レンダリングは起きない。
   useEffect(() => {
     const reset = (): void => {
       draggingRef.current = false;
-      // ゴーストが起動していない場合でも、透明にした行を必ず戻す。
-      endNoteDragGhost();
     };
     document.addEventListener('dragend', reset, true);
     document.addEventListener('drop', reset, true);
@@ -190,50 +182,17 @@ export const TreeItem = ({
 
   const handleDragStart = (e: React.DragEvent<HTMLDivElement>): void => {
     draggingRef.current = true;
+    suppressClickRef.current = true;
 
     // ノートの絶対パス（vault 内の実ファイル）を渡す。取得できていない場合のみ
     // 表示タイトルへフォールバックする。
-    const text = noteDragText(
-      notePathMap?.get(node.id),
-      displayNoteTitle(node.title),
+    setNoteDragData(
+      e.dataTransfer,
+      noteDragText(notePathMap?.get(node.id), displayNoteTitle(node.title)),
     );
-    setNoteDragData(e.dataTransfer, text);
-    // OS 標準のドラッグ画像は macOS でカーソルに追従しきれないことがある。
-    // ネイティブ画像は隠し、メインプロセスが動かす専用ゴーストを表示する。
-    hideNativeDragImage(e.dataTransfer);
-
-    const source = e.currentTarget;
-    const rect = source.getBoundingClientRect();
-    const computed = window.getComputedStyle(source);
-    const sidebar = source.closest('aside');
-    const sidebarBackground = sidebar
-      ? window.getComputedStyle(sidebar).backgroundColor
-      : '';
-    const rowBackground = solidBackground(computed.backgroundColor, '');
-    const background = solidBackground(
-      rowBackground,
-      solidBackground(sidebarBackground, '#2b2b2b'),
-    );
-    const iconDataUrl = createNoteDragImage(
-      displayNoteTitle(node.title),
-      rect.width,
-      rect.height,
-      {
-        background,
-        color: computed.color || '#f5f5f5',
-        font: `${computed.fontWeight} ${computed.fontSize} ${computed.fontFamily}`,
-      },
-    );
-    // ネイティブ画像が消えない環境でも二重に見えないよう、元の行を透明にする。
-    hideDragSource(source);
-
-    if (iconDataUrl) {
-      startNoteDragGhost({
-        iconDataUrl,
-        width: rect.width,
-        height: rect.height,
-      });
-    }
+    // 独自のゴーストは作らない。すでに描画済みの行を Chromium 標準の
+    // ドラッグ画像としてそのまま使うことで、dragstart 時の余計な
+    // レイアウト・描画・スナップショット生成を避けて開始を速くする。
   };
 
   return (
@@ -245,14 +204,19 @@ export const TreeItem = ({
       } cursor-grab active:cursor-grabbing`}
       style={{ paddingLeft }}
       draggable="true"
+      onMouseDown={() => {
+        suppressClickRef.current = false;
+      }}
       onDragStart={handleDragStart}
       onDragEnd={() => {
         draggingRef.current = false;
-        endNoteDragGhost();
       }}
       onClick={() => {
-        // ドラッグ中は選択を発火させない（ドラッグとクリックの誤検出を防ぐ）。
-        if (draggingRef.current) return;
+        // ドラッグ中・ドラッグ直後のクリックでは選択を発火させない。
+        if (draggingRef.current || suppressClickRef.current) {
+          suppressClickRef.current = false;
+          return;
+        }
         onSelectNote(node);
       }}
       onContextMenu={(e) => {

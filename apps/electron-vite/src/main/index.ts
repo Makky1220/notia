@@ -7,7 +7,6 @@ import {
   type PickImagesResult,
 } from '#shared/image';
 import { isTagColor, isTagFilterMode, normalizeTagId } from '#shared/tag-meta';
-import type { DragGhostOptions } from '#shared/drag-ghost';
 import icon from '../../resources/icon.png?asset';
 import { configureAppIdentity } from './app-identity';
 import { installAssetProtocol, registerAssetScheme } from './asset-protocol';
@@ -16,12 +15,6 @@ import * as repo from './db/repositories';
 import { buildGraph } from './graph/graph-data';
 import { exportMarkdownDirectory } from './import-export';
 import { attachImage } from './vault/assets';
-import {
-  disposeDragGhost,
-  endDragGhost,
-  prewarmDragGhost,
-  startDragGhost,
-} from './drag-ghost';
 import {
   listTagSummaries,
   reorderTagRegistry,
@@ -126,14 +119,6 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('note:read', async (_, id: string) => {
     return repo.getNote(db, id);
-  });
-
-  // ---- sidebar drag ghost (cursor-tracked transparent window) ----
-  ipcMain.on('drag:ghost-start', (_, options: DragGhostOptions) => {
-    startDragGhost(options);
-  });
-  ipcMain.on('drag:ghost-end', () => {
-    endDragGhost();
   });
 
   // サイドバーのドラッグ用: ノート id → vault 内ファイルの絶対パス。
@@ -491,14 +476,6 @@ function createWindow(): void {
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show();
-    // 初回ドラッグでゴーストが遅れないよう、表示後に 1 枚だけ先に用意する。
-    prewarmDragGhost();
-  });
-
-  // ゴーストは常駐ウィンドウなので、アプリ本体を閉じたら道連れにする
-  // （残すと `window-all-closed` が発火せず、終了できなくなる）。
-  mainWindow.on('closed', () => {
-    disposeDragGhost();
   });
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
@@ -553,11 +530,6 @@ function createSettingsWindow(): void {
     void settingsWindow.loadFile(join(__dirname, '../renderer/settings.html'));
   }
 }
-
-// ドラッグ中にアプリが終了してもゴーストウィンドウを残さない。
-app.on('before-quit', () => {
-  disposeDragGhost();
-});
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
