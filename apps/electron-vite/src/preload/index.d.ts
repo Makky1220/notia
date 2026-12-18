@@ -187,6 +187,10 @@ declare global {
       getNotePaths: () => Promise<NotePath[]>;
       saveNote: (id: string, content: string) => Promise<Note | null>;
       renameNote: (id: string, title: string) => Promise<Note | null>;
+      moveNote: (
+        id: string,
+        folderId: string | null,
+      ) => Promise<Note | null>;
       deleteNote: (id: string) => Promise<boolean>;
       createFolder: (input?: {
         name?: string;

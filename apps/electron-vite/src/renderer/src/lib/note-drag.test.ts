@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import {
   buildNotePathMap,
+  getNoteDragId,
+  hasNoteDragData,
   isAbsolutePath,
+  NOTE_DRAG_MIME,
   noteDragText,
   setNoteDragData,
   toFileUri,
@@ -69,6 +72,9 @@ function fakeDataTransfer(): {
   const data = new Map<string, string>();
   const dataTransfer = {
     effectAllowed: 'none',
+    get types() {
+      return Array.from(data.keys());
+    },
     setData: (format: string, value: string) => {
       data.set(format, value);
     },
@@ -95,5 +101,25 @@ describe('setNoteDragData', () => {
 
     expect(data.get('text/plain')).toBe('README');
     expect(data.has('text/uri-list')).toBe(false);
+  });
+
+  it('also carries the note id for internal folder drops', () => {
+    const { dataTransfer, data } = fakeDataTransfer();
+
+    setNoteDragData(dataTransfer, '/vault/a.md', 'note-1');
+
+    expect(data.get(NOTE_DRAG_MIME)).toBe('note-1');
+    expect(dataTransfer.effectAllowed).toBe('copyMove');
+    expect(hasNoteDragData(dataTransfer)).toBe(true);
+    expect(getNoteDragId(dataTransfer)).toBe('note-1');
+  });
+
+  it('does not mark external text drags as note drags', () => {
+    const { dataTransfer } = fakeDataTransfer();
+
+    setNoteDragData(dataTransfer, '/vault/a.md');
+
+    expect(hasNoteDragData(dataTransfer)).toBe(false);
+    expect(getNoteDragId(dataTransfer)).toBeNull();
   });
 });

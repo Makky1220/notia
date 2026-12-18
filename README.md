@@ -6,6 +6,7 @@ Electron 製の Markdown ノートアプリ。ノートはユーザーが選ん�
 
 - ノートは選択した vault フォルダ内の `.md` ファイルとして保存されます。メタデータはすべて **frontmatter** に載ります（`id` = UUID / `tags` / `created` / `updated` / `deleted`）。本文は frontmatter の下の Markdown です
 - フォルダは vault 内のディレクトリに対応し、**フォルダ id = vault ルートからの相対パス**です。空フォルダは `.gitkeep` で保持されます（`rebuildVaultIndex` は「アクティブなノートがある」または `.gitkeep` があるディレクトリだけをフォルダとして扱い、祖先も含めます）
+- サイドバーのノートをフォルダの行へドラッグ＆ドロップすると、そのフォルダへ移動します（vault 内の `.md` ファイルとインデックスを同時に移動。同名ファイルがある場合は ` (2)` などの連番が付きます）
 - 画像は vault 直下の `assets/` に保存されます。`assets/` は最初の画像挿入時にだけ遅延作成され、`.gitkeep` は作りません。note / folder のインデックス対象外（サイドバーのフォルダ一覧にも出ません）ですが、vault の auto-commit には画像も含まれます
 - SQLite は `app.getPath('userData')/notes.db`（WAL モード）に置かれます。`notes` / `folders` / `tags` / `note_tags` は vault スキャン（`rebuildVaultIndex` / ファイルウォッチ）で再構築される**派生インデックス**です。DB を消しても vault から再構築できるため、DB 削除からの復元が可能です
 - タグはフォルダとは独立した**フラット**な分類軸です。タグ変更は `.md` の frontmatter に書き戻され、DB 側はインデックスとして追従します。タグ id は `tag:<name 小文字化>`、`note_tags` の id は `${noteId}:${tagId}` です

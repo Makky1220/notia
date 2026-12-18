@@ -55,6 +55,7 @@ import {
   readVaultFile,
   resolveWithinVault,
   sanitizeFileName,
+  titleFromFileName,
   uniqueRelPath,
   writeVaultFile,
 } from './vault-store';
@@ -212,6 +213,45 @@ export async function renameNote(
     id: row.id,
     folderId: row.folder_id,
     title,
+    content: row.content,
+    createdAt: row.created_at,
+    updatedAt: timestamp,
+  };
+}
+
+/**
+ * Move a note into another folder (`null` = vault root) by moving its file
+ * and updating the index `folder_id` / `rel_path` / `updated_at`. The filename
+ * is preserved; a collision in the target folder gets a numeric suffix.
+ * Returns `null` for a missing/trashed note or an unknown target folder.
+ */
+export async function moveNote(
+  db: DatabaseSync,
+  root: string,
+  id: string,
+  folderId: string | null,
+): Promise<Note | null> {
+  const row = findLiveRow(db, id);
+  if (row === null || row.rel_path === null) return null;
+  if (folderId !== null && findFolderRow(db, folderId) === null) return null;
+  if (row.folder_id === folderId) return toNote(row);
+
+  const stem = titleFromFileName(path.posix.basename(row.rel_path));
+  const taken = collectRelPaths(db).filter(
+    (relPath) => relPath !== row.rel_path,
+  );
+  const relPath = uniqueRelPath(folderId ?? '', stem, taken);
+
+  await moveVaultFile(root, row.rel_path, relPath);
+
+  const timestamp = now();
+  db.prepare(
+    'UPDATE notes SET folder_id = ?, rel_path = ?, updated_at = ? WHERE id = ?',
+  ).run(folderId, relPath, timestamp, id);
+  return {
+    id: row.id,
+    folderId,
+    title: row.title,
     content: row.content,
     createdAt: row.created_at,
     updatedAt: timestamp,

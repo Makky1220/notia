@@ -10,6 +10,9 @@
  * ドラッグ開始が遅れるため。
  */
 
+/** サイドバー内でフォルダへの移動判定に使う独自 MIME タイプ。 */
+export const NOTE_DRAG_MIME = 'application/x-notia-note';
+
 /** `getNotePaths()` が返す 1 件分。 */
 export interface NotePathEntry {
   id: string;
@@ -57,18 +60,38 @@ export function toFileUri(absPath: string): string {
 }
 
 /**
+ * `dragover` 中に読める `types` だけを調べ、アプリ内のノートドラッグかどうかを
+ * 判定する（`getData` はドラッグ中には空を返すため使えない）。
+ */
+export function hasNoteDragData(dataTransfer: DataTransfer): boolean {
+  return Array.from(dataTransfer.types ?? []).includes(NOTE_DRAG_MIME);
+}
+
+/** ドロップ時にノート id を取り出す。空・未設定なら `null`。 */
+export function getNoteDragId(dataTransfer: DataTransfer): string | null {
+  const id = dataTransfer.getData(NOTE_DRAG_MIME).trim();
+  return id === '' ? null : id;
+}
+
+/**
  * `dragstart` で `dataTransfer` にノートのパスを書き込む。
  *
  * `setData` は `dragstart` ハンドラ内で同期的に呼ぶ必要があるため、
- * 呼び出し側は事前に取得したパスを渡すこと。
+ * 呼び出し側は事前に取得したパスを渡すこと。`noteId` を渡すとアプリ内の
+ * フォルダへのドロップで移動元ノートを識別できるよう独自 MIME にも載せる。
  */
 export function setNoteDragData(
   dataTransfer: DataTransfer,
   text: string,
+  noteId?: string,
 ): void {
   dataTransfer.setData('text/plain', text);
   if (isAbsolutePath(text)) {
     dataTransfer.setData('text/uri-list', toFileUri(text));
   }
-  dataTransfer.effectAllowed = 'copy';
+  if (noteId) {
+    dataTransfer.setData(NOTE_DRAG_MIME, noteId);
+  }
+  // アプリ内では move、外部アプリへは copy の両方を許可する。
+  dataTransfer.effectAllowed = noteId ? 'copyMove' : 'copy';
 }

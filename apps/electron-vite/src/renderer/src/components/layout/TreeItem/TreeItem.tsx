@@ -3,7 +3,12 @@ import { ChevronRight, Check, X, ChevronDown } from 'lucide-react';
 import { type NoteMeta, type TreeItem as TreeItemType } from '#preload/index.d';
 
 import { displayNoteTitle } from '../../../lib/note-title';
-import { noteDragText, setNoteDragData } from '../../../lib/note-drag';
+import {
+  getNoteDragId,
+  hasNoteDragData,
+  noteDragText,
+  setNoteDragData,
+} from '../../../lib/note-drag';
 import { Button } from '@notia/ui';
 
 interface Props {
@@ -12,6 +17,7 @@ interface Props {
   selectedNote: NoteMeta | null;
   onSelectNote: (note: TreeItemType) => void;
   onRenameNode: (node: TreeItemType, newName: string) => void;
+  onMoveNote?: (noteId: string, folderId: string | null) => void;
   onContextMenu?: (e: React.MouseEvent, node: TreeItemType) => void;
   renameTarget?: string | null;
   onClearRenameTarget?: () => void;
@@ -27,6 +33,7 @@ export const TreeItem = ({
   selectedNote,
   onSelectNote,
   onRenameNode,
+  onMoveNote,
   onContextMenu,
   renameTarget,
   onClearRenameTarget,
@@ -36,6 +43,10 @@ export const TreeItem = ({
 }: Props) => {
   const [isRenaming, setIsRenaming] = useState(false);
   const [newName, setNewName] = useState(node.name);
+  const [isDropTarget, setIsDropTarget] = useState(false);
+  // 子要素（ラベル・アイコン等）をまたぐ dragenter/dragleave の連続発火を
+  // 数えて、フォルダ行から実際に外れたときだけハイライトを消す。
+  const dropDepthRef = useRef(0);
   // ドラッグ中かどうかは state にしない。state を変えると行が再レンダリングされ、
   // その再描画がドラッグゴーストのちらつきを招く。
   const draggingRef = useRef(false);
@@ -48,6 +59,8 @@ export const TreeItem = ({
   useEffect(() => {
     const reset = (): void => {
       draggingRef.current = false;
+      dropDepthRef.current = 0;
+      setIsDropTarget(false);
     };
     document.addEventListener('dragend', reset, true);
     document.addEventListener('drop', reset, true);
@@ -87,6 +100,42 @@ export const TreeItem = ({
   };
 
   if (node.type === 'folder') {
+    const handleFolderDragEnter = (
+      e: React.DragEvent<HTMLDivElement>,
+    ): void => {
+      if (!hasNoteDragData(e.dataTransfer)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dropDepthRef.current += 1;
+      setIsDropTarget(true);
+    };
+
+    const handleFolderDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
+      if (!hasNoteDragData(e.dataTransfer)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+    };
+
+    const handleFolderDragLeave = (
+      e: React.DragEvent<HTMLDivElement>,
+    ): void => {
+      if (!hasNoteDragData(e.dataTransfer)) return;
+      e.stopPropagation();
+      dropDepthRef.current = Math.max(0, dropDepthRef.current - 1);
+      if (dropDepthRef.current === 0) setIsDropTarget(false);
+    };
+
+    const handleFolderDrop = (e: React.DragEvent<HTMLDivElement>): void => {
+      if (!hasNoteDragData(e.dataTransfer)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dropDepthRef.current = 0;
+      setIsDropTarget(false);
+      const noteId = getNoteDragId(e.dataTransfer);
+      if (noteId) onMoveNote?.(noteId, node.id);
+    };
+
     return (
       <div
         className="group select-none"
@@ -97,7 +146,11 @@ export const TreeItem = ({
         }}
       >
         <div
-          className="flex cursor-pointer items-center justify-between rounded-md py-1.5 pr-1 text-sm text-app-text-muted transition-colors hover:bg-app-hover hover:text-app-text-secondary"
+          className={`flex cursor-pointer items-center justify-between rounded-md py-1.5 pr-1 text-sm transition-colors ${
+            isDropTarget
+              ? 'bg-app-selection text-app-text-primary ring-1 ring-app-accent ring-inset'
+              : 'text-app-text-muted hover:bg-app-hover hover:text-app-text-secondary'
+          }`}
           onClick={() => onToggleFolder(node.id)}
           role="button"
           tabIndex={0}
@@ -107,6 +160,10 @@ export const TreeItem = ({
               onToggleFolder(node.id);
             }
           }}
+          onDragEnter={handleFolderDragEnter}
+          onDragOver={handleFolderDragOver}
+          onDragLeave={handleFolderDragLeave}
+          onDrop={handleFolderDrop}
         >
           <span className="flex min-w-0 items-center gap-1">
             <span className="shrink-0">
@@ -166,6 +223,7 @@ export const TreeItem = ({
                 selectedNote={selectedNote}
                 onSelectNote={onSelectNote}
                 onRenameNode={onRenameNode}
+                onMoveNote={onMoveNote}
                 onContextMenu={onContextMenu}
                 renameTarget={renameTarget}
                 onClearRenameTarget={onClearRenameTarget}
@@ -189,6 +247,7 @@ export const TreeItem = ({
     setNoteDragData(
       e.dataTransfer,
       noteDragText(notePathMap?.get(node.id), displayNoteTitle(node.title)),
+      node.id,
     );
     // 独自のゴーストは作らない。すでに描画済みの行を Chromium 標準の
     // ドラッグ画像としてそのまま使うことで、dragstart 時の余計な

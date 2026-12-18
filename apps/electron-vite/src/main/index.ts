@@ -139,6 +139,13 @@ function registerIpcHandlers(): void {
     return vault.renameNote(db, vaultRoot(), id, title);
   });
 
+  ipcMain.handle(
+    'note:move',
+    async (_, id: string, folderId: string | null) => {
+      return vault.moveNote(db, vaultRoot(), id, folderId ?? null);
+    },
+  );
+
   ipcMain.handle('note:delete', async (_, id: string) => {
     await vault.deleteNote(db, vaultRoot(), id);
     return true;

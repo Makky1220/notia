@@ -46,6 +46,7 @@ const baseArgs = {
   onCreateDailyNote: fn(),
   onDeleteNode: fn(),
   onRenameNode: fn(),
+  onMoveNote: fn(),
   onOpenSettings: fn(),
   onImportMarkdown: fn(),
   onExportMarkdown: fn(),

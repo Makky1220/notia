@@ -613,6 +613,27 @@ function App() {
     [activeNoteId, refreshTree, setActiveContent, scheduleGraphRefresh],
   );
 
+  const handleMoveNote = useCallback(
+    async (noteId: string, folderId: string | null) => {
+      const moved = await window.api.moveNote(noteId, folderId);
+      if (!moved) return;
+      await refreshTree();
+      if (activeNoteId === noteId) {
+        setActiveNote((current) =>
+          current && current.id === noteId
+            ? {
+                ...current,
+                folderId: moved.folderId,
+                updatedAt: moved.updatedAt,
+              }
+            : current,
+        );
+      }
+      scheduleGraphRefresh();
+    },
+    [activeNoteId, refreshTree, scheduleGraphRefresh],
+  );
+
   const handleToggleFolder = useCallback((id: string) => {
     setExpandedFolders((prev) => {
       const next = new Set(prev);
@@ -1187,6 +1208,7 @@ function App() {
         onCreateDailyNote={handleCreateDailyNote}
         onDeleteNode={handleDeleteNode}
         onRenameNode={handleRenameNode}
+        onMoveNote={handleMoveNote}
         onOpenSettings={() => void window.api.openSettingsWindow()}
         onImportMarkdown={handleImportMarkdown}
         onExportMarkdown={handleExportMarkdown}

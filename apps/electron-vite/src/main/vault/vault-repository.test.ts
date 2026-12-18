@@ -18,6 +18,7 @@ import {
   ensureTemplatesDir,
   getOrCreateDailyNote,
   listTemplates,
+  moveNote,
   purgeAllTrashed,
   purgeNote,
   readTemplate,
@@ -315,6 +316,88 @@ describe('renameNote', () => {
 
   it('returns null for an unknown id', async () => {
     expect(await renameNote(db, root, 'missing', 'x')).toBeNull();
+  });
+});
+
+describe('moveNote', () => {
+  it('moves the file into the target folder and updates the index', async () => {
+    const folder = await createFolder(db, root, { name: 'projects' });
+    const note = await createNote(db, root, { title: 'plan', content: 'body' });
+
+    const moved = await moveNote(db, root, note.id, folder.id);
+
+    expect(moved).toMatchObject({
+      folderId: folder.id,
+      title: 'plan',
+      content: 'body',
+    });
+    expect(await exists('plan.md')).toBe(false);
+    expect((await readNote(`${folder.id}/plan.md`)).body).toBe('body');
+    expect(relPathOf(note.id)).toBe(`${folder.id}/plan.md`);
+    expect(getNote(db, note.id)?.folderId).toBe(folder.id);
+  });
+
+  it('moves a nested note between folders and back to the root', async () => {
+    const source = await createFolder(db, root, { name: 'source' });
+    const target = await createFolder(db, root, { name: 'target' });
+    const note = await createNote(db, root, {
+      title: 'plan',
+      folderId: source.id,
+    });
+
+    await moveNote(db, root, note.id, target.id);
+    expect(relPathOf(note.id)).toBe(`${target.id}/plan.md`);
+    expect(await exists(`${source.id}/plan.md`)).toBe(false);
+
+    await moveNote(db, root, note.id, null);
+    expect(relPathOf(note.id)).toBe('plan.md');
+    expect(getNote(db, note.id)?.folderId).toBeNull();
+    expect(await exists(`${target.id}/plan.md`)).toBe(false);
+  });
+
+  it('suffixes the filename when the target folder already has the title', async () => {
+    const folder = await createFolder(db, root, { name: 'dest' });
+    const existing = await createNote(db, root, {
+      title: 'a',
+      folderId: folder.id,
+    });
+    const moving = await createNote(db, root, { title: 'a' });
+
+    const moved = await moveNote(db, root, moving.id, folder.id);
+
+    expect(moved?.title).toBe('a');
+    expect(relPathOf(moving.id)).toBe(`${folder.id}/a (2).md`);
+    expect(relPathOf(existing.id)).toBe(`${folder.id}/a.md`);
+  });
+
+  it('returns null for an unknown note or target folder', async () => {
+    const note = await createNote(db, root, { title: 'a' });
+
+    expect(await moveNote(db, root, 'missing', null)).toBeNull();
+    expect(await moveNote(db, root, note.id, 'missing')).toBeNull();
+    expect(relPathOf(note.id)).toBe('a.md');
+  });
+
+  it('returns the note unchanged when already in the target folder', async () => {
+    const folder = await createFolder(db, root, { name: 'same' });
+    const note = await createNote(db, root, {
+      title: 'a',
+      folderId: folder.id,
+    });
+
+    const moved = await moveNote(db, root, note.id, folder.id);
+
+    expect(moved?.id).toBe(note.id);
+    expect(relPathOf(note.id)).toBe(`${folder.id}/a.md`);
+  });
+
+  it('returns null for a trashed note', async () => {
+    const folder = await createFolder(db, root, { name: 'dest' });
+    const note = await createNote(db, root, { title: 'gone' });
+    await deleteNote(db, root, note.id);
+
+    expect(await moveNote(db, root, note.id, folder.id)).toBeNull();
+    expect(await exists('gone.md')).toBe(true);
   });
 });
 

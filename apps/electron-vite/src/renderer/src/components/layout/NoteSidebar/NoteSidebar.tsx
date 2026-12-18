@@ -61,6 +61,7 @@ interface Props {
   onCreateDailyNote: () => void;
   onDeleteNode: (node: TreeItem) => void;
   onRenameNode: (node: TreeItem, newName: string) => void;
+  onMoveNote: (noteId: string, folderId: string | null) => void;
   onOpenSettings: () => void;
   onImportMarkdown: () => void;
   onExportMarkdown: () => void;
@@ -114,6 +115,7 @@ export const NoteSidebar = ({
   onCreateDailyNote,
   onDeleteNode,
   onRenameNode,
+  onMoveNote,
   onOpenSettings,
   onImportMarkdown,
   onExportMarkdown,
@@ -437,6 +439,7 @@ export const NoteSidebar = ({
                       selectedNote={selectedNote}
                       onSelectNote={onSelectNote}
                       onRenameNode={onRenameNode}
+                      onMoveNote={onMoveNote}
                       expandedFolders={expandedFolders}
                       onToggleFolder={onToggleFolder}
                       onContextMenu={handleContextMenu}

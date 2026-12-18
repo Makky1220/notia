@@ -23,6 +23,8 @@ const api = {
     ipcRenderer.invoke('note:save', id, content),
   renameNote: (id: string, title: string) =>
     ipcRenderer.invoke('note:rename', id, title),
+  moveNote: (id: string, folderId: string | null) =>
+    ipcRenderer.invoke('note:move', id, folderId),
   deleteNote: (id: string) => ipcRenderer.invoke('note:delete', id),
   createFolder: (input?: { name?: string; parentId?: string | null }) =>
     ipcRenderer.invoke('folder:create', input),
