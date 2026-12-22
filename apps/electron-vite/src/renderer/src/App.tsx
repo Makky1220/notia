@@ -16,10 +16,15 @@ import {
   applyTheme,
   applyTransparentBackground,
   configurePluginPersistence,
-  DEFAULT_THEME_ID,
   hydrateDisabledPlugins,
   isPluginEnabled,
 } from './plugins';
+import { getOsThemeId, observeOsTheme, type OsThemeId } from './lib/os-theme';
+import {
+  DEFAULT_DARK_THEME_ID,
+  DEFAULT_LIGHT_THEME_ID,
+  isBuiltinTheme,
+} from './lib/builtin-themes';
 import {
   type AppSettings,
   type GraphData,
@@ -142,7 +147,24 @@ function App() {
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
     new Set(),
   );
-  const [themeId, setThemeId] = useState<string>(DEFAULT_THEME_ID);
+  const [themeId, setThemeId] = useState<string>(getOsThemeId());
+  const [osThemeId, setOsThemeId] = useState<OsThemeId>(getOsThemeId());
+
+  useEffect(() => {
+    const unsub = observeOsTheme(setOsThemeId);
+    return unsub;
+  }, []);
+
+  /** ユーザーが明示的に選択していない（デフォルトテーマの）ときはOSの外観モードに従う。 */
+  const effectiveThemeId = useMemo(() => {
+    if (
+      themeId === DEFAULT_DARK_THEME_ID ||
+      themeId === DEFAULT_LIGHT_THEME_ID
+    ) {
+      return osThemeId;
+    }
+    return themeId;
+  }, [themeId, osThemeId]);
   const [fontSettings, setFontSettings] = useState<FontSettings>(
     DEFAULT_FONT_SETTINGS,
   );
@@ -337,8 +359,8 @@ function App() {
       void window.api.updateSettings({ disabledPlugins: ids });
     });
     const themeValid =
-      loaded.themeId === DEFAULT_THEME_ID || isPluginEnabled(loaded.themeId);
-    setThemeId(themeValid ? loaded.themeId : DEFAULT_THEME_ID);
+      isBuiltinTheme(loaded.themeId) || isPluginEnabled(loaded.themeId);
+    setThemeId(themeValid ? loaded.themeId : getOsThemeId());
     setFontSettings(loaded.fontSettings);
     setKeymapOverrides(loaded.keymap ?? {});
     setTransparentBackground(loaded.appearance.transparentBackground);
@@ -982,7 +1004,10 @@ function App() {
   }, [refreshTagFilteredNotes, selectedTagIds, tags, tagFilterMode]);
 
   useEffect(() => {
-    applyTheme(themeId);
+    applyTheme(effectiveThemeId);
+  }, [effectiveThemeId]);
+
+  useEffect(() => {
     if (persistEnabledRef.current && !syncedSettingsRef.current) {
       void window.api.updateSettings({ themeId });
     }

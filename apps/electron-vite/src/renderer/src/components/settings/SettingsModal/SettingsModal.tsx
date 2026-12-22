@@ -1,9 +1,12 @@
 import { Check, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { findMissingFontFamilies } from '#renderer/lib/font-availability';
 import { type FontSettings } from '#renderer/lib/fonts';
-import { getEnabledThemes } from '#renderer/plugins';
+import {
+  BUILTIN_THEMES,
+  type BuiltinTheme,
+} from '#renderer/lib/builtin-themes';
 import {
   DEFAULT_GRAPH_SETTINGS,
   type GraphSettings as GraphSettingsValue,
@@ -11,7 +14,6 @@ import {
 import { Button, FontInput } from '@notia/ui';
 import { GraphSettings } from '../GraphSettings';
 import { KeymapSettings } from '../KeymapSettings';
-import { PluginManager } from '../PluginManager';
 
 interface Props {
   open: boolean;
@@ -50,7 +52,6 @@ type SettingsSection =
   | 'general'
   | 'appearance'
   | 'editor'
-  | 'plugins'
   | 'graph'
   | 'keybindings';
 
@@ -61,7 +62,7 @@ const sections: { id: SettingsSection; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'editor', label: 'Editor' },
-  { id: 'plugins', label: 'Plugins' },
+
   { id: 'graph', label: 'Graph' },
   { id: 'keybindings', label: 'Keybindings' },
 ];
@@ -90,7 +91,7 @@ export const SettingsModal = ({
   onChooseVault,
   standalone = false,
 }: Props) => {
-  const [themes, setThemes] = useState(getEnabledThemes);
+  const [themes] = useState<readonly BuiltinTheme[]>(BUILTIN_THEMES);
   const [activeSection, setActiveSection] =
     useState<SettingsSection>('general');
   // 透過背景は macOS (vibrancy) と Windows (acrylic) のみ対応。
@@ -103,12 +104,6 @@ export const SettingsModal = ({
     () => findMissingFontFamilies(fontSettings.editor),
     [fontSettings.editor],
   );
-
-  useEffect(() => {
-    if (open) {
-      setThemes(getEnabledThemes());
-    }
-  }, [open]);
 
   if (!open) return null;
 
@@ -195,11 +190,11 @@ export const SettingsModal = ({
                 </p>
                 <div className="grid auto-rows-min grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {themes.map((theme) => {
-                    const isSelected = theme.manifest.id === themeId;
+                    const isSelected = theme.id === themeId;
                     return (
                       <button
-                        key={theme.manifest.id}
-                        onClick={() => onSelectTheme(theme.manifest.id)}
+                        key={theme.id}
+                        onClick={() => onSelectTheme(theme.id)}
                         className={`group flex items-center gap-3 rounded-md border px-2.5 py-1.5 text-left transition-colors ${
                           isSelected
                             ? 'border-app-accent bg-app-selection'
@@ -209,25 +204,19 @@ export const SettingsModal = ({
                         <div className="flex shrink-0 gap-1 rounded border border-app-border-strong p-1">
                           <span
                             className="h-5 w-5 rounded-sm"
-                            style={{
-                              backgroundColor: theme.manifest.preview.bg,
-                            }}
+                            style={{ backgroundColor: theme.preview.bg }}
                           />
                           <span
                             className="h-5 w-5 rounded-sm"
-                            style={{
-                              backgroundColor: theme.manifest.preview.surface,
-                            }}
+                            style={{ backgroundColor: theme.preview.surface }}
                           />
                           <span
                             className="h-5 w-5 rounded-sm"
-                            style={{
-                              backgroundColor: theme.manifest.preview.accent,
-                            }}
+                            style={{ backgroundColor: theme.preview.accent }}
                           />
                         </div>
                         <span className="flex min-w-0 flex-1 items-center justify-between gap-2 text-sm text-app-text-primary">
-                          {theme.manifest.name}
+                          {theme.name}
                           {isSelected && (
                             <Check
                               size={14}
@@ -399,13 +388,6 @@ export const SettingsModal = ({
                   </label>
                 </div>
               </div>
-            )}
-
-            {activeSection === 'plugins' && (
-              <PluginManager
-                activeThemeId={themeId}
-                onPluginsChanged={() => setThemes(getEnabledThemes())}
-              />
             )}
 
             {activeSection === 'graph' && (

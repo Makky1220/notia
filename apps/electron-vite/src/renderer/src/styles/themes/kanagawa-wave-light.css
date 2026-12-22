@@ -1,0 +1,82 @@
+[data-theme='kanagawa-wave-light'] {
+  --app-window: #dcd7ba;
+  --app-base: #e9dfc0;
+  --app-bg: #dcd7ba;
+  --app-surface: #fdf6e3;
+  --app-surface-hover: #f1e8d8;
+  --app-hover: #f5eed3;
+  --app-hover-strong: #e6dcc3;
+  --app-selection: rgba(126, 156, 216, 0.15);
+  --app-border: #c8c093;
+  --app-border-strong: #a6a08f;
+  --app-sidebar: #efe4c3;
+
+  --app-text-primary: #545464;
+  --app-text-secondary: #6c6c74;
+  --app-text-muted: #8a8a7f;
+
+  --app-accent: #7e9cd8;
+  --app-accent-hover: #9cabca;
+  --app-accent-active: #6582c5;
+  --app-accent-fg: #ffffff;
+
+  --app-success: #76946a;
+  --app-success-bg: rgba(118, 148, 106, 0.15);
+  --app-success-bg-hover: rgba(118, 148, 106, 0.10);
+  --app-danger: #c34043;
+  --app-warning: #c0a36e;
+  --app-info: #7e9cd8;
+
+  --app-editor-bg: #dcd7ba;
+  --app-editor-active-line: #efe6c9;
+  --app-editor-selection: rgba(45, 79, 103, 0.15);
+  --app-editor-cursor: #7e9cd8;
+
+  --app-diff-add-bg: rgba(118, 148, 106, 0.10);
+  --app-diff-del-bg: rgba(195, 64, 67, 0.10);
+
+  --app-syntax-comment: #8a8a7f;
+  --app-syntax-keyword: #c84053;
+  --app-syntax-string: #6f894e;
+  --app-syntax-number: #b1611f;
+  --app-syntax-function: #7e9cd8;
+  --app-syntax-variable: #c34043;
+  --app-syntax-operator: #5d5d70;
+  --app-syntax-heading: #9f8f53;
+  --app-syntax-type: #6c6c74;
+  --app-syntax-attribute: #b1611f;
+  --app-syntax-property: #9f8f53;
+  --app-syntax-tag: #6f894e;
+  --app-syntax-punct: #5d5d70;
+  --app-syntax-link: #7e9cd8;
+  --app-syntax-inline-code-bg: #e5ddd0;
+  --app-syntax-inline-code-fg: #c34043;
+  --app-syntax-code-block-bg: #eae0c5;
+
+  --pele-bg: #dcd7ba;
+  --pele-fg: #545464;
+  --pele-muted: #8a8a7f;
+  --pele-line: #6c6c74;
+  --pele-surface: #fdf6e3;
+  --pele-surface-alt: #f1e8d8;
+  --pele-border: #c8c093;
+  --pele-accent: #7e9cd8;
+  --pele-font: var(--app-font-editor);
+  --pele-font-mono: var(--app-font-editor);
+  --pele-radius: 6px;
+}
+
+[data-theme='kanagawa-wave-light'][data-transparent='true'] {
+  --app-window: color-mix(in srgb, #dcd7ba 68%, transparent);
+  --app-bg: color-mix(in srgb, #dcd7ba 68%, transparent);
+  --app-base: color-mix(in srgb, #e9dfc0 68%, transparent);
+  --app-sidebar: color-mix(in srgb, #efe4c3 68%, transparent);
+  --app-hover: color-mix(in srgb, #f5eed3 68%, transparent);
+  --app-hover-strong: color-mix(in srgb, #e6dcc3 68%, transparent);
+  --app-surface: color-mix(in srgb, #fdf6e3 80%, transparent);
+  --app-surface-hover: color-mix(in srgb, #f1e8d8 80%, transparent);
+  --app-editor-bg: color-mix(in srgb, #dcd7ba 80%, transparent);
+  --app-editor-active-line: color-mix(in srgb, #efe6c9 80%, transparent);
+  --app-syntax-code-block-bg: color-mix(in srgb, #eae0c5 80%, transparent);
+  --app-syntax-inline-code-bg: color-mix(in srgb, #e5ddd0 80%, transparent);
+}
