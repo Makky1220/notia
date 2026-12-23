@@ -1,3 +1,5 @@
+import type { OsThemeId } from './os-theme';
+
 export interface BuiltinTheme {
   id: string;
   name: string;
@@ -168,4 +170,21 @@ export function getBuiltinThemeIds(): string[] {
 /** テーマIDがビルトインテーマかどうかを判定する。 */
 export function isBuiltinTheme(id: string): boolean {
   return BUILTIN_THEMES.some((t) => t.id === id);
+}
+
+/**
+ * 保存済みテーマIDとOSテーマIDから実効テーマIDを解決する。
+ *
+ * 保存済みテーマが default-dark / default-light のいずれかの場合は、
+ * OSの外観モードに従って対応するデフォルトテーマを返す。
+ * それ以外のテーマID（ユーザーが明示的に選択したテーマ）はそのまま返す。
+ */
+export function resolveEffectiveThemeId(
+  themeId: string,
+  osThemeId: OsThemeId,
+): string {
+  if (themeId === DEFAULT_DARK_THEME_ID || themeId === DEFAULT_LIGHT_THEME_ID) {
+    return osThemeId;
+  }
+  return themeId;
 }

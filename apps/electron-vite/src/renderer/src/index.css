@@ -2,8 +2,8 @@
 
 /*
  * Static fallback for the default theme.
- * Plugin styles are injected at runtime as `[data-theme='<id>']` variable sets;
- * these `:root` values prevent a flash of unstyled content before that happens.
+ * Themes are statically imported as `[data-theme='<id>']` CSS variable sets;
+ * these `:root` values prevent a flash of unstyled content before they apply.
  *
  * The `@theme` block below is the bridge between the runtime `--app-*` variables
  * and Tailwind's color tokens. Without it, `bg-app-*` / `text-app-*` /

@@ -20,11 +20,7 @@ import {
   isPluginEnabled,
 } from './plugins';
 import { getOsThemeId, observeOsTheme, type OsThemeId } from './lib/os-theme';
-import {
-  DEFAULT_DARK_THEME_ID,
-  DEFAULT_LIGHT_THEME_ID,
-  isBuiltinTheme,
-} from './lib/builtin-themes';
+import { isBuiltinTheme, resolveEffectiveThemeId } from './lib/builtin-themes';
 import {
   type AppSettings,
   type GraphData,
@@ -156,15 +152,10 @@ function App() {
   }, []);
 
   /** ユーザーが明示的に選択していない（デフォルトテーマの）ときはOSの外観モードに従う。 */
-  const effectiveThemeId = useMemo(() => {
-    if (
-      themeId === DEFAULT_DARK_THEME_ID ||
-      themeId === DEFAULT_LIGHT_THEME_ID
-    ) {
-      return osThemeId;
-    }
-    return themeId;
-  }, [themeId, osThemeId]);
+  const effectiveThemeId = useMemo(
+    () => resolveEffectiveThemeId(themeId, osThemeId),
+    [themeId, osThemeId],
+  );
   const [fontSettings, setFontSettings] = useState<FontSettings>(
     DEFAULT_FONT_SETTINGS,
   );

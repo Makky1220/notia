@@ -1,4 +1,11 @@
-import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  StrictMode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import './styles/themes/default-dark.css';
@@ -21,13 +28,13 @@ import {
   type FontSettings,
 } from './lib/fonts';
 import { applyTheme } from './plugins';
-import { getOsThemeId, observeOsTheme } from './lib/os-theme';
+import { getOsThemeId, observeOsTheme, type OsThemeId } from './lib/os-theme';
+import { resolveEffectiveThemeId } from './lib/builtin-themes';
 import { type GraphSettings } from '#shared/graph-settings';
 
+// モジュール読み込み直前にOSデフォルトテーマを適用し、
+// レンダリング前のコンテンツのちらつき（FOUC）を防ぐ。
 applyTheme(getOsThemeId());
-observeOsTheme((themeId) => {
-  applyTheme(themeId);
-});
 applyFontSettings(DEFAULT_FONT_SETTINGS);
 
 interface SettingsState {
@@ -45,6 +52,13 @@ interface SettingsState {
 export function SettingsWindow() {
   const [state, setState] = useState<SettingsState | null>(null);
   const settingsRef = useRef<SettingsState | null>(null);
+  const [osThemeId, setOsThemeId] = useState<OsThemeId>(getOsThemeId());
+
+  // OSの外観モード変更を追跡し、実効テーマを再計算する。
+  useEffect(() => {
+    const unsub = observeOsTheme(setOsThemeId);
+    return unsub;
+  }, []);
 
   const loadSettings = useCallback(async () => {
     const loaded = await window.api.readSettings();
@@ -68,6 +82,18 @@ export function SettingsWindow() {
     void loadSettings();
   }, [loadSettings]);
 
+  // 保存済みテーマとOSテーマから実効テーマIDを解決する。
+  const effectiveThemeId = useMemo(() => {
+    if (!state) return getOsThemeId();
+    return resolveEffectiveThemeId(state.themeId, osThemeId);
+  }, [state, osThemeId]);
+
+  // 実効テーマが変わったら設定ウィンドウにも適用する。
+  useEffect(() => {
+    if (!state) return;
+    applyTheme(effectiveThemeId);
+  }, [state, effectiveThemeId]);
+
   // 他ウィンドウ（メインウィンドウ等）からの設定変更を即座に反映する。
   useEffect(() => {
     const unsub = window.api.onSettingsChanged?.((next: unknown) => {
@@ -86,10 +112,11 @@ export function SettingsWindow() {
       open
       onClose={() => window.close()}
       standalone
-      themeId={state.themeId}
+      themeId={effectiveThemeId}
       onSelectTheme={(id) => {
         void window.api.updateSettings({ themeId: id });
         setState((s) => (s ? { ...s, themeId: id } : s));
+        applyTheme(resolveEffectiveThemeId(id, osThemeId));
       }}
       fontSettings={state.fontSettings}
       onChangeFontSettings={(s) => {

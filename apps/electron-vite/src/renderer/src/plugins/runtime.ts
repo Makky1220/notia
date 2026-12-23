@@ -1,13 +1,12 @@
-import {
-  getDefaultThemeId,
-  getTheme,
-  isPluginEnabled,
-} from './registry';
+import { getDefaultThemeId, getTheme, isPluginEnabled } from './registry';
+import { getBuiltinTheme, isBuiltinTheme } from '../lib/builtin-themes';
 import type { ThemeAppearance } from './types';
 
-/** テーマを適用する。無効または未知のIDの場合はデフォルトテーマへフォールバック */
+/** テーマを適用する。ビルトインテーマまたは有効なプラグインテーマのみ適用し、
+ * 未知のIDの場合はデフォルトテーマへフォールバック */
 export function applyTheme(id: string): void {
-  const themeId = isPluginEnabled(id) ? id : getDefaultThemeId();
+  const themeId =
+    isBuiltinTheme(id) || isPluginEnabled(id) ? id : getDefaultThemeId();
   document.documentElement.dataset.theme = themeId;
 }
 
@@ -25,5 +24,9 @@ export function applyTransparentBackground(enabled: boolean): void {
 
 /** 指定テーマの外観(dark/light)を取得する。未知のIDは dark 扱い */
 export function getThemeAppearance(id: string): ThemeAppearance {
-  return getTheme(id)?.manifest.appearance ?? 'dark';
+  return (
+    getTheme(id)?.manifest.appearance ??
+    getBuiltinTheme(id)?.appearance ??
+    'dark'
+  );
 }
