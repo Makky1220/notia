@@ -1,16 +1,29 @@
 import { registerPack } from './registry';
-import { themeDefaultsPack } from './theme-defaults';
-import { themeOneDarkPack } from './theme-one-dark';
-import { themeKanagawaPack } from './theme-kanagawa';
-import { themeSolarizedPack } from './theme-solarized';
-import { themeNordPack } from './theme-nord';
 
-registerPack(themeDefaultsPack);
-registerPack(themeOneDarkPack);
-registerPack(themeKanagawaPack);
-registerPack(themeSolarizedPack);
-registerPack(themeNordPack);
-
-export * from './types';
-export * from './registry';
-export * from './runtime';
+export { registerPack };
+export type {
+  PluginType,
+  ThemeAppearance,
+  ThemePreview,
+  ThemePluginManifest,
+  ThemePlugin,
+  PluginPack,
+} from './types';
+export { toThemePlugin } from './types';
+export {
+  DEFAULT_THEME_ID,
+  getThemePacks,
+  getThemePlugins,
+  getTheme,
+  isPluginEnabled,
+  getEnabledThemes,
+  getDefaultThemeId,
+  configurePluginPersistence,
+  hydrateDisabledPlugins,
+  setPluginEnabled,
+} from './registry';
+export {
+  applyTheme,
+  applyTransparentBackground,
+  getThemeAppearance,
+} from './runtime';

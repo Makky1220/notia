@@ -1,17 +1,40 @@
-import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  StrictMode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import './styles/themes/default-dark.css';
+import './styles/themes/default-light.css';
+import './styles/themes/one-dark.css';
+import './styles/themes/one-light.css';
+import './styles/themes/kanagawa-wave.css';
+import './styles/themes/kanagawa-wave-light.css';
+import './styles/themes/kanagawa-dragon.css';
+import './styles/themes/kanagawa-dragon-light.css';
+import './styles/themes/kanagawa-lotus.css';
+import './styles/themes/solarized-dark.css';
+import './styles/themes/solarized-light.css';
+import './styles/themes/nord.css';
+import './styles/themes/nord-light.css';
 import { SettingsModal } from './components/settings/SettingsModal';
 import {
   applyFontSettings,
   DEFAULT_FONT_SETTINGS,
   type FontSettings,
 } from './lib/fonts';
-import { applyPluginStyles, applyTheme, DEFAULT_THEME_ID } from './plugins';
+import { applyTheme } from './plugins';
+import { getOsThemeId, observeOsTheme, type OsThemeId } from './lib/os-theme';
+import { resolveEffectiveThemeId, isBuiltinTheme } from './lib/builtin-themes';
 import { type GraphSettings } from '#shared/graph-settings';
 
-applyPluginStyles();
-applyTheme(DEFAULT_THEME_ID);
+// モジュール読み込み直前にOSデフォルトテーマを適用し、
+// レンダリング前のコンテンツのちらつき（FOUC）を防ぐ。
+applyTheme(getOsThemeId());
 applyFontSettings(DEFAULT_FONT_SETTINGS);
 
 interface SettingsState {
@@ -29,12 +52,23 @@ interface SettingsState {
 export function SettingsWindow() {
   const [state, setState] = useState<SettingsState | null>(null);
   const settingsRef = useRef<SettingsState | null>(null);
+  const [osThemeId, setOsThemeId] = useState<OsThemeId>(getOsThemeId());
+
+  // OSの外観モード変更を追跡し、実効テーマを再計算する。
+  useEffect(() => {
+    const unsub = observeOsTheme(setOsThemeId);
+    return unsub;
+  }, []);
 
   const loadSettings = useCallback(async () => {
     const loaded = await window.api.readSettings();
     const vault = await window.api.getVault();
+    // App.tsx と同様に無効なテーマ ID は OS デフォルトへフォールバックする。
+    const themeId = isBuiltinTheme(loaded.themeId)
+      ? loaded.themeId
+      : getOsThemeId();
     const next: SettingsState = {
-      themeId: loaded.themeId,
+      themeId,
       fontSettings: loaded.fontSettings,
       transparentBackground: loaded.appearance.transparentBackground,
       livePreview: loaded.editor.livePreview,
@@ -51,6 +85,18 @@ export function SettingsWindow() {
   useEffect(() => {
     void loadSettings();
   }, [loadSettings]);
+
+  // 保存済みテーマとOSテーマから実効テーマIDを解決する。
+  const effectiveThemeId = useMemo(() => {
+    if (!state) return getOsThemeId();
+    return resolveEffectiveThemeId(state.themeId, osThemeId);
+  }, [state, osThemeId]);
+
+  // 実効テーマが変わったら設定ウィンドウにも適用する。
+  useEffect(() => {
+    if (!state) return;
+    applyTheme(effectiveThemeId);
+  }, [state, effectiveThemeId]);
 
   // 他ウィンドウ（メインウィンドウ等）からの設定変更を即座に反映する。
   useEffect(() => {
@@ -70,10 +116,11 @@ export function SettingsWindow() {
       open
       onClose={() => window.close()}
       standalone
-      themeId={state.themeId}
+      themeId={effectiveThemeId}
       onSelectTheme={(id) => {
         void window.api.updateSettings({ themeId: id });
         setState((s) => (s ? { ...s, themeId: id } : s));
+        applyTheme(resolveEffectiveThemeId(id, osThemeId));
       }}
       fontSettings={state.fontSettings}
       onChangeFontSettings={(s) => {

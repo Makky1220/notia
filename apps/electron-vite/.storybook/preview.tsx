@@ -1,16 +1,12 @@
 import type { Preview } from '@storybook/react-vite';
 import type { Decorator } from '@storybook/react-vite';
 import '../src/renderer/src/index.css';
-import {
-  applyPluginStyles,
-  getDefaultThemeId,
-  getEnabledThemes,
-} from '../src/renderer/src/plugins';
+import { applyTheme, getDefaultThemeId } from '../src/renderer/src/plugins';
+import { BUILTIN_THEMES } from '#renderer/lib/builtin-themes';
 
 const withTheme: Decorator = (Story, context) => {
   const themeId = (context.globals.theme as string) ?? getDefaultThemeId();
-  applyPluginStyles();
-  document.documentElement.dataset.theme = themeId;
+  applyTheme(themeId);
   return <Story />;
 };
 
@@ -37,9 +33,9 @@ const preview: Preview = {
       toolbar: {
         title: 'Theme',
         icon: 'paintbrush',
-        items: getEnabledThemes().map((theme) => ({
-          value: theme.manifest.id,
-          title: theme.manifest.name,
+        items: BUILTIN_THEMES.map((theme) => ({
+          value: theme.id,
+          title: theme.name,
         })),
         dynamicTitle: true,
       },

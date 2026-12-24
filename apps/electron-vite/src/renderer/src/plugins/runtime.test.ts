@@ -1,71 +1,63 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 
-import { themeToTranslucentCss } from './runtime';
-import type { ThemePlugin } from './types';
+import { applyTheme, getThemeAppearance } from './runtime';
 
-function makeTheme(
-  id: string,
-  appearance: 'dark' | 'light',
-  variables: Record<string, string>,
-): ThemePlugin {
-  return {
-    manifest: {
-      id,
-      name: id,
-      packageName: `theme-${id}`,
-      version: '0.0.0',
-      description: '',
-      author: 'test',
-      type: 'theme',
-      builtin: true,
-      appearance,
-      preview: { bg: '#000', surface: '#111', text: '#fff', accent: '#0af' },
-    },
-    variables,
+const dataset: Record<string, string> = {};
+
+beforeEach(() => {
+  dataset.theme = '';
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (globalThis as any).document = {
+    documentElement: { dataset },
   };
-}
-
-const darkTheme = makeTheme('default-dark', 'dark', {
-  '--app-window': '#1e1e1e',
-  '--app-editor-bg': '#1e1e1e',
-  '--app-text-primary': '#f5f5f7',
 });
 
-describe('themeToTranslucentCss', () => {
-  it('gates the overrides behind the data-transparent attribute', () => {
-    const css = themeToTranslucentCss(darkTheme);
-    expect(css).toContain(
-      "[data-theme='default-dark'][data-transparent='true']",
-    );
+afterEach(() => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  delete (globalThis as any).document;
+});
+
+describe('applyTheme', () => {
+  it('ビルトインテーマID（dark）を適用する', () => {
+    applyTheme('default-dark');
+    expect(dataset.theme).toBe('default-dark');
   });
 
-  it('mixes present surface tokens toward transparent', () => {
-    const css = themeToTranslucentCss(darkTheme);
-    expect(css).toContain(
-      '--app-window: color-mix(in srgb, #1e1e1e 55%, transparent);',
-    );
-    expect(css).toContain(
-      '--app-editor-bg: color-mix(in srgb, #1e1e1e 72%, transparent);',
-    );
+  it('ビルトインテーマID（light）を適用する', () => {
+    applyTheme('default-light');
+    expect(dataset.theme).toBe('default-light');
   });
 
-  it('leaves foreground tokens untouched', () => {
-    const css = themeToTranslucentCss(darkTheme);
-    expect(css).not.toContain('--app-text-primary');
+  it('他のビルトインテーマIDを適用する', () => {
+    applyTheme('nord');
+    expect(dataset.theme).toBe('nord');
   });
 
-  it('uses a higher opacity for light themes', () => {
-    const light = makeTheme('default-light', 'light', {
-      '--app-window': '#ffffff',
-    });
-    const css = themeToTranslucentCss(light);
-    expect(css).toContain(
-      '--app-window: color-mix(in srgb, #ffffff 68%, transparent);',
-    );
+  it('未知のIDはデフォルトテーマ（default-dark）にフォールバックする', () => {
+    applyTheme('unknown-theme');
+    expect(dataset.theme).toBe('default-dark');
   });
 
-  it('returns an empty string when no surface tokens are defined', () => {
-    const bare = makeTheme('bare', 'dark', { '--app-text-primary': '#fff' });
-    expect(themeToTranslucentCss(bare)).toBe('');
+  it('空文字列はデフォルトテーマにフォールバックする', () => {
+    applyTheme('');
+    expect(dataset.theme).toBe('default-dark');
+  });
+});
+
+describe('getThemeAppearance', () => {
+  it('ビルトインダークテーマは "dark" を返す', () => {
+    expect(getThemeAppearance('default-dark')).toBe('dark');
+    expect(getThemeAppearance('one-dark')).toBe('dark');
+    expect(getThemeAppearance('nord')).toBe('dark');
+  });
+
+  it('ビルトインライトテーマは "light" を返す', () => {
+    expect(getThemeAppearance('default-light')).toBe('light');
+    expect(getThemeAppearance('one-light')).toBe('light');
+    expect(getThemeAppearance('nord-light')).toBe('light');
+  });
+
+  it('未知のIDは "dark" を返す', () => {
+    expect(getThemeAppearance('unknown-theme')).toBe('dark');
   });
 });
