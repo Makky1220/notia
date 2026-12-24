@@ -196,9 +196,6 @@ export const SettingsModal = ({
                       <option value="en">{t('settings.languageEn')}</option>
                     </select>
                   </div>
-                  <p className="mt-0.5 text-xs text-app-text-muted">
-                    Changes apply after restarting the settings window.
-                  </p>
                 </div>
                 {vaultPath !== null && !gitEnabled && (
                   <div className="mb-3 rounded-md border border-app-border-strong bg-app-surface p-3 text-xs text-app-text-secondary">

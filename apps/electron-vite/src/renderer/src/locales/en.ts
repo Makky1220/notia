@@ -8,9 +8,9 @@ export const en = {
     emptyNote: 'Empty note',
     builtin: 'Builtin',
     emptyTemplate: '(Empty template)',
-    hint1: 'Templates are',
-    hint2: 'saved as .md files in',
-    hint3: '.notia/templates/.',
+    hint1: 'Templates are saved in',
+    hint2: 'as',
+    hint3: 'files.',
     cancel: 'Cancel',
     ariaLabel: 'Select template',
     ariaFilterLabel: 'Template search',
@@ -68,10 +68,7 @@ export const en = {
     appearance: {
       label: 'Appearance',
       transparentBackground: 'Transparent background',
-      transparentBackgroundDesc: (supported: boolean) =>
-        supported
-          ? 'Blur the desktop behind the window (macOS vibrancy / Windows acrylic).'
-          : 'Not supported on this platform.',
+      transparentBackgroundDesc: 'Blur the desktop behind the window (macOS vibrancy / Windows acrylic). Not supported on other platforms.',
       enabled: 'Enabled',
       font: 'Font',
       uiFont: 'UI Font',

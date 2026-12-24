@@ -9,8 +9,8 @@ export const ja = {
     builtin: '組込み',
     emptyTemplate: '(空のテンプレート)',
     hint1: 'テンプレートは',
-    hint2: '.notia/templates/ に',
-    hint3: '.md ファイルとして保存してください',
+    hint2: 'に',
+    hint3: 'を保存してください',
     cancel: 'キャンセル',
     ariaLabel: 'テンプレートを選択',
     ariaFilterLabel: 'テンプレート検索',
@@ -69,10 +69,7 @@ export const ja = {
     appearance: {
       label: '外観',
       transparentBackground: '透過背景',
-      transparentBackgroundDesc: (supported: boolean) =>
-        supported
-          ? 'ウィンドウ背後にデスクトップをぼかして表示します (macOS vibrancy / Windows acrylic)。'
-          : 'このプラットフォームではサポートされていません。',
+      transparentBackgroundDesc: 'ウィンドウ背後にデスクトップをぼかして表示します（macOS vibrancy / Windows acrylic）。他のプラットフォームではサポートされていません。',
       enabled: '有効',
       font: 'フォント',
       uiFont: 'UI フォント',
