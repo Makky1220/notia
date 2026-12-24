@@ -62,7 +62,6 @@ const sections: { id: SettingsSection; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'editor', label: 'Editor' },
-
   { id: 'graph', label: 'Graph' },
   { id: 'keybindings', label: 'Keybindings' },
 ];

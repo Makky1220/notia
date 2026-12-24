@@ -29,7 +29,7 @@ import {
 } from './lib/fonts';
 import { applyTheme } from './plugins';
 import { getOsThemeId, observeOsTheme, type OsThemeId } from './lib/os-theme';
-import { resolveEffectiveThemeId } from './lib/builtin-themes';
+import { resolveEffectiveThemeId, isBuiltinTheme } from './lib/builtin-themes';
 import { type GraphSettings } from '#shared/graph-settings';
 
 // モジュール読み込み直前にOSデフォルトテーマを適用し、
@@ -63,8 +63,12 @@ export function SettingsWindow() {
   const loadSettings = useCallback(async () => {
     const loaded = await window.api.readSettings();
     const vault = await window.api.getVault();
+    // App.tsx と同様に無効なテーマ ID は OS デフォルトへフォールバックする。
+    const themeId = isBuiltinTheme(loaded.themeId)
+      ? loaded.themeId
+      : getOsThemeId();
     const next: SettingsState = {
-      themeId: loaded.themeId,
+      themeId,
       fontSettings: loaded.fontSettings,
       transparentBackground: loaded.appearance.transparentBackground,
       livePreview: loaded.editor.livePreview,

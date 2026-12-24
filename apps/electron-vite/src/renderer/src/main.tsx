@@ -17,12 +17,9 @@ import './styles/themes/nord-light.css';
 import App from './App';
 import { applyFontSettings, DEFAULT_FONT_SETTINGS } from './lib/fonts';
 import { applyTheme } from './plugins';
-import { getOsThemeId, observeOsTheme } from './lib/os-theme';
+import { getOsThemeId } from './lib/os-theme';
 
 applyTheme(getOsThemeId());
-observeOsTheme((themeId) => {
-  applyTheme(themeId);
-});
 applyFontSettings(DEFAULT_FONT_SETTINGS);
 
 createRoot(document.getElementById('root')!).render(
