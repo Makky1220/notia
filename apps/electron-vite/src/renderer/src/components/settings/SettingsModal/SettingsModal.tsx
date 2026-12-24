@@ -3,6 +3,9 @@ import { useMemo, useState } from 'react';
 
 import { findMissingFontFamilies } from '#renderer/lib/font-availability';
 import { type FontSettings } from '#renderer/lib/fonts';
+import { createTranslator } from '#renderer/lib/i18n';
+import { getDictionary } from '#renderer/locales';
+import { type Locale } from '#shared/locale';
 import {
   BUILTIN_THEMES,
   type BuiltinTheme,
@@ -18,6 +21,8 @@ import { KeymapSettings } from '../KeymapSettings';
 interface Props {
   open: boolean;
   onClose: () => void;
+  locale: Locale;
+  onChangeLocale: (next: Locale) => void;
   themeId: string;
   onSelectTheme: (id: string) => void;
   fontSettings: FontSettings;
@@ -58,17 +63,11 @@ type SettingsSection =
 const inputClass =
   'w-full rounded-md border border-app-border-strong bg-app-surface px-3 py-2 text-sm text-app-text-primary transition-colors outline-none hover:border-app-accent focus:border-app-accent';
 
-const sections: { id: SettingsSection; label: string }[] = [
-  { id: 'general', label: 'General' },
-  { id: 'appearance', label: 'Appearance' },
-  { id: 'editor', label: 'Editor' },
-  { id: 'graph', label: 'Graph' },
-  { id: 'keybindings', label: 'Keybindings' },
-];
-
 export const SettingsModal = ({
   open,
   onClose,
+  locale,
+  onChangeLocale,
   themeId,
   onSelectTheme,
   fontSettings,
@@ -90,9 +89,20 @@ export const SettingsModal = ({
   onChooseVault,
   standalone = false,
 }: Props) => {
+  const { t } = createTranslator(locale, getDictionary(locale));
   const [themes] = useState<readonly BuiltinTheme[]>(BUILTIN_THEMES);
   const [activeSection, setActiveSection] =
     useState<SettingsSection>('general');
+  const sections = useMemo<{ id: SettingsSection; label: string }[]>(
+    () => [
+      { id: 'general', label: t('settings.section.general') },
+      { id: 'appearance', label: t('settings.section.appearance') },
+      { id: 'editor', label: t('settings.section.editor') },
+      { id: 'graph', label: t('settings.section.graph') },
+      { id: 'keybindings', label: t('settings.section.keybindings') },
+    ],
+    [t],
+  );
   // 透過背景は macOS (vibrancy) と Windows (acrylic) のみ対応。
   const transparencySupported = platform === 'darwin' || platform === 'win32';
   const uiMissingFamilies = useMemo(
@@ -155,7 +165,7 @@ export const SettingsModal = ({
             {activeSection === 'general' && (
               <div>
                 <p className="mb-3 text-xs font-medium uppercase tracking-wider text-app-text-muted">
-                  Vault
+                  {t('settings.vault.label')}
                 </p>
                 <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-app-border-strong bg-app-surface p-3">
                   <span
@@ -166,17 +176,33 @@ export const SettingsModal = ({
                     }`}
                     title={vaultPath ?? undefined}
                   >
-                    {vaultPath ?? 'No folder selected'}
+                    {vaultPath ?? t('settings.vault.noFolder')}
                   </span>
                   <Button variant="secondary" size="lg" onClick={onChooseVault}>
-                    Choose folder…
+                    {t('settings.vault.button')}
                   </Button>
+                </div>
+                <div className="mb-3 rounded-md border border-app-border-strong bg-app-surface p-3">
+                  <div className="flex items-center justify-between gap-3 mb-1">
+                    <span className="text-sm text-app-text-primary">
+                      {t('settings.language')}
+                    </span>
+                    <select
+                      value={locale}
+                      onChange={(e) => onChangeLocale(e.target.value as Locale)}
+                      className="rounded-md border border-app-border-strong bg-app-surface px-2 py-1 text-xs text-app-text-primary outline-none focus:border-app-accent"
+                    >
+                      <option value="ja">{t('settings.languageJa')}</option>
+                      <option value="en">{t('settings.languageEn')}</option>
+                    </select>
+                  </div>
+                  <p className="mt-0.5 text-xs text-app-text-muted">
+                    Changes apply after restarting the settings window.
+                  </p>
                 </div>
                 {vaultPath !== null && !gitEnabled && (
                   <div className="mb-3 rounded-md border border-app-border-strong bg-app-surface p-3 text-xs text-app-text-secondary">
-                    git was not found on this machine. Notes are still saved as
-                    Markdown files, but automatic version snapshots
-                    (auto-commit) are disabled.
+                    {t('settings.vault.gitNotFound')}
                   </div>
                 )}
               </div>
