@@ -69,7 +69,8 @@ export const ja = {
     appearance: {
       label: '外観',
       transparentBackground: '透過背景',
-      transparentBackgroundDesc: 'ウィンドウ背後にデスクトップをぼかして表示します（macOS vibrancy / Windows acrylic）。他のプラットフォームではサポートされていません。',
+      transparentBackgroundDesc:
+        'ウィンドウ背後にデスクトップをぼかして表示します（macOS vibrancy / Windows acrylic）。他のプラットフォームではサポートされていません。',
       enabled: '有効',
       font: 'フォント',
       uiFont: 'UI フォント',

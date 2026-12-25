@@ -68,7 +68,8 @@ export const en = {
     appearance: {
       label: 'Appearance',
       transparentBackground: 'Transparent background',
-      transparentBackgroundDesc: 'Blur the desktop behind the window (macOS vibrancy / Windows acrylic). Not supported on other platforms.',
+      transparentBackgroundDesc:
+        'Blur the desktop behind the window (macOS vibrancy / Windows acrylic). Not supported on other platforms.',
       enabled: 'Enabled',
       font: 'Font',
       uiFont: 'UI Font',
