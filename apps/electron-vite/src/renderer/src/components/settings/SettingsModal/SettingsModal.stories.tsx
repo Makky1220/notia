@@ -12,6 +12,8 @@ const meta = {
     layout: 'fullscreen',
   },
   args: {
+    locale: 'en',
+    onChangeLocale: fn(),
     transparentBackground: false,
     onChangeTransparentBackground: fn(),
     livePreview: false,

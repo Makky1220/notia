@@ -5,6 +5,7 @@ import type {
   PickImagesResult,
 } from '#shared/image';
 import type { GraphSettings } from '#shared/graph-settings';
+import type { Locale } from '#shared/locale';
 import type { TagColor, TagFilterMode, TagSummary } from '#shared/tag-meta';
 
 export type { TagColor, TagFilterMode, TagSummary } from '#shared/tag-meta';
@@ -155,6 +156,8 @@ export interface SettingsEditor {
 }
 
 export interface AppSettings {
+  /** UI language. 'ja' or 'en'. */
+  locale: Locale;
   themeId: string;
   disabledPlugins: string[];
   fontSettings: SettingsFont;

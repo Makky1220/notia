@@ -5,6 +5,7 @@ import {
   clampGraphSettings,
   type GraphSettings,
 } from '#shared/graph-settings';
+import { type Locale, DEFAULT_LOCALE, isSupportedLocale } from '#shared/locale';
 
 export type { GraphSettings };
 
@@ -43,6 +44,8 @@ export interface EditorSettings {
 }
 
 export interface AppSettings {
+  /** UI 言語。'ja' または 'en'。 */
+  locale: Locale;
   themeId: string;
   disabledPlugins: string[];
   fontSettings: FontSettings;
@@ -60,6 +63,7 @@ export const MAX_FONT_SIZE = 120;
 export const DEFAULT_TRASH_RETENTION_DAYS = 30;
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  locale: DEFAULT_LOCALE,
   themeId: 'default-dark',
   disabledPlugins: [],
   fontSettings: {
@@ -178,6 +182,9 @@ export function mergeSettings(value: unknown): AppSettings {
       ? (value as Record<string, unknown>)
       : {};
   return {
+    locale: isSupportedLocale(raw.locale)
+      ? raw.locale
+      : DEFAULT_SETTINGS.locale,
     themeId:
       typeof raw.themeId === 'string' ? raw.themeId : DEFAULT_SETTINGS.themeId,
     disabledPlugins: mergeStringArray(raw.disabledPlugins),

@@ -31,6 +31,7 @@ import { applyTheme } from './plugins';
 import { getOsThemeId, observeOsTheme, type OsThemeId } from './lib/os-theme';
 import { resolveEffectiveThemeId, isBuiltinTheme } from './lib/builtin-themes';
 import { type GraphSettings } from '#shared/graph-settings';
+import type { Locale } from '#shared/locale';
 
 // モジュール読み込み直前にOSデフォルトテーマを適用し、
 // レンダリング前のコンテンツのちらつき（FOUC）を防ぐ。
@@ -38,6 +39,7 @@ applyTheme(getOsThemeId());
 applyFontSettings(DEFAULT_FONT_SETTINGS);
 
 interface SettingsState {
+  locale: Locale;
   themeId: string;
   fontSettings: FontSettings;
   transparentBackground: boolean;
@@ -68,6 +70,7 @@ export function SettingsWindow() {
       ? loaded.themeId
       : getOsThemeId();
     const next: SettingsState = {
+      locale: loaded.locale,
       themeId,
       fontSettings: loaded.fontSettings,
       transparentBackground: loaded.appearance.transparentBackground,
@@ -116,6 +119,11 @@ export function SettingsWindow() {
       open
       onClose={() => window.close()}
       standalone
+      locale={state.locale}
+      onChangeLocale={(next) => {
+        void window.api.updateSettings({ locale: next });
+        setState((s) => (s ? { ...s, locale: next } : s));
+      }}
       themeId={effectiveThemeId}
       onSelectTheme={(id) => {
         void window.api.updateSettings({ themeId: id });

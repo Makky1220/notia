@@ -34,6 +34,7 @@ import {
   type TreeItem,
 } from '#preload/index.d';
 import type { TagColor, TagFilterMode } from '#shared/tag-meta';
+import type { Locale } from '#shared/locale';
 import { resolveKeymap } from '#shared/keymap';
 import {
   DEFAULT_GRAPH_SETTINGS,
@@ -54,12 +55,14 @@ import {
 } from './lib/markdown-commands';
 import { insertImages } from '#renderer/lib/image-insert';
 import { externalContentAction } from '#renderer/lib/external-note-sync';
+import { createTranslator } from './lib/i18n';
+import { getDictionary } from './locales';
 import {
   intersectTagNotes,
   type TagSortMode,
   type TagViewNote,
 } from './lib/tag-view';
-import { BUILTIN_TEMPLATES } from './templates';
+import { getBuiltinTemplates } from './templates';
 
 type ViewMode = 'editor' | 'split' | 'preview';
 type SidebarTab = 'file' | 'calendar' | 'tags' | 'trash';
@@ -162,6 +165,7 @@ function App() {
   const [transparentBackground, setTransparentBackground] = useState(false);
   const [livePreview, setLivePreview] = useState(false);
   const [vimMode, setVimMode] = useState(false);
+  const [locale, setLocale] = useState<Locale>('en');
   const [graphSettings, setGraphSettings] = useState<GraphSettings>(
     DEFAULT_GRAPH_SETTINGS,
   );
@@ -200,11 +204,13 @@ function App() {
   const graphRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
-  // Template selector state
+  // テンプレートセレクター状態
   const [isTemplateSelectorOpen, setIsTemplateSelectorOpen] = useState(false);
   const [templates, setTemplates] = useState<TemplateMeta[]>([]);
   const [templateFocusRequest, setTemplateFocusRequest] = useState(0);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+  const { t } = createTranslator(locale, getDictionary(locale));
 
   const flashStatus = useCallback((message: string) => {
     setActionStatus(message);
@@ -354,6 +360,7 @@ function App() {
     setThemeId(themeValid ? loaded.themeId : getOsThemeId());
     setFontSettings(loaded.fontSettings);
     setKeymapOverrides(loaded.keymap ?? {});
+    setLocale(loaded.locale);
     setTransparentBackground(loaded.appearance.transparentBackground);
     setLivePreview(loaded.editor.livePreview);
     setVimMode(loaded.editor.vimMode);
@@ -416,6 +423,7 @@ function App() {
       setLivePreview(settings.editor.livePreview);
       setVimMode(settings.editor.vimMode);
       setKeymapOverrides(settings.keymap ?? {});
+      setLocale(settings.locale);
       setGraphSettings((current) =>
         current.linkDistance === settings.graph.linkDistance &&
         current.gravity === settings.graph.gravity
@@ -482,7 +490,7 @@ function App() {
   const loadTemplates = useCallback(async () => {
     try {
       const userTemplates = await window.api.listTemplates();
-      const builtin = BUILTIN_TEMPLATES.map((t) => ({
+      const builtin = getBuiltinTemplates(locale).map((t) => ({
         name: t.name,
         filename: t.filename,
         content: t.content,
@@ -495,14 +503,14 @@ function App() {
       setTemplates([...builtin, ...filteredUser]);
     } catch {
       setTemplates(
-        BUILTIN_TEMPLATES.map((t) => ({
+        getBuiltinTemplates(locale).map((t) => ({
           name: t.name,
           filename: t.filename,
           content: t.content,
         })),
       );
     }
-  }, []);
+  }, [locale]);
 
   const handleCreateNote = useCallback(async () => {
     await loadTemplates();
@@ -1320,6 +1328,7 @@ function App() {
         isOpen={isTemplateSelectorOpen}
         templates={templates}
         focusRequest={templateFocusRequest}
+        locale={locale}
         onClose={() => setIsTemplateSelectorOpen(false)}
         onSelect={handleTemplateSelect}
       />
@@ -1333,15 +1342,14 @@ function App() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
           <div className="w-[min(480px,92vw)] rounded-xl border border-app-border bg-app-window p-6 shadow-[var(--app-shadow-lg)]">
             <h2 className="text-base font-semibold text-app-text-primary">
-              Choose a vault folder
+              {t('app.vaultChoose.title')}
             </h2>
             <p className="mt-2 text-sm text-app-text-secondary">
-              Notes are stored as Markdown files in a folder you choose. Select
-              a folder to get started — this step is required.
+              {t('app.vaultChoose.description')}
             </p>
             <div className="mt-4 flex justify-end">
               <Button variant="primary" size="lg" onClick={handleChooseVault}>
-                Choose folder…
+                {t('app.vaultChoose.button')}
               </Button>
             </div>
           </div>

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type TemplateMeta } from '#preload/index.d';
 import { Button } from '@notia/ui';
-import { BUILTIN_TEMPLATES } from '../../../templates';
+import { createTranslator } from '#renderer/lib/i18n';
+import { getDictionary } from '#renderer/locales';
+import { getBuiltinTemplates } from '../../../templates';
+import type { Locale } from '#shared/locale';
 
 export interface TemplateSelectorProps {
   /** テンプレート一覧 */
@@ -14,6 +17,8 @@ export interface TemplateSelectorProps {
   onSelect: (template: TemplateMeta | null) => void;
   /** フォーカスリクエスト（モーダル表示時に入力欄にフォーカスを当てる用） */
   focusRequest?: number;
+  /** UI 言語 */
+  locale: Locale;
 }
 
 const MAX_PREVIEW_LENGTH = 200;
@@ -24,24 +29,26 @@ export function TemplateSelector({
   onClose,
   onSelect,
   focusRequest,
+  locale,
 }: TemplateSelectorProps) {
+  const { t } = createTranslator(locale, getDictionary(locale));
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [filter, setFilter] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
-  const filterInputRef = useRef<HTMLInputElement>(null);
+  const filterInputRef = useRef<HTMLInputElement | null>(null);
 
   // フィルタ済みテンプレート（"Blank note" を常に最初に表示）
   const filteredTemplates = useMemo(() => {
     const blankTemplate: TemplateMeta = {
-      name: 'Blank note',
+      name: t('templateSelector.blankNote'),
       filename: '',
       content: '',
     };
-    const filtered = templates.filter((t) =>
-      t.name.toLowerCase().includes(filter.toLowerCase()),
+    const filtered = templates.filter((template) =>
+      template.name.toLowerCase().includes(filter.toLowerCase()),
     );
     return [blankTemplate, ...filtered];
-  }, [templates, filter]);
+  }, [templates, filter, t]);
 
   // モーダルが開いたときの処理
   useEffect(() => {
@@ -102,19 +109,19 @@ export function TemplateSelector({
       onKeyDown={handleKeyDown}
       role="dialog"
       aria-modal="true"
-      aria-label="テンプレートを選択"
+      aria-label={t('templateSelector.ariaLabel')}
     >
       <div className="w-[min(560px,92vw)] max-h-[80vh] rounded-xl border border-app-border bg-app-window shadow-[var(--app-shadow-lg)] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-app-border px-4 py-3">
           <h2 className="text-base font-semibold text-app-text-primary">
-            新規ノートを作成
+            {t('templateSelector.title')}
           </h2>
           <Button
             variant="ghost"
             size="sm"
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label={t('templateSelector.close')}
             className="text-app-text-secondary hover:text-app-text-primary"
           >
             ✕
@@ -126,14 +133,14 @@ export function TemplateSelector({
           <input
             ref={filterInputRef}
             type="text"
-            placeholder="テンプレートを検索…"
+            placeholder={t('templateSelector.placeholder')}
             value={filter}
             onChange={(e) => {
               setFilter(e.target.value);
               setSelectedIndex(0);
             }}
             className="w-full rounded-md border border-app-border bg-app-bg-secondary px-3 py-2 text-sm text-app-text-primary placeholder:text-app-text-muted focus:outline-none focus:ring-1 focus:ring-app-accent"
-            aria-label="テンプレート検索"
+            aria-label={t('templateSelector.ariaFilterLabel')}
           />
         </div>
 
@@ -146,7 +153,7 @@ export function TemplateSelector({
         >
           {filteredTemplates.length === 0 && (
             <div className="flex items-center justify-center h-full text-app-text-muted text-sm">
-              テンプレートが見つかりません
+              {t('templateSelector.notFound')}
             </div>
           )}
           {filteredTemplates.map((template, index) => (
@@ -189,14 +196,14 @@ export function TemplateSelector({
                   </span>
                   {template.filename === '' ? (
                     <span className="text-xs px-1.5 py-0.5 rounded text-app-text-muted bg-app-bg-secondary">
-                      空のノート
+                      {t('templateSelector.emptyNote')}
                     </span>
                   ) : (
-                    BUILTIN_TEMPLATES.some(
-                      (t) => t.filename === template.filename,
+                    getBuiltinTemplates(locale).some(
+                      (bt) => bt.filename === template.filename,
                     ) && (
                       <span className="text-xs px-1.5 py-0.5 rounded text-app-text-primary bg-app-accent/10 border border-app-accent/20">
-                        組込み
+                        {t('templateSelector.builtin')}
                       </span>
                     )
                   )}
@@ -209,7 +216,7 @@ export function TemplateSelector({
                 )}
                 {!template.content && template.filename !== '' && (
                   <div className="mt-1 text-sm text-app-text-muted">
-                    (空のテンプレート)
+                    {t('templateSelector.emptyTemplate')}
                   </div>
                 )}
               </div>
@@ -220,20 +227,20 @@ export function TemplateSelector({
         {/* Footer hint */}
         <div className="border-t border-app-border px-4 py-2 flex items-center justify-between text-xs text-app-text-muted">
           <span>
-            テンプレートは{' '}
+            {t('templateSelector.hint1')}{' '}
             <code className="font-mono bg-app-bg-secondary px-1 rounded">
               .notia/templates/
-            </code>
-            に{' '}
+            </code>{' '}
+            {t('templateSelector.hint2')}{' '}
             <code className="font-mono bg-app-bg-secondary px-1 rounded">
               .md
             </code>
-            ファイルとして保存してください
+            {t('templateSelector.hint3')}
           </span>
           <kbd className="px-1.5 py-0.5 rounded bg-app-bg-secondary border border-app-border font-mono">
             Esc
           </kbd>{' '}
-          キャンセル
+          {t('templateSelector.cancel')}
         </div>
       </div>
     </div>
