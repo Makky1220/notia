@@ -44,6 +44,7 @@ linux:
     - AppImage
     - snap
     - deb
+  packageName: notia-desktop
   executableName: notia
   maintainer: electronjs.org
   category: Utility
