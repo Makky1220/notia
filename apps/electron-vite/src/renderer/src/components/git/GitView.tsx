@@ -244,6 +244,14 @@ export function GitView({
                   <FileText size={12} className="shrink-0" />
                   <span className="truncate">{selectedFile}</span>
                 </div>
+                {status.find((s) => s.path === selectedFile)?.untracked && (
+                  <span
+                    className="text-[10px] text-app-text-muted"
+                    title="Untracked files have no diff to show"
+                  >
+                    [untracked]
+                  </span>
+                )}
                 <Button
                   variant="icon"
                   size="sm"
@@ -256,7 +264,11 @@ export function GitView({
               </div>
               <div className="min-h-0 flex-1 overflow-auto p-2">
                 <pre className="m-0 text-xs font-mono text-app-text-primary whitespace-pre-wrap break-all">
-                  {diff === '' ? '(no diff)' : diff}
+                  {status.find((s) => s.path === selectedFile)?.untracked
+                    ? '(untracked file — no diff)'
+                    : diff === ''
+                      ? '(no diff)'
+                      : diff}
                 </pre>
               </div>
             </div>

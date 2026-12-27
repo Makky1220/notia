@@ -158,7 +158,6 @@ export interface GitCommit {
   hash: string;
   shortHash: string;
   subject: string;
-  body: string;
   authorName: string;
   authorEmail: string;
   date: string;
@@ -278,7 +277,7 @@ declare global {
       // git (vault change management)
       gitStatus: () => Promise<GitFileStatus[]>;
       gitLog: (limit?: number) => Promise<GitCommit[]>;
-      gitDiff: (path?: string) => Promise<string>;
+      gitDiff: (path?: string, cached?: boolean) => Promise<string>;
       gitCommit: (message: string) => Promise<GitCommitResult>;
       gitStage: (path: string) => Promise<void>;
       gitUnstage: (path: string) => Promise<void>;

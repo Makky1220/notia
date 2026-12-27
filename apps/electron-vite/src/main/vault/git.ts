@@ -22,32 +22,53 @@
  *   fails because no author identity is configured is retried once with an
  *   explicit identity so tests and fresh machines work unattended. Any other
  *   failure is rethrown as a `GitError` whose message carries git's stderr.
+ * - `getStatus(root)` uses `git status --porcelain=v1 -z` (NUL-separated) so
+ *   non-ASCII paths and rename/copy pairs are parsed correctly.
+ * - `getLog(root)` resolves to an empty array when the repository has no
+ *   commits yet instead of throwing.
+ * - `commit(root, message)` rejects an empty/whitespace-only message.
+ * - `discardFile(root, path)` branches on file status: untracked files are
+ *   removed with `git clean -f`, newly added (staged) files are removed with
+ *   `git rm -f`, and everything else is restored with `git restore`.
+ * - `unstageFile(root, path)` is a no-op when the repository has no HEAD yet.
  */
 
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 export interface GitCommitResult {
   committed: boolean;
   hash?: string;
 }
 
-/** One file's status as reported by `git status --porcelain`. */
+/** One file's status as reported by `git status --porcelain=v1 -z`. */
 export interface GitFileStatus {
   path: string;
   /** Two-column XY status: index (staged) then working tree (unstaged). */
   xy: string;
+  /** File is staged in the index (X column is not ' ' or '?'). */
   staged: boolean;
-  modified: boolean;
+  /** Working tree has been modified since the index (Y column is 'M'). */
+  worktreeModified: boolean;
+  /** Index differs from HEAD (X column is 'M'). */
+  stagedModified: boolean;
+  /** File is newly added (X or Y column is 'A'). */
   added: boolean;
+  /** File is deleted (X or Y column is 'D'). */
   deleted: boolean;
+  /** File is untracked (XY is '??'). */
   untracked: boolean;
+  /** File is renamed (X or Y column is 'R'). */
   renamed: boolean;
+  /** File is copied (X or Y column is 'C'). */
   copied: boolean;
+  /** File type changed (X or Y column is 'T'). */
   typechanged: boolean;
+  /** File is unmerged (X and Y columns are both in {A, U, D}). */
   unmerged: boolean;
-  untrackedOrIgnored?: 'untracked' | 'ignored';
+  /** For rename/copy entries, the source path (where it was renamed from). */
+  renameTarget?: string;
 }
 
 /** One commit entry from `git log`. */
@@ -55,40 +76,47 @@ export interface GitCommit {
   hash: string;
   shortHash: string;
   subject: string;
-  body: string;
   authorName: string;
   authorEmail: string;
   date: string;
 }
 
-/** Parses a `--porcelain` line (v1 format) into a `GitFileStatus`. */
-function parsePorcelainLine(line: string): GitFileStatus | null {
-  if (line.length < 3) return null;
-  const xy = line.slice(0, 2);
-  const path = line.slice(3).trim();
-  // Handle quoted paths (e.g. path with special characters): `"<path>" -> <path>`.
-  const unquoted =
-    path.startsWith('"') && path.endsWith('"')
-      ? path.slice(1, -1).replace(/\\(.)/g, '$1')
-      : path;
+/** Parses one `git status --porcelain=v1` record (a single path). */
+function parsePorcelainRecord(record: string): GitFileStatus | null {
+  if (record.length < 3) return null;
+  const xy = record.slice(0, 2);
+  // Rename/copy records may carry a similarity score prefix (e.g. "R 100 old").
+  const path =
+    xy.includes('R') || xy.includes('C')
+      ? record.slice(3).replace(/^\d+ /, '')
+      : record.slice(3);
   const [indexStatus, worktreeStatus] = xy.split('') as [string, string];
-  const status: GitFileStatus = {
-    path: unquoted,
+  return {
+    path,
     xy,
+    /** File is staged in the index (X column is not ' ' or '?'). */
     staged: indexStatus !== ' ' && indexStatus !== '?',
-    modified: worktreeStatus === 'M',
+    /** Working tree has been modified since the index (Y column is 'M'). */
+    worktreeModified: worktreeStatus === 'M',
+    /** Index differs from HEAD (X column is 'M'). */
+    stagedModified: indexStatus === 'M',
+    /** File is newly added (X or Y column is 'A'). */
     added: worktreeStatus === 'A' || indexStatus === 'A',
+    /** File is deleted (X or Y column is 'D'). */
     deleted: worktreeStatus === 'D' || indexStatus === 'D',
+    /** File is untracked (XY is '??'). */
     untracked: xy === '??',
+    /** File is renamed (X or Y column is 'R'). */
     renamed: indexStatus === 'R' || worktreeStatus === 'R',
+    /** File is copied (X or Y column is 'C'). */
     copied: indexStatus === 'C' || worktreeStatus === 'C',
+    /** File type changed (X or Y column is 'T'). */
     typechanged: indexStatus === 'T' || worktreeStatus === 'T',
+    /** File is unmerged (X and Y columns are both in {A, U, D}). */
     unmerged:
       ['A', 'U', 'D'].includes(indexStatus) &&
       ['A', 'U', 'D'].includes(worktreeStatus),
-    untrackedOrIgnored: xy === '??' ? 'untracked' : undefined,
   };
-  return status;
 }
 
 /** Generous cap so `status --porcelain`/`log`/`diff` on a large vault cannot overflow. */
@@ -124,6 +152,8 @@ class GitError extends Error {
 /**
  * Run `git <args>` in `cwd` (defaults to the process cwd) and resolve its
  * stdout. Rejects with a `GitError` that includes git's stderr on failure.
+ * Stdout is returned as-is (no trimming) so callers can split on NUL or
+ * newlines themselves.
  */
 function runGit(args: string[], cwd?: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -200,32 +230,54 @@ export async function commitAll(
 }
 
 /**
- * List changed files in `root` via `git status --porcelain`.
+ * List changed files in `root` via `git status --porcelain=v1 -z`.
  * Resolves to an empty array when the working tree is clean.
+ *
+ * NUL-separated output avoids mangling non-ASCII paths and preserves
+ * rename/copy pairs. Rename/copy records span two NUL-separated tokens
+ * ("XY new\0old"), so tokens that do not begin with a status column are
+ * treated as the source path of the preceding rename/copy record.
  */
 export async function getStatus(root: string): Promise<GitFileStatus[]> {
-  const output = await runGit(['status', '--porcelain'], root);
-  if (output.trim() === '') return [];
-  return output
-    .split('\n')
-    .map((line) => parsePorcelainLine(line))
-    .filter((entry): entry is GitFileStatus => entry !== null);
+  const output = await runGit(['status', '--porcelain=v1', '-z'], root);
+  if (output.length === 0) return [];
+  const records = output.split('\0').filter((r) => r.length > 0);
+  const statuses: GitFileStatus[] = [];
+  let current: GitFileStatus | null = null;
+  for (const record of records) {
+    const isNewRecord = record.length >= 3 && /^[ MADRCU!?]{2} /.test(record);
+    if (isNewRecord) {
+      if (current) statuses.push(current);
+      current = parsePorcelainRecord(record);
+    } else if (current) {
+      // Continuation path of a rename/copy record ("XY dst\0src\0").
+      current.renameTarget = record;
+      statuses.push(current);
+      current = null;
+    }
+  }
+  if (current) statuses.push(current);
+  return statuses;
 }
 
 /**
  * List recent commits in `root` via `git log`.
  * `limit` caps the number of returned commits (default 50).
+ *
+ * Resolves to an empty array when the repository has no commits yet.
+ * Dates are emitted in ISO 8601 (`%aI`) so they are locale-independent.
  */
 export async function getLog(root: string, limit = 50): Promise<GitCommit[]> {
-  const output = await runGit(
-    [
-      'log',
-      `-n`,
-      String(limit),
-      '--format=%H%x00%s%x00%an%x00%ae%x00%ad',
-    ],
-    root,
-  );
+  let output: string;
+  try {
+    output = await runGit(
+      ['log', `-n`, String(limit), '--format=%H%x00%s%x00%an%x00%ae%x00%aI'],
+      root,
+    );
+  } catch {
+    // `git log` fails with "does not have any commits yet" on a fresh repo.
+    return [];
+  }
   if (output.trim() === '') return [];
   // One commit per line, fields separated by NUL.
   return output
@@ -239,7 +291,6 @@ export async function getLog(root: string, limit = 50): Promise<GitCommit[]> {
         hash: hash.trim(),
         shortHash: hash.trim().slice(0, 7),
         subject,
-        body: '',
         authorName,
         authorEmail,
         date,
@@ -250,10 +301,18 @@ export async function getLog(root: string, limit = 50): Promise<GitCommit[]> {
 
 /**
  * Show the unified diff for `path` (or all changes when `path` is omitted).
- * Resolves to an empty string when there is no diff for the given path.
+ * `cached` requests the diff against the index (`git diff --cached`) so
+ * staged changes are visible too. Resolves to an empty string when there is
+ * no diff for the given path.
  */
-export async function getDiff(root: string, path?: string): Promise<string> {
-  const args = ['diff', '--'];
+export async function getDiff(
+  root: string,
+  path?: string,
+  cached = false,
+): Promise<string> {
+  const args = ['diff'];
+  if (cached) args.push('--cached');
+  args.push('--');
   if (path) args.push(path);
   return runGit(args, root);
 }
@@ -263,18 +322,61 @@ export async function stageFile(root: string, path: string): Promise<void> {
   await runGit(['add', '--', path], root);
 }
 
-/** Unstage a single file (`git reset -q -- <path>`). */
+/**
+ * Unstage a single file (`git restore --staged -- <path>`).
+ *
+ * Is a no-op when the repository has no HEAD yet (fresh repo with no commits),
+ * because `git restore --staged` requires a reference to reset against.
+ */
 export async function unstageFile(root: string, path: string): Promise<void> {
-  await runGit(['reset', '-q', '--', path], root);
+  try {
+    await runGit(['rev-parse', '--verify', 'HEAD'], root);
+  } catch {
+    // No HEAD yet: nothing to unstage against.
+    return;
+  }
+  await runGit(['restore', '--staged', '--', path], root);
 }
 
 /**
- * Discard a file's working-tree changes (`git restore -- <path>`) and unstage
- * it if staged (`git restore --staged -- <path>`).
+ * Discard a file's changes, branching on its status:
+ *
+ * - Untracked (`??`): remove with `git clean -f -- <path>`.
+ * - Newly added and staged (`A `): remove from index and working tree with
+ *   `git rm -f -- <path>`.
+ * - Anything else: unstage (`git restore --staged`) then restore the working
+ *   tree (`git restore`).
  */
 export async function discardFile(root: string, path: string): Promise<void> {
+  const statuses = await getStatus(root);
+  const status = statuses.find((s) => s.path === path);
+  if (!status) return;
+
+  if (status.untracked) {
+    await runGit(['clean', '-f', '--', path], root);
+    return;
+  }
+
+  if (status.added && status.staged) {
+    await runGit(['rm', '-f', '--', path], root);
+    return;
+  }
+
   await runGit(['restore', '--staged', '--', path], root);
   await runGit(['restore', '--', path], root);
+}
+
+/**
+ * Validate that `path` is inside `root`. Returns the path unchanged when safe.
+ * Throws when `path` escapes `root` (e.g. absolute paths outside the vault
+ * or `../` traversal).
+ */
+function validatePathInRoot(root: string, path: string): string {
+  const rel = relative(root, path);
+  if (rel.startsWith('..') || rel.startsWith(sep)) {
+    throw new Error(`path is outside vault root: ${path}`);
+  }
+  return path;
 }
 
 /**
@@ -283,11 +385,16 @@ export async function discardFile(root: string, path: string): Promise<void> {
  * Resolves to `{ committed: false }` when nothing is staged (no empty commit),
  * otherwise `{ committed: true, hash }`. A missing author identity is retried
  * once with `FALLBACK_IDENTITY`; other failures reject with a `GitError`.
+ * An empty or whitespace-only message resolves to `{ committed: false }`.
  */
 export async function commit(
   root: string,
   message: string,
 ): Promise<GitCommitResult> {
+  if (!message.trim()) {
+    return { committed: false };
+  }
+
   // Check status porcelain for staged entries (no empty commit when clean).
   const statuses = await getStatus(root);
   if (!statuses.some((s) => s.staged)) {
@@ -305,4 +412,14 @@ export async function commit(
 
   const hash = (await runGit(['rev-parse', 'HEAD'], root)).trim();
   return { committed: true, hash };
+}
+
+/** Whether `path` is inside `root`. Exported for IPC-layer validation. */
+export function isPathInVault(root: string, path: string): boolean {
+  try {
+    validatePathInRoot(root, path);
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -146,6 +146,10 @@ function App() {
     gitEnabledRef.current = gitEnabled;
   }, [gitEnabled]);
   const [gitStatusList, setGitStatusList] = useState<GitFileStatus[]>([]);
+  const gitStatusListRef = useRef(gitStatusList);
+  useEffect(() => {
+    gitStatusListRef.current = gitStatusList;
+  }, [gitStatusList]);
   const [gitLogList, setGitLogList] = useState<GitCommit[]>([]);
   const [gitDiff, setGitDiff] = useState<string | null>(null);
   const [gitSelectedFile, setGitSelectedFile] = useState<string | null>(null);
@@ -407,7 +411,10 @@ function App() {
       setGitDiff(null);
       if (!path) return;
       try {
-        const diff = await window.api.gitDiff(path);
+        const status = gitStatusListRef.current.find((s) => s.path === path);
+        // Staged files show the diff against the index; everything else shows
+        // the working-tree diff.
+        const diff = await window.api.gitDiff(path, status?.staged ?? false);
         setGitDiff(diff);
       } catch {
         setGitDiff('');

@@ -77,7 +77,8 @@ const api = {
   // ---- git (vault change management) ----
   gitStatus: () => ipcRenderer.invoke('git:status'),
   gitLog: (limit?: number) => ipcRenderer.invoke('git:log', limit),
-  gitDiff: (path?: string) => ipcRenderer.invoke('git:diff', path),
+  gitDiff: (path?: string, cached = false) =>
+    ipcRenderer.invoke('git:diff', path, cached),
   gitCommit: (message: string) => ipcRenderer.invoke('git:commit', message),
   gitStage: (path: string) => ipcRenderer.invoke('git:stage', path),
   gitUnstage: (path: string) => ipcRenderer.invoke('git:unstage', path),

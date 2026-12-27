@@ -377,11 +377,17 @@ function registerIpcHandlers(): void {
     return git.getLog(root, limit);
   });
 
-  ipcMain.handle('git:diff', async (_: unknown, path?: string) => {
-    const root = vaultService.getRoot();
-    if (!root) return '';
-    return git.getDiff(root, path);
-  });
+  ipcMain.handle(
+    'git:diff',
+    async (_: unknown, path?: string, cached = false) => {
+      const root = vaultService.getRoot();
+      if (!root) return '';
+      if (path && !git.isPathInVault(root, path)) {
+        throw new Error(`path is outside vault root: ${path}`);
+      }
+      return git.getDiff(root, path, cached);
+    },
+  );
 
   ipcMain.handle(
     'git:commit',
@@ -392,23 +398,22 @@ function registerIpcHandlers(): void {
     },
   );
 
-  ipcMain.handle('git:stage', async (_: unknown, path: string) => {
-    const root = vaultService.getRoot();
-    if (!root) return;
-    await git.stageFile(root, path);
-  });
+  function gitPathOp(
+    op: (root: string, path: string) => Promise<void>,
+  ): (_: unknown, path: string) => Promise<void> {
+    return async (_, path) => {
+      const root = vaultService.getRoot();
+      if (!root) return;
+      if (!git.isPathInVault(root, path)) {
+        throw new Error(`path is outside vault root: ${path}`);
+      }
+      await op(root, path);
+    };
+  }
 
-  ipcMain.handle('git:unstage', async (_: unknown, path: string) => {
-    const root = vaultService.getRoot();
-    if (!root) return;
-    await git.unstageFile(root, path);
-  });
-
-  ipcMain.handle('git:discard', async (_: unknown, path: string) => {
-    const root = vaultService.getRoot();
-    if (!root) return;
-    await git.discardFile(root, path);
-  });
+  ipcMain.handle('git:stage', gitPathOp(git.stageFile));
+  ipcMain.handle('git:unstage', gitPathOp(git.unstageFile));
+  ipcMain.handle('git:discard', gitPathOp(git.discardFile));
 
   ipcMain.handle('vault:choose', async () => {
     const win = BrowserWindow.getAllWindows()[0];
