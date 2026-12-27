@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Tag as TagIcon, X } from 'lucide-react';
+import { Tag as TagIcon, X } from 'lucide-react';
 import { type EditorView } from '@codemirror/view';
 import { type Note, type Tag, type ViewMode } from '#preload/index.d';
 import { type AttachImageInput, type AttachImageResult } from '#shared/image';
@@ -429,27 +429,20 @@ export const MarkdownEditor = ({
 
           {onAddTag && (
             <div className="relative">
-              <div className="flex items-center gap-0.5">
-                <Plus
-                  size={11}
-                  className="pointer-events-none shrink-0 text-app-text-muted"
-                  aria-hidden
-                />
-                <input
-                  type="text"
-                  value={newTagName}
-                  onChange={(e) => {
-                    setNewTagName(e.target.value);
-                    setIsTagInputFocused(true);
-                  }}
-                  onFocus={() => setIsTagInputFocused(true)}
-                  onBlur={() => setIsTagInputFocused(false)}
-                  onKeyDown={handleTagInputKeyDown}
-                  placeholder="Add tag…"
-                  aria-label="Add tag"
-                  className="h-6 w-28 rounded border border-transparent bg-transparent px-1 text-xs text-app-text-primary placeholder:text-app-text-muted outline-none hover:border-app-border focus:border-app-accent focus:bg-app-surface"
-                />
-              </div>
+              <input
+                type="text"
+                value={newTagName}
+                onChange={(e) => {
+                  setNewTagName(e.target.value);
+                  setIsTagInputFocused(true);
+                }}
+                onFocus={() => setIsTagInputFocused(true)}
+                onBlur={() => setIsTagInputFocused(false)}
+                onKeyDown={handleTagInputKeyDown}
+                placeholder="Add tag…"
+                aria-label="Add tag"
+                className="h-6 w-28 rounded border border-transparent bg-transparent px-1 text-xs text-app-text-primary placeholder:text-app-text-muted outline-none hover:border-app-border focus:border-app-accent focus:bg-app-surface"
+              />
               {isTagInputFocused && tagSuggestions.length > 0 && (
                 <div
                   role="listbox"
