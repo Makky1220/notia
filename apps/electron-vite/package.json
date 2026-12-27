@@ -2,6 +2,7 @@
   "name": "@notia/desktop",
   "version": "0.1.0",
   "private": true,
+  "homepage": "https://github.com/Makky1220/notia",
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
