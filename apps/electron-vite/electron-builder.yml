@@ -29,6 +29,7 @@ nsis:
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
 mac:
+  target: dmg
   icon: build/notia.icon
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
@@ -39,11 +40,11 @@ mac:
 dmg:
   artifactName: ${productName}-${version}.${ext}
 linux:
-  icon: build/icon.png
   target:
     - AppImage
     - snap
     - deb
+  executableName: notia
   maintainer: electronjs.org
   category: Utility
 appImage:
