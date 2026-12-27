@@ -21,7 +21,8 @@
  *   are all trashed and which has no `.gitkeep` yields no folder row, so a
  *   deleted folder stays hidden until the user re-creates it.
  * - Tags are deduplicated case-insensitively as `tag:<lowercased name>` while
- *   the first-seen spelling is kept as `tags.name`.
+ *   the first-seen spelling is kept as `tags.name`. The registry is pruned to
+ *   the tags actually carried by notes; unused entries are removed.
  * - Running twice over an unchanged vault yields the same counts and no
  *   duplicate rows.
  */
@@ -38,6 +39,7 @@ import {
   titleFromFileName,
   writeVaultFile,
 } from './vault-store';
+import { pruneTagRegistry } from './tag-meta';
 
 export interface VaultIndexSummary {
   /** Indexed note rows, including trashed ones (`deleted_at != null`). */
@@ -126,6 +128,8 @@ export async function rebuildVaultIndex(
   const gitkeepDirs = await collectGitkeepDirs(vaultRoot);
 
   db.exec('BEGIN');
+  const usedTagIds = new Set<string>();
+  let summary: VaultIndexSummary;
   try {
     db.exec('DELETE FROM note_tags');
     db.exec('DELETE FROM tags');
@@ -168,6 +172,7 @@ export async function rebuildVaultIndex(
 
       for (const name of note.tags) {
         const tagId = `${TAG_PREFIX}${name.toLowerCase()}`;
+        usedTagIds.add(tagId);
         tags += Number(
           insertTag.run(tagId, name, note.updatedAt, note.updatedAt).changes,
         );
@@ -184,11 +189,13 @@ export async function rebuildVaultIndex(
     }
 
     db.exec('COMMIT');
-    return { notes, folders, tags, noteTags, skipped, backfilledIds };
+    summary = { notes, folders, tags, noteTags, skipped, backfilledIds };
   } catch (error) {
     db.exec('ROLLBACK');
     throw error;
   }
+  await pruneTagRegistry(vaultRoot, usedTagIds);
+  return summary;
 }
 
 /** Trimmed, non-empty tag names from a frontmatter `tags` value. */

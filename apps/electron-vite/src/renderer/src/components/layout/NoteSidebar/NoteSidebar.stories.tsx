@@ -79,7 +79,6 @@ const baseArgs = {
   isUntaggedView: false,
   onShowUntagged: fn(),
   onToggleTag: fn(),
-  onCreateTag: fn(),
   onRenameTag: fn(),
   onDeleteTag: fn(),
   onSetTagColor: fn(),

@@ -811,21 +811,6 @@ function App() {
     setTagFilterMode(mode);
   }, []);
 
-  const handleCreateTag = useCallback(
-    async (name: string) => {
-      const trimmed = name.trim();
-      if (!trimmed) return;
-      try {
-        await window.api.createTag(trimmed);
-      } catch {
-        flashStatus('Failed to create tag');
-        return;
-      }
-      await refreshTags();
-    },
-    [flashStatus, refreshTags],
-  );
-
   const handleRenameTag = useCallback(
     async (id: string, name: string) => {
       const trimmed = name.trim();
@@ -1290,7 +1275,6 @@ function App() {
         isUntaggedView={isUntaggedView}
         onShowUntagged={handleShowUntagged}
         onToggleTag={handleToggleTag}
-        onCreateTag={handleCreateTag}
         onRenameTag={handleRenameTag}
         onDeleteTag={handleDeleteTag}
         onSetTagColor={handleSetTagColor}

@@ -884,7 +884,7 @@ describe('createTag', () => {
     expect(tagIds()).toEqual(['tag:work']);
   });
 
-  it('drops an index-only tag on rebuild while an attached tag survives', async () => {
+  it('prunes an unattached tag when another note is tagged', async () => {
     const attached = await createTag(db, root, 'kept');
     await createTag(db, root, 'solo');
     expect(tagRow('tag:kept')).toBeDefined();
@@ -892,8 +892,12 @@ describe('createTag', () => {
 
     const note = await createNote(db, root, { title: 'n' });
     await setNoteTags(db, root, note.id, [attached.id]);
-    // An unrelated setNoteTags leaves the unattached index-only row alone.
-    expect(tagRow('tag:solo')).toBeDefined();
+    // Only tags carried by a note survive a tag edit.
+    expect(tagRow('tag:kept')).toBeDefined();
+    expect(tagRow('tag:solo')).toBeUndefined();
+    expect((await readTagRegistry(root)).tags.map((tag) => tag.id)).toEqual([
+      'tag:kept',
+    ]);
 
     db.exec(
       'DELETE FROM note_tags; DELETE FROM tags; DELETE FROM notes; DELETE FROM folders;',
@@ -902,6 +906,9 @@ describe('createTag', () => {
 
     expect(tagRow('tag:kept')).toBeDefined();
     expect(tagRow('tag:solo')).toBeUndefined();
+    expect((await readTagRegistry(root)).tags.map((tag) => tag.id)).toEqual([
+      'tag:kept',
+    ]);
   });
 
   it('rejects an empty name', async () => {
@@ -987,7 +994,7 @@ describe('deleteTag', () => {
 });
 
 describe('tag registry integration', () => {
-  it('persists a created tag so a rebuild cannot drop it', async () => {
+  it('prunes an unused created tag from the registry on rebuild', async () => {
     await createTag(db, root, 'Solo');
     expect((await readTagRegistry(root)).tags).toEqual([
       { id: 'tag:solo', name: 'Solo', color: null },
@@ -998,11 +1005,10 @@ describe('tag registry integration', () => {
     );
     await rebuildVaultIndex(db, root);
 
-    // The DB index no longer knows the tag, but the registry still does.
+    // No note carries it any more, so both the index row and registry entry
+    // are gone.
     expect(tagRow('tag:solo')).toBeUndefined();
-    expect((await readTagRegistry(root)).tags.map((tag) => tag.id)).toEqual([
-      'tag:solo',
-    ]);
+    expect((await readTagRegistry(root)).tags).toEqual([]);
   });
 
   it('registers tags assigned to a note', async () => {
@@ -1014,11 +1020,39 @@ describe('tag registry integration', () => {
       'tag:beta',
     ]);
 
-    // Removing the last link keeps the registry entry (0-note tag).
+    // Removing the last link deletes the now-unused tag everywhere.
     await setNoteTags(db, root, note.id, []);
+    expect((await readTagRegistry(root)).tags).toEqual([]);
+    expect(tagIds()).toEqual([]);
+  });
+
+  it('keeps tags still used elsewhere and prunes only the orphaned one', async () => {
+    const a = await createNote(db, root, { title: 'a' });
+    const b = await createNote(db, root, { title: 'b' });
+    await setNoteTags(db, root, a.id, ['shared', 'solo']);
+    await setNoteTags(db, root, b.id, ['shared']);
+    await setTagColorInRegistry(root, 'tag:shared', 'shared', 'blue');
+
+    await setNoteTags(db, root, a.id, []);
+
+    expect(tagIds()).toEqual(['tag:shared']);
+    expect((await readTagRegistry(root)).tags).toEqual([
+      { id: 'tag:shared', name: 'shared', color: 'blue' },
+    ]);
+  });
+
+  it('prunes a tag whose last note is purged from trash', async () => {
+    const gone = await createNote(db, root, { title: 'gone' });
+    const kept = await createNote(db, root, { title: 'kept' });
+    await setNoteTags(db, root, gone.id, ['orphan', 'shared']);
+    await setNoteTags(db, root, kept.id, ['shared']);
+
+    await deleteNote(db, root, gone.id);
+    await purgeNote(db, root, gone.id);
+
+    expect(tagIds()).toEqual(['tag:shared']);
     expect((await readTagRegistry(root)).tags.map((tag) => tag.id)).toEqual([
-      'tag:alpha',
-      'tag:beta',
+      'tag:shared',
     ]);
   });
 

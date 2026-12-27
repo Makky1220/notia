@@ -12,11 +12,11 @@
  *   Parsing never throws; invalid entries are dropped.
  * - Writes are atomic (temp file + rename) and serialized per vault root, so
  *   two rapid colour/reorder calls cannot interleave.
- * - Registry entries are never pruned implicitly. A tag deleted in the app
- *   removes its entry explicitly; a tag that disappears externally stays as a
- *   0-note entry so its colour survives if the tag comes back.
+ * - Tags without any note are removed from both the index and the registry;
+ *   a tag that disappears externally has its registry entry pruned on rebuild.
  * - `mergeTagSummaries` returns registry order first, then DB-only tags sorted
- *   by name. The DB spelling wins for tags that still exist.
+ *   by name. The DB spelling wins for tags that still exist; registry entries
+ *   without a matching DB tag are ignored.
  */
 
 import * as fs from 'node:fs/promises';
@@ -127,7 +127,7 @@ export function updateTagRegistry(
 /**
  * Register tags by id. Existing entries keep their name, colour and position;
  * new ids are appended in the order given. Used by create/assign so a tag
- * stays listed after it loses its last note.
+ * keeps its presentation metadata while it is attached to at least one note.
  */
 export function registerTags(
   root: string,
@@ -188,7 +188,7 @@ export function renameTagInRegistry(
   });
 }
 
-/** Remove a tag's registry entry (used by explicit delete). */
+/** Remove a tag's registry entry (used by explicit delete and pruning). */
 export function removeTagFromRegistry(
   root: string,
   id: string,
@@ -196,6 +196,18 @@ export function removeTagFromRegistry(
   return updateTagRegistry(root, (registry) => ({
     version: TAG_REGISTRY_VERSION,
     tags: registry.tags.filter((tag) => tag.id !== id),
+  }));
+}
+
+/** Drop registry entries whose ids are no longer carried by any note. */
+export function pruneTagRegistry(
+  root: string,
+  keepIds: Iterable<string>,
+): Promise<TagRegistryFile> {
+  const keep = new Set(keepIds);
+  return updateTagRegistry(root, (registry) => ({
+    version: TAG_REGISTRY_VERSION,
+    tags: registry.tags.filter((tag) => keep.has(tag.id)),
   }));
 }
 
@@ -252,7 +264,8 @@ function compareTagNames(a: { name: string }, b: { name: string }): number {
 
 /**
  * Merge DB tags (with counts) and registry entries into the sidebar model.
- * Registry order is preserved; DB-only tags follow sorted by name.
+ * Registry order is preserved; DB-only tags follow sorted by name. Registry
+ * entries with no matching DB row are unused and omitted.
  */
 export function mergeTagSummaries(
   dbTags: readonly TagWithCounts[],
@@ -264,14 +277,15 @@ export function mergeTagSummaries(
 
   for (const entry of registry.tags) {
     const dbTag = dbById.get(entry.id);
+    if (dbTag === undefined) continue;
     seen.add(entry.id);
     result.push({
       id: entry.id,
-      name: dbTag?.name ?? entry.name,
-      createdAt: dbTag?.createdAt ?? 0,
-      updatedAt: dbTag?.updatedAt ?? 0,
-      noteCount: dbTag?.noteCount ?? 0,
-      lastUsedAt: dbTag?.lastUsedAt ?? null,
+      name: dbTag.name,
+      createdAt: dbTag.createdAt,
+      updatedAt: dbTag.updatedAt,
+      noteCount: dbTag.noteCount,
+      lastUsedAt: dbTag.lastUsedAt,
       color: entry.color,
       order: result.length,
     });

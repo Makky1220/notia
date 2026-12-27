@@ -44,6 +44,7 @@ import {
 import { DEFAULT_TRASH_RETENTION_DAYS } from '../db/settings-model';
 import type { FrontmatterData } from './frontmatter';
 import {
+  pruneTagRegistry,
   readTagRegistry,
   registerTags,
   removeTagFromRegistry,
@@ -339,6 +340,7 @@ export async function purgeNote(
   if (row.rel_path !== null) await deleteVaultFile(root, row.rel_path);
   db.prepare('DELETE FROM note_tags WHERE note_id = ?').run(id);
   db.prepare('DELETE FROM notes WHERE id = ?').run(id);
+  await pruneUnusedTags(db, root);
   return true;
 }
 
@@ -778,10 +780,7 @@ function replaceTagName(
 /**
  * Rebuild one note's `note_tags` links in a transaction: drop its old rows,
  * upsert the `tags` rows for `links` and insert a fresh `note_tags` row per
- * link. Tags that this note used to carry and that now have no links anywhere
- * are removed (their name is gone from every frontmatter). A tag that merely
- * lost this note but is still linked elsewhere survives; an index-only
- * `createTag` row is left for `rebuildVaultIndex` to prune (see `createTag`).
+ * link. Tags with no remaining links are pruned by `pruneUnusedTags`.
  */
 function rebuildNoteTagLinks(
   db: DatabaseSync,
@@ -835,6 +834,25 @@ function rebuildNoteTagLinks(
 }
 
 /**
+ * Delete tags that no note carries from both the DB index and the registry.
+ * Runs after operations that can orphan a tag (tag edits, purge) so unused
+ * tags do not linger in the tag panel or `.notia/tags.json`.
+ */
+async function pruneUnusedTags(db: DatabaseSync, root: string): Promise<void> {
+  db.exec(
+    `DELETE FROM tags
+     WHERE id NOT IN (SELECT DISTINCT tag_id FROM note_tags)`,
+  );
+  const used = db
+    .prepare('SELECT DISTINCT tag_id AS id FROM note_tags')
+    .all() as unknown as { id: string }[];
+  await pruneTagRegistry(
+    root,
+    used.map((row) => row.id),
+  );
+}
+
+/**
  * Replace a note's tag set. The canonical names (reusing an existing tag row's
  * spelling, otherwise the decoded input) are written into the note's
  * frontmatter `tags` array; then the note's `note_tags` links are rebuilt.
@@ -855,12 +873,6 @@ export async function setNoteTags(
 
   const registry = await readTagRegistry(root);
   const registryById = new Map(registry.tags.map((tag) => [tag.id, tag]));
-  // Tags that were on the note before this edit stay registered even when the
-  // edit removes the last note that carried them (0-note tags stay listed).
-  const previous = getNoteTags(db, noteId).map((tag) => ({
-    id: tag.id,
-    name: tag.name,
-  }));
   const links = dedupeTagNames(
     tagIds.map(normalizeTagName).filter((name) => name !== ''),
   ).map((name) => {
@@ -880,9 +892,8 @@ export async function setNoteTags(
     read.body,
   );
   rebuildNoteTagLinks(db, noteId, links, timestamp);
-  // Keep registry entries so tags stay listed after their last note is
-  // untagged and can carry colours/order across vault rebuilds.
-  await registerTags(root, [...previous, ...links]);
+  await registerTags(root, links);
+  await pruneUnusedTags(db, root);
 
   return getNoteTags(db, noteId);
 }
@@ -891,9 +902,9 @@ export async function setNoteTags(
  * Create a tag, or return the existing one with the same
  * `tag:<lowercased name>` id (never a duplicate).
  *
- * The tag is also written to `.notia/tags.json`, so a tag with no attached
- * note survives the next `rebuildVaultIndex` (which only re-derives tags that
- * notes actually carry).
+ * The tag is also written to `.notia/tags.json` so it keeps its presentation
+ * metadata while attached; `rebuildVaultIndex` and `setNoteTags` prune tags
+ * that no note carries.
  */
 export async function createTag(
   db: DatabaseSync,

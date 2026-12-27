@@ -87,7 +87,6 @@ interface Props {
   isUntaggedView: boolean;
   onShowUntagged: () => void;
   onToggleTag: (id: string) => void;
-  onCreateTag: (name: string) => void;
   onRenameTag: (id: string, name: string) => void;
   onDeleteTag: (id: string) => void;
   onSetTagColor: (id: string, name: string, color: TagColor | null) => void;
@@ -144,7 +143,6 @@ export const NoteSidebar = ({
   isUntaggedView,
   onShowUntagged,
   onToggleTag,
-  onCreateTag,
   onRenameTag,
   onDeleteTag,
   onSetTagColor,
@@ -491,7 +489,6 @@ export const NoteSidebar = ({
                     untaggedCount={untaggedCount}
                     isUntaggedView={isUntaggedView}
                     onToggleTag={onToggleTag}
-                    onCreateTag={onCreateTag}
                     onRenameTag={onRenameTag}
                     onDeleteTag={onDeleteTag}
                     onSetTagColor={onSetTagColor}
