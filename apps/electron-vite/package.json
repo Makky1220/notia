@@ -30,6 +30,7 @@
     "@replit/codemirror-vim": "^6.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "conf": "^16.0.0",
+    "electron-updater": "^6.3.3",
     "gemoji": "^8.1.0",
     "katex": "^0.19.0",
     "lucide-react": "^1.25.0",

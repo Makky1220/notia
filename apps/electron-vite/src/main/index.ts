@@ -32,6 +32,7 @@ import {
   FALLBACK_BACKGROUND,
 } from './window-backdrop';
 import { normalizeWindowSize } from './window-size';
+import { configureUpdater } from './updater';
 
 // The application identity (and its userData directory) must be configured
 // before any module asks Electron for the userData path.
@@ -639,6 +640,10 @@ void app.whenReady().then(async () => {
   // IPC handlers are registered once for the app lifetime; window re-creation
   // (e.g. macOS dock activate) must not register them a second time.
   registerIpcHandlers();
+
+  // Auto-updater (GitHub Releases). Checks on startup and exposes manual check
+  // to the renderer via IPC.
+  configureUpdater();
 
   createWindow();
 

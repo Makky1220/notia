@@ -10,6 +10,9 @@ const meta = {
   parameters: {
     layout: 'fullscreen',
   },
+  args: {
+    locale: 'en',
+  },
 } satisfies Meta<typeof Header>;
 
 export default meta;
