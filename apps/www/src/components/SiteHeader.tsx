@@ -98,7 +98,7 @@ export function SiteHeader({ lang, t, onLangChange }: Props) {
               aria-expanded={isLangMenuOpen}
               aria-haspopup="true"
               aria-label={LANG_LABELS[lang]}
-              className="h-9 w-9 items-center justify-center rounded-md text-app-text-muted transition-colors hover:bg-app-surface hover:text-app-text-primary"
+              className="h-8 w-8 items-center justify-center rounded-lg text-app-text-muted transition-colors hover:bg-app-surface hover:text-app-text-primary"
             >
               <Globe className="h-5 w-5" />
             </button>
