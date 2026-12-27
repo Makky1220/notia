@@ -6,6 +6,7 @@ import { type FontSettings } from '#renderer/lib/fonts';
 import { createTranslator } from '#renderer/lib/i18n';
 import { getDictionary } from '#renderer/locales';
 import { type Locale } from '#shared/locale';
+import type { UpdateStatus } from '#shared/update-status';
 import {
   BUILTIN_THEMES,
   type BuiltinTheme,
@@ -48,6 +49,14 @@ interface Props {
   /** Whether system git is available (auto-commit enabled). */
   gitEnabled: boolean;
   onChooseVault: () => void;
+  /** 現在のアプリバージョン。 */
+  currentVersion: string;
+  /** アップデート状態（null のときは未チェック）。 */
+  updateStatus: UpdateStatus | null;
+  /** アップデートチェック中か。 */
+  isCheckingForUpdates: boolean;
+  onCheckForUpdates: () => void;
+  onInstallUpdate: () => void;
   /** 別ウィンドウ（スタンドアロン）モード。true のときバックドロップを省略し
    *  モーダルカードをウィンドウいっぱいに広げる。 */
   standalone?: boolean;
@@ -87,6 +96,11 @@ export const SettingsModal = ({
   vaultPath,
   gitEnabled,
   onChooseVault,
+  currentVersion,
+  updateStatus,
+  isCheckingForUpdates,
+  onCheckForUpdates,
+  onInstallUpdate,
   standalone = false,
 }: Props) => {
   const { t } = createTranslator(locale, getDictionary(locale));
@@ -202,6 +216,73 @@ export const SettingsModal = ({
                     {t('settings.vault.gitNotFound')}
                   </div>
                 )}
+                <div className="mb-3 rounded-md border border-app-border-strong bg-app-surface p-3">
+                  <div className="flex items-center justify-between gap-3 mb-1">
+                    <span className="text-sm font-medium text-app-text-primary">
+                      {t('settings.updates.label')}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 items-end">
+                    <div className="min-w-0">
+                      <p className="text-xs text-app-text-muted">
+                        {t('settings.updates.currentVersion')}
+                      </p>
+                      <p className="text-sm text-app-text-primary font-mono">
+                        {currentVersion}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {isCheckingForUpdates ? (
+                        <span className="text-xs text-app-text-muted">
+                          {t('settings.updates.checking')}
+                        </span>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={onCheckForUpdates}
+                          disabled={isCheckingForUpdates}
+                        >
+                          {t('settings.updates.checkButton')}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  {updateStatus && (
+                    <div
+                      className={`mt-2 rounded-md border px-3 py-2 text-xs ${
+                        updateStatus.state === 'available'
+                          ? 'border-app-accent bg-app-selection text-app-text-primary'
+                          : updateStatus.state === 'error'
+                            ? 'border-red-500/30 bg-red-500/10 text-red-500'
+                            : 'border-app-border-strong bg-app-surface text-app-text-secondary'
+                      }`}
+                    >
+                      {updateStatus.state === 'available'
+                        ? t('settings.updates.available', {
+                            version: String(updateStatus.version ?? ''),
+                          })
+                        : updateStatus.state === 'not-available'
+                          ? t('settings.updates.notAvailable')
+                          : updateStatus.state === 'downloaded'
+                            ? t('settings.updates.downloaded')
+                            : updateStatus.state === 'error'
+                              ? t('settings.updates.error', {
+                                  error: String(updateStatus.error ?? ''),
+                                })
+                              : t('settings.updates.checking')}
+                    </div>
+                  )}
+                  {updateStatus?.state === 'downloaded' && (
+                    <Button
+                      size="sm"
+                      onClick={onInstallUpdate}
+                      className="mt-2 w-full"
+                    >
+                      {t('settings.updates.installButton')}
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
 

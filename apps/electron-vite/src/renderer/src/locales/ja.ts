@@ -48,6 +48,13 @@ export const ja = {
       confirmDeleteNote: 'このノートを完全に削除しますか？',
       confirmDeleteAllTrash: 'ゴミ箱内のすべてのノートを完全に削除しますか？',
     },
+    update: {
+      available: 'バージョン {{version}} が利用可能です',
+      checkError: 'アップデートチェックに失敗しました: {{error}}',
+      availableShort: 'アップデートがあります',
+      checkAriaLabel: 'アップデートを確認',
+      installAriaLabel: 'インストールして再起動',
+    },
   },
   git: {
     title: 'Git',
@@ -119,6 +126,17 @@ export const ja = {
     },
     keybindings: {
       label: 'キーバインド',
+    },
+    updates: {
+      label: 'アップデート',
+      currentVersion: '現在のバージョン',
+      checkButton: 'アップデートを確認',
+      installButton: 'インストールして再起動',
+      checking: 'チェック中…',
+      available: 'バージョン {{version}} が利用可能です',
+      notAvailable: 'アップデートはありません',
+      downloaded: 'ダウンロード済み。再起動して適用してください。',
+      error: 'エラー: {{error}}',
     },
   },
   dialog: {

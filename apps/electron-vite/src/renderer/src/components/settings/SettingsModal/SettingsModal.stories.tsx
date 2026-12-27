@@ -21,6 +21,11 @@ const meta = {
     vimMode: false,
     onChangeVimMode: fn(),
     platform: 'darwin',
+    currentVersion: '0.0.0',
+    updateStatus: null,
+    isCheckingForUpdates: false,
+    onCheckForUpdates: fn(),
+    onInstallUpdate: fn(),
   },
 } satisfies Meta<typeof SettingsModal>;
 

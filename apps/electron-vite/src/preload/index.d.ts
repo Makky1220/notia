@@ -7,6 +7,7 @@ import type {
 import type { GraphSettings } from '#shared/graph-settings';
 import type { Locale } from '#shared/locale';
 import type { TagColor, TagFilterMode, TagSummary } from '#shared/tag-meta';
+import type { UpdateStatus } from '#shared/update-status';
 
 export type { TagColor, TagFilterMode, TagSummary } from '#shared/tag-meta';
 
@@ -274,6 +275,11 @@ declare global {
       getPathForFile: (file: File) => string;
       resizeWindow: (width: number, height: number) => Promise<void>;
       openSettingsWindow: () => Promise<void>;
+      // updates (auto-updater via GitHub Releases)
+      getAppVersion: () => Promise<string>;
+      checkForUpdates: () => Promise<UpdateStatus>;
+      installUpdate: () => Promise<{ ok: boolean; error?: string }>;
+      onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void;
       // git (vault change management)
       gitStatus: () => Promise<GitFileStatus[]>;
       gitLog: (limit?: number) => Promise<GitCommit[]>;

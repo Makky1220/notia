@@ -32,6 +32,7 @@ import { getOsThemeId, observeOsTheme, type OsThemeId } from './lib/os-theme';
 import { resolveEffectiveThemeId, isBuiltinTheme } from './lib/builtin-themes';
 import { type GraphSettings } from '#shared/graph-settings';
 import type { Locale } from '#shared/locale';
+import type { UpdateStatus } from '#shared/update-status';
 
 // モジュール読み込み直前にOSデフォルトテーマを適用し、
 // レンダリング前のコンテンツのちらつき（FOUC）を防ぐ。
@@ -55,6 +56,9 @@ export function SettingsWindow() {
   const [state, setState] = useState<SettingsState | null>(null);
   const settingsRef = useRef<SettingsState | null>(null);
   const [osThemeId, setOsThemeId] = useState<OsThemeId>(getOsThemeId());
+  const [currentVersion, setCurrentVersion] = useState<string>('');
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
+  const [isCheckingForUpdates, setIsCheckingForUpdates] = useState(false);
 
   // OSの外観モード変更を追跡し、実効テーマを再計算する。
   useEffect(() => {
@@ -83,6 +87,11 @@ export function SettingsWindow() {
     };
     settingsRef.current = next;
     setState(next);
+    try {
+      setCurrentVersion(await window.api.getAppVersion());
+    } catch {
+      // バージョン取得に失敗しても設定ウィンドウは開く
+    }
   }, []);
 
   useEffect(() => {
@@ -110,6 +119,36 @@ export function SettingsWindow() {
       setState(merged as SettingsState);
     });
     return () => unsub?.();
+  }, []);
+
+  // アップデート状態をリアルタイムで反映する。
+  useEffect(() => {
+    const off = window.api.onUpdateStatus((status) => {
+      setUpdateStatus(status);
+      setIsCheckingForUpdates(status.state === 'checking');
+    });
+    return () => off();
+  }, []);
+
+  const handleCheckForUpdates = useCallback(async () => {
+    setIsCheckingForUpdates(true);
+    try {
+      const status = await window.api.checkForUpdates();
+      setUpdateStatus(status);
+    } catch {
+      // エラーは checkForUpdates / onUpdateStatus 側でハンドル済み
+    } finally {
+      setIsCheckingForUpdates(false);
+    }
+  }, []);
+
+  const handleInstallUpdate = useCallback(async () => {
+    try {
+      await window.api.installUpdate();
+      // quitAndInstall は戻らないはず
+    } catch {
+      // 失敗しても UI は変えない
+    }
   }, []);
 
   if (!state) return null;
@@ -176,6 +215,11 @@ export function SettingsWindow() {
           );
         }
       }}
+      currentVersion={currentVersion}
+      updateStatus={updateStatus}
+      isCheckingForUpdates={isCheckingForUpdates}
+      onCheckForUpdates={handleCheckForUpdates}
+      onInstallUpdate={handleInstallUpdate}
     />
   );
 }

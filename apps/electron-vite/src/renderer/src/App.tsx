@@ -37,6 +37,7 @@ import {
   type TreeItem,
 } from '#preload/index.d';
 import type { TagColor, TagFilterMode } from '#shared/tag-meta';
+import type { UpdateStatus } from '#shared/update-status';
 import { GitView } from './components/git';
 import type { Locale } from '#shared/locale';
 import { resolveKeymap } from '#shared/keymap';
@@ -257,6 +258,7 @@ function App() {
   const [saveRequest, setSaveRequest] = useState(0);
   const [titleFocusRequest, setTitleFocusRequest] = useState(0);
   const [actionStatus, setActionStatus] = useState<string | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const actionStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
@@ -538,6 +540,35 @@ function App() {
     await refreshTrashedNotes().catch(() => {});
   }, [refreshTree, refreshTags, refreshTrashedNotes]);
 
+  const handleCheckForUpdates = useCallback(async () => {
+    try {
+      const status = await window.api.checkForUpdates();
+      setUpdateStatus(status);
+      if (status.state === 'available') {
+        flashStatus(
+          t('app.update.available', { version: String(status.version ?? '') }),
+        );
+      } else if (status.state === 'error') {
+        flashStatus(
+          t('app.update.checkError', { error: String(status.error ?? '') }),
+        );
+      }
+    } catch {
+      // エラーは checkForUpdates / onUpdateStatus 側でハンドル済み
+    }
+  }, [flashStatus, t]);
+
+  const handleInstallUpdate = useCallback(async () => {
+    try {
+      const result = await window.api.installUpdate();
+      if (!result.ok) {
+        flashStatus(result.error ?? 'Failed to install update');
+      }
+    } catch {
+      flashStatus('Failed to install update');
+    }
+  }, [flashStatus]);
+
   useEffect(() => {
     let cancelled = false;
     void bootstrap()
@@ -581,6 +612,14 @@ function App() {
       }, 0);
     });
     return () => unsub?.();
+  }, []);
+
+  // アップデート状態をリアルタイムで反映する。
+  useEffect(() => {
+    const off = window.api.onUpdateStatus((status) => {
+      setUpdateStatus(status);
+    });
+    return () => off();
   }, []);
 
   const openNote = useCallback(
@@ -1420,6 +1459,10 @@ function App() {
           onToggleMainView={() =>
             setMainView((v) => (v === 'graph' ? 'note' : 'graph'))
           }
+          updateState={updateStatus?.state ?? undefined}
+          locale={locale}
+          onCheckForUpdates={handleCheckForUpdates}
+          onInstallUpdate={handleInstallUpdate}
         />
         <div className="min-h-0 flex-1">
           {mainView === 'graph' ? (

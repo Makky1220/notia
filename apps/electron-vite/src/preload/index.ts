@@ -5,6 +5,7 @@ import type {
   AttachImageResult,
   PickImagesResult,
 } from '#shared/image';
+import type { UpdateStatus } from '#shared/update-status';
 
 // Custom APIs for renderer
 const api = {
@@ -73,6 +74,23 @@ const api = {
     ipcRenderer.invoke('resize-window', width, height),
 
   openSettingsWindow: () => ipcRenderer.invoke('open-settings-window'),
+
+  // ---- updates (auto-updater via GitHub Releases) ----
+  getAppVersion: () => ipcRenderer.invoke('app:getVersion') as Promise<string>,
+  checkForUpdates: () =>
+    ipcRenderer.invoke('updater:check') as Promise<UpdateStatus>,
+  installUpdate: () =>
+    ipcRenderer.invoke('updater:install') as Promise<{
+      ok: boolean;
+      error?: string;
+    }>,
+  onUpdateStatus: (callback: (status: UpdateStatus) => void) => {
+    const listener = (_event: unknown, status: UpdateStatus) => {
+      callback(status);
+    };
+    ipcRenderer.on('update:status', listener);
+    return () => ipcRenderer.removeListener('update:status', listener);
+  },
 
   // ---- git (vault change management) ----
   gitStatus: () => ipcRenderer.invoke('git:status'),

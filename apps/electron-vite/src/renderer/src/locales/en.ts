@@ -47,6 +47,13 @@ export const en = {
       confirmDeleteNote: 'Delete this note permanently?',
       confirmDeleteAllTrash: 'Permanently delete all trashed notes?',
     },
+    update: {
+      available: 'Version {{version}} is available',
+      checkError: 'Update check failed: {{error}}',
+      availableShort: 'Update available',
+      checkAriaLabel: 'Check for updates',
+      installAriaLabel: 'Install and restart',
+    },
   },
   git: {
     title: 'Git',
@@ -118,6 +125,17 @@ export const en = {
     },
     keybindings: {
       label: 'Keybindings',
+    },
+    updates: {
+      label: 'Updates',
+      currentVersion: 'Current version',
+      checkButton: 'Check for updates',
+      installButton: 'Install and restart',
+      checking: 'Checking for updates…',
+      available: 'Version {{version}} is available',
+      notAvailable: 'No updates available',
+      downloaded: 'Downloaded. Restart to apply.',
+      error: 'Error: {{error}}',
     },
   },
   dialog: {
