@@ -22,6 +22,7 @@ import {
   summarizeDbTags,
 } from './vault/tag-meta';
 import * as vault from './vault/vault-repository';
+import * as git from './vault/git';
 import { enqueueVaultMutation } from './vault/vault-mutation-queue';
 import { createVaultService } from './vault/vault-service';
 import { importMarkdownIntoVault } from './vault/vault-import';
@@ -362,6 +363,62 @@ function registerIpcHandlers(): void {
       gitEnabled: vaultService.isGitEnabled(),
     };
   });
+
+  // ---- git (vault change management) ----
+  ipcMain.handle('git:status', async () => {
+    const root = vaultService.getRoot();
+    if (!root) return [];
+    return git.getStatus(root);
+  });
+
+  ipcMain.handle('git:log', async (_: unknown, limit?: number) => {
+    const root = vaultService.getRoot();
+    if (!root) return [];
+    // Clamp renderer-supplied limit to a sane positive range before passing to git.
+    const safeLimit =
+      typeof limit === 'number' && Number.isFinite(limit) && limit > 0
+        ? Math.min(limit, 1000)
+        : 50;
+    return git.getLog(root, safeLimit);
+  });
+
+  ipcMain.handle(
+    'git:diff',
+    async (_: unknown, path?: string, cached = false) => {
+      const root = vaultService.getRoot();
+      if (!root) return '';
+      if (path && !git.isPathInVault(root, path)) {
+        throw new Error(`path is outside vault root: ${path}`);
+      }
+      return git.getDiff(root, path, cached);
+    },
+  );
+
+  ipcMain.handle(
+    'git:commit',
+    async (_: unknown, message: string): Promise<git.GitCommitResult> => {
+      const root = vaultService.getRoot();
+      if (!root) return { committed: false };
+      return git.commit(root, message);
+    },
+  );
+
+  function gitPathOp(
+    op: (root: string, path: string) => Promise<void>,
+  ): (_: unknown, path: string) => Promise<void> {
+    return async (_, path) => {
+      const root = vaultService.getRoot();
+      if (!root) return;
+      if (!git.isPathInVault(root, path)) {
+        throw new Error(`path is outside vault root: ${path}`);
+      }
+      await op(root, path);
+    };
+  }
+
+  ipcMain.handle('git:stage', gitPathOp(git.stageFile));
+  ipcMain.handle('git:unstage', gitPathOp(git.unstageFile));
+  ipcMain.handle('git:discard', gitPathOp(git.discardFile));
 
   ipcMain.handle('vault:choose', async () => {
     const win = BrowserWindow.getAllWindows()[0];

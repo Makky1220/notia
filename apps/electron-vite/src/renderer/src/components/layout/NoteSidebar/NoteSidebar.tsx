@@ -8,6 +8,7 @@ import {
   FolderPlus,
   Tag as TagIcon,
   Trash2,
+  GitBranch,
   X,
   FolderOpen,
   FileText,
@@ -53,8 +54,8 @@ interface Props {
   onWidthChange: (width: number) => void;
   /** Reset width to the default (double-click on the resize handle). */
   onWidthReset: () => void;
-  sidebarTab: 'file' | 'calendar' | 'trash';
-  onSidebarTabChange: (tab: 'file' | 'calendar' | 'trash') => void;
+  sidebarTab: 'file' | 'calendar' | 'trash' | 'git';
+  onSidebarTabChange: (tab: 'file' | 'calendar' | 'trash' | 'git') => void;
   tree: TreeItem[];
   selectedNote: NoteMeta | null;
   onSelectNote: (note: TreeItem) => void;
@@ -67,6 +68,8 @@ interface Props {
   onOpenSettings: () => void;
   onImportMarkdown: () => void;
   onExportMarkdown: () => void;
+  /** Whether git is available for the current vault. Controls git tab visibility. */
+  gitEnabled?: boolean;
   statusMessage: string | null;
   expandedFolders: Set<string>;
   onToggleFolder: (id: string) => void;
@@ -120,6 +123,7 @@ export const NoteSidebar = ({
   onOpenSettings,
   onImportMarkdown,
   onExportMarkdown,
+  gitEnabled = false,
   statusMessage,
   expandedFolders,
   onToggleFolder,
@@ -268,6 +272,22 @@ export const NoteSidebar = ({
             >
               <Trash2 size={14} />
             </Button>
+            {gitEnabled && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onSidebarTabChange('git')}
+                className={`rounded-none ${
+                  sidebarTab === 'git'
+                    ? 'text-app-accent border-b-2 border-app-accent'
+                    : ''
+                }`}
+                title="Git"
+                aria-label="Git"
+              >
+                <GitBranch size={14} />
+              </Button>
+            )}
           </div>
         </div>
 
