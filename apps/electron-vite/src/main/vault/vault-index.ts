@@ -41,6 +41,7 @@ import {
   titleFromFileName,
   writeVaultFile,
 } from './vault-store';
+import { enqueueVaultMutation } from './vault-mutation-queue';
 
 export interface VaultIndexSummary {
   /** Indexed note rows, including trashed ones (`deleted_at != null`). */
@@ -73,7 +74,16 @@ const TAG_PREFIX = 'tag:';
  * Full rescan of `vaultRoot` into the derived SQLite tables. All writes run
  * in one transaction; any failure rolls back and rethrows.
  */
-export async function rebuildVaultIndex(
+export function rebuildVaultIndex(
+  db: DatabaseSync,
+  vaultRoot: string,
+): Promise<VaultIndexSummary> {
+  return enqueueVaultMutation(vaultRoot, () =>
+    rebuildVaultIndexNow(db, vaultRoot),
+  );
+}
+
+async function rebuildVaultIndexNow(
   db: DatabaseSync,
   vaultRoot: string,
 ): Promise<VaultIndexSummary> {

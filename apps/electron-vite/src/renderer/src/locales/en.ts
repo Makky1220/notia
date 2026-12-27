@@ -41,6 +41,7 @@ export const en = {
       failedToReorderTags: 'Failed to reorder tags',
       failedToDeleteTag: 'Failed to delete tag',
       failedToUpdateNoteTags: 'Failed to update tags',
+      tagAlreadyAdded: 'Already added',
       noActiveNoteToSave: 'No active note to save',
       failedToExecuteCommand: 'Failed to execute command',
       confirmDeleteNote: 'Delete this note permanently?',

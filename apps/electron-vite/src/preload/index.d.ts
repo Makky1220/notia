@@ -46,6 +46,11 @@ export interface Tag {
   updatedAt: number;
 }
 
+export interface AddTagToNoteResult {
+  tags: Tag[];
+  added: boolean;
+}
+
 type TreeItemBase = { id: string; name: string };
 export type TreeItem =
   | (TreeItemBase & {
@@ -200,7 +205,8 @@ declare global {
       deleteFolder: (id: string) => Promise<string[]>;
       listTags: () => Promise<TagSummary[]>;
       createTag: (name: string) => Promise<Tag>;
-      addNoteTag: (noteId: string, name: string) => Promise<Tag[]>;
+      addNoteTag: (noteId: string, name: string) => Promise<AddTagToNoteResult>;
+      removeNoteTag: (noteId: string, tagId: string) => Promise<Tag[]>;
       renameTag: (id: string, name: string) => Promise<Tag | null>;
       deleteTag: (id: string) => Promise<void>;
       getNoteTags: (noteId: string) => Promise<Tag[]>;

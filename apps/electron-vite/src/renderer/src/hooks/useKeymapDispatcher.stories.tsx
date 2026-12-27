@@ -141,6 +141,36 @@ export const ModifierlessGuardSkipsInput: Story = {
   },
 };
 
+export const EscapeGuardSkipsInput: Story = {
+  args: {
+    bindings: { ...DEFAULT_KEYMAPS, 'app.command-palette': 'mod+escape' },
+    actions: { 'app.command-palette': fn() },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+
+    // Capture-phase global shortcut must not steal Escape from a focused
+    // input (even with a modifier bound).
+    await userEvent.click(canvas.getByTestId('input'));
+    dispatchKey('Escape', 'Escape', MOD_KEY);
+    await waitABit();
+    await expect(canvas.getByTestId('fired').textContent).toBe('none');
+    await expect(
+      args.actions['app.command-palette'] as any,
+    ).not.toHaveBeenCalled();
+
+    // Blurred: the binding fires normally.
+    await userEvent.click(canvas.getByTestId('fired'));
+    dispatchKey('Escape', 'Escape', MOD_KEY);
+    await waitFor(async () => {
+      await expect(canvas.getByTestId('fired').textContent).toContain(
+        'app.command-palette',
+      );
+    });
+    await expect(args.actions['app.command-palette'] as any).toHaveBeenCalled();
+  },
+};
+
 export const DisabledSkips: Story = {
   args: {
     bindings: DEFAULT_KEYMAPS,

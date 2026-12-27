@@ -15,7 +15,9 @@
  * - Tags without any note are removed from both the index and the registry
  *   when the user edits a note's tags or purges a note. A full index rebuild
  *   never prunes the registry, so a tag that temporarily disappears during an
- *   external edit or git checkout keeps its colour and manual order.
+ *   external edit or git checkout keeps its colour and manual order. Entries
+ *   for tags deleted completely outside the app therefore stay in `.notia/`
+ *   as metadata (hidden from the UI until re-added or explicitly deleted).
  * - `mergeTagSummaries` returns registry order first, then DB-only tags sorted
  *   by name. The DB spelling wins for tags that still exist; registry entries
  *   without a matching DB tag are ignored (but kept on disk for restoration).

@@ -35,6 +35,8 @@ const api = {
   createTag: (name: string) => ipcRenderer.invoke('tags:create', name),
   addNoteTag: (noteId: string, name: string) =>
     ipcRenderer.invoke('tags:add-to-note', noteId, name),
+  removeNoteTag: (noteId: string, tagId: string) =>
+    ipcRenderer.invoke('tags:remove-from-note', noteId, tagId),
   renameTag: (id: string, name: string) =>
     ipcRenderer.invoke('tags:rename', id, name),
   deleteTag: (id: string) => ipcRenderer.invoke('tags:delete', id),

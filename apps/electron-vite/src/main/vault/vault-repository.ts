@@ -60,6 +60,7 @@ import {
   uniqueRelPath,
   writeVaultFile,
 } from './vault-store';
+import { enqueueVaultMutation } from './vault-mutation-queue';
 
 interface NoteRow {
   id: string;
@@ -334,7 +335,7 @@ export function purgeNote(
   root: string,
   id: string,
 ): Promise<boolean> {
-  return enqueueTagMutation(root, async () => {
+  return enqueueVaultMutation(root, async () => {
     const row = findTrashedRow(db, id);
     if (row === null) return false;
 
@@ -869,7 +870,7 @@ export function setNoteTags(
   noteId: string,
   tagIds: string[],
 ): Promise<Tag[]> {
-  return enqueueTagMutation(root, () =>
+  return enqueueVaultMutation(root, () =>
     setNoteTagsNow(db, root, noteId, tagIds),
   );
 }
@@ -893,53 +894,80 @@ async function setNoteTagsNow(
  * Add a tag by name to a live note in one serialized operation: existing
  * names (case-insensitive) keep their stored spelling / registry metadata and
  * unknown names are created only together with the link, so the new tag is
- * never left unattached for pruning. Returns the note's tags after the update,
- * or `[]` for a missing/trashed note or unreadable file.
+ * never left unattached for pruning. Returns the note's tags and whether the
+ * tag was newly attached (`added: false` when the name was already present, in
+ * which case the note file is not rewritten), or empty tags with `added: false`
+ * for a missing/trashed note or unreadable file.
  */
+export interface AddTagToNoteResult {
+  tags: Tag[];
+  /** `false` when the note already carried the tag (no write was needed). */
+  added: boolean;
+}
+
 export function addTagToNote(
   db: DatabaseSync,
   root: string,
   noteId: string,
   name: string,
-): Promise<Tag[]> {
+): Promise<AddTagToNoteResult> {
   const normalized = normalizeTagName(name);
   if (normalized === '') {
     return Promise.reject(new Error('tag name must not be empty'));
   }
-  return enqueueTagMutation(root, async () => {
+  return enqueueVaultMutation(root, async () => {
+    const note = findLiveRow(db, noteId);
+    if (note === null || note.rel_path === null) {
+      return { tags: [], added: false };
+    }
+
+    const read = await readVaultFile(root, note.rel_path);
+    if (!read.ok) return { tags: [], added: false };
+
+    const current = readTagNames(read.data);
+    const id = tagIdFor(normalized);
+    if (current.some((value) => tagIdFor(normalizeTagName(value)) === id)) {
+      return { tags: getNoteTags(db, note.id), added: false };
+    }
+
+    const tags = await applyNoteTagNames(db, root, note, read, [
+      ...current,
+      normalized,
+    ]);
+    return { tags, added: true };
+  });
+}
+
+/**
+ * Remove one tag (by id) from a live note inside the vault mutation queue.
+ * Reads the current frontmatter and removes only that tag, so a queued add
+ * that already ran is never overwritten by a stale id list from the renderer.
+ * Returns the note's tags after the update, or `[]` for a missing note or
+ * unreadable file.
+ */
+export function removeTagFromNote(
+  db: DatabaseSync,
+  root: string,
+  noteId: string,
+  tagId: string,
+): Promise<Tag[]> {
+  const targetId = tagIdFor(normalizeTagName(tagId));
+  return enqueueVaultMutation(root, async () => {
     const note = findLiveRow(db, noteId);
     if (note === null || note.rel_path === null) return [];
 
     const read = await readVaultFile(root, note.rel_path);
     if (!read.ok) return [];
 
-    return applyNoteTagNames(db, root, note, read, [
-      ...readTagNames(read.data),
-      normalized,
-    ]);
+    const current = readTagNames(read.data);
+    const remaining = current.filter(
+      (value) => tagIdFor(normalizeTagName(value)) !== targetId,
+    );
+    if (remaining.length === current.length) {
+      return getNoteTags(db, note.id);
+    }
+    return applyNoteTagNames(db, root, note, read, remaining);
   });
-}
-
-/**
- * Serialize tag mutations for a vault so concurrent adds, edits and purges
- * cannot interleave note writes or prune a tag another operation is attaching
- * (which would discard its registry metadata).
- */
-const tagMutationQueues = new Map<string, Promise<unknown>>();
-
-function enqueueTagMutation<T>(
-  root: string,
-  task: () => Promise<T>,
-): Promise<T> {
-  const key = path.resolve(root);
-  const previous = tagMutationQueues.get(key) ?? Promise.resolve();
-  const next = previous.then(task, task);
-  let tracked: Promise<T>;
-  tracked = next.finally(() => {
-    if (tagMutationQueues.get(key) === tracked) tagMutationQueues.delete(key);
-  });
-  tagMutationQueues.set(key, tracked);
-  return tracked;
 }
 
 /** Persist the requested tag names and rebuild this note's links. */
@@ -989,7 +1017,15 @@ async function applyNoteTagNames(
  * creation and assignment happen together; explicit tag edits and purge prune
  * tags that no note carries.
  */
-export async function createTag(
+export function createTag(
+  db: DatabaseSync,
+  root: string,
+  name: string,
+): Promise<Tag> {
+  return enqueueVaultMutation(root, () => createTagNow(db, root, name));
+}
+
+async function createTagNow(
   db: DatabaseSync,
   root: string,
   name: string,
@@ -1029,7 +1065,16 @@ export async function createTag(
  * merged into the existing tag and the old row is dropped (the existing row's
  * stored spelling wins, so a rebuild stays stable).
  */
-export async function renameTag(
+export function renameTag(
+  db: DatabaseSync,
+  root: string,
+  id: string,
+  name: string,
+): Promise<Tag | null> {
+  return enqueueVaultMutation(root, () => renameTagNow(db, root, id, name));
+}
+
+async function renameTagNow(
   db: DatabaseSync,
   root: string,
   id: string,
@@ -1146,7 +1191,15 @@ export async function renameTag(
  * frontmatter, then drop its `note_tags` and `tags` rows. A missing id is a
  * no-op.
  */
-export async function deleteTag(
+export function deleteTag(
+  db: DatabaseSync,
+  root: string,
+  id: string,
+): Promise<void> {
+  return enqueueVaultMutation(root, () => deleteTagNow(db, root, id));
+}
+
+async function deleteTagNow(
   db: DatabaseSync,
   root: string,
   id: string,

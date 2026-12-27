@@ -42,6 +42,7 @@ export const ja = {
       failedToReorderTags: 'タグの並べ替えに失敗しました',
       failedToDeleteTag: 'タグの削除に失敗しました',
       failedToUpdateNoteTags: 'ノートタグの更新に失敗しました',
+      tagAlreadyAdded: '付与済み',
       noActiveNoteToSave: '保存するアクティブなノートがありません',
       failedToExecuteCommand: 'コマンドの実行に失敗しました',
       confirmDeleteNote: 'このノートを完全に削除しますか？',

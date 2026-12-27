@@ -23,6 +23,7 @@ import {
   purgeAllTrashed,
   purgeNote,
   readTemplate,
+  removeTagFromNote,
   renameFolder,
   renameNote,
   renameTag,
@@ -921,9 +922,10 @@ describe('addTagToNote', () => {
   it('creates and attaches a new tag in one operation', async () => {
     const note = await createNote(db, root, { title: 'n' });
 
-    const tags = await addTagToNote(db, root, note.id, 'Idea');
+    const result = await addTagToNote(db, root, note.id, 'Idea');
 
-    expect(tags.map((tag) => tag.name)).toEqual(['Idea']);
+    expect(result.added).toBe(true);
+    expect(result.tags.map((tag) => tag.name)).toEqual(['Idea']);
     expect((await readNote('n.md')).data.tags).toEqual(['Idea']);
     expect(tagRow('tag:idea')?.name).toBe('Idea');
     expect(linkedTagIds(note.id)).toEqual(['tag:idea']);
@@ -937,13 +939,30 @@ describe('addTagToNote', () => {
     await createTag(db, root, 'Work');
     await setTagColorInRegistry(root, 'tag:work', 'Work', 'blue');
 
-    const tags = await addTagToNote(db, root, note.id, 'work');
+    const result = await addTagToNote(db, root, note.id, 'work');
 
-    expect(tags.map((tag) => tag.name)).toEqual(['Work']);
+    expect(result.added).toBe(true);
+    expect(result.tags.map((tag) => tag.name)).toEqual(['Work']);
     expect((await readNote('n.md')).data.tags).toEqual(['Work']);
     expect((await readTagRegistry(root)).tags).toEqual([
       { id: 'tag:work', name: 'Work', color: 'blue' },
     ]);
+  });
+
+  it('reports an already-attached tag without rewriting the note', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+    await addTagToNote(db, root, note.id, 'Idea');
+    const before = await fs.stat(path.join(root, 'n.md'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const result = await addTagToNote(db, root, note.id, 'idea');
+
+    expect(result.added).toBe(false);
+    expect(result.tags.map((tag) => tag.name)).toEqual(['Idea']);
+    expect((await readNote('n.md')).data.tags).toEqual(['Idea']);
+    expect((await fs.stat(path.join(root, 'n.md'))).mtimeMs).toBe(
+      before.mtimeMs,
+    );
   });
 
   it('serializes rapid additions so none overwrite another', async () => {
@@ -959,8 +978,11 @@ describe('addTagToNote', () => {
     expect(tagIds()).toEqual(['tag:one', 'tag:three', 'tag:two']);
   });
 
-  it('returns [] and creates no tag for missing notes or unreadable files', async () => {
-    expect(await addTagToNote(db, root, 'missing', 'x')).toEqual([]);
+  it('returns no tags and creates no tag for missing notes or unreadable files', async () => {
+    expect(await addTagToNote(db, root, 'missing', 'x')).toEqual({
+      tags: [],
+      added: false,
+    });
     expect(tagIds()).toEqual([]);
 
     const note = await createNote(db, root, { title: 'broken' });
@@ -969,7 +991,10 @@ describe('addTagToNote', () => {
       '---\nnot valid\n---\nbody\n',
       'utf-8',
     );
-    expect(await addTagToNote(db, root, note.id, 'x')).toEqual([]);
+    expect(await addTagToNote(db, root, note.id, 'x')).toEqual({
+      tags: [],
+      added: false,
+    });
 
     expect(tagIds()).toEqual([]);
     expect((await readTagRegistry(root)).tags).toEqual([]);
@@ -978,6 +1003,64 @@ describe('addTagToNote', () => {
   it('rejects an empty name', async () => {
     const note = await createNote(db, root, { title: 'n' });
     await expect(addTagToNote(db, root, note.id, '   ')).rejects.toThrow();
+  });
+});
+
+describe('removeTagFromNote', () => {
+  it('removes only the requested tag and prunes it when unused', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+    await setNoteTags(db, root, note.id, ['Alpha', 'Beta']);
+
+    const tags = await removeTagFromNote(db, root, note.id, 'tag:beta');
+
+    expect(tags.map((tag) => tag.name)).toEqual(['Alpha']);
+    expect((await readNote('n.md')).data.tags).toEqual(['Alpha']);
+    expect(tagIds()).toEqual(['tag:alpha']);
+    expect(linkedTagIds(note.id)).toEqual(['tag:alpha']);
+    expect((await readTagRegistry(root)).tags.map((tag) => tag.id)).toEqual([
+      'tag:alpha',
+    ]);
+  });
+
+  it('does not lose an addition that was queued just before the removal', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+    await setNoteTags(db, root, note.id, ['old']);
+
+    const adding = addTagToNote(db, root, note.id, 'New');
+    const removing = removeTagFromNote(db, root, note.id, 'tag:old');
+    const [addResult, afterRemove] = await Promise.all([adding, removing]);
+
+    expect(addResult.added).toBe(true);
+    expect(afterRemove.map((tag) => tag.name)).toEqual(['New']);
+    expect((await readNote('n.md')).data.tags).toEqual(['New']);
+    expect(tagIds()).toEqual(['tag:new']);
+    expect(linkedTagIds(note.id)).toEqual(['tag:new']);
+  });
+
+  it('returns current tags unchanged when the tag is not attached', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+    await setNoteTags(db, root, note.id, ['Alpha']);
+    const before = await fs.stat(path.join(root, 'n.md'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const tags = await removeTagFromNote(db, root, note.id, 'tag:missing');
+
+    expect(tags.map((tag) => tag.name)).toEqual(['Alpha']);
+    expect((await fs.stat(path.join(root, 'n.md'))).mtimeMs).toBe(
+      before.mtimeMs,
+    );
+  });
+
+  it('returns [] for missing notes or unreadable files', async () => {
+    expect(await removeTagFromNote(db, root, 'missing', 'tag:x')).toEqual([]);
+
+    const note = await createNote(db, root, { title: 'broken' });
+    await fs.writeFile(
+      path.join(root, 'broken.md'),
+      '---\nnot valid\n---\nbody\n',
+      'utf-8',
+    );
+    expect(await removeTagFromNote(db, root, note.id, 'tag:x')).toEqual([]);
   });
 });
 
@@ -1076,8 +1159,9 @@ describe('tag registry integration', () => {
     ]);
 
     // Adding the tag back keeps the stored name and colour.
-    const tags = await addTagToNote(db, root, note.id, 'idea');
-    expect(tags.map((tag) => tag.name)).toEqual(['Idea']);
+    const result = await addTagToNote(db, root, note.id, 'idea');
+    expect(result.added).toBe(true);
+    expect(result.tags.map((tag) => tag.name)).toEqual(['Idea']);
     expect(tagRow('tag:idea')?.name).toBe('Idea');
     expect((await readTagRegistry(root)).tags).toEqual([
       { id: 'tag:idea', name: 'Idea', color: 'violet' },
