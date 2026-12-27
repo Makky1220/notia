@@ -31,10 +31,20 @@ const NAV_LINKS_JA = [
 
 export function SiteHeader({ lang, t, onLangChange }: Props) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const navLinks = lang === 'ja' ? NAV_LINKS_JA : NAV_LINKS_EN;
 
   const closeMenu = () => {
     setIsMenuOpen(false);
+  };
+
+  const closeLangMenu = () => {
+    setIsLangMenuOpen(false);
+  };
+
+  const handleLangSelect = (next: Lang) => {
+    onLangChange(next);
+    closeLangMenu();
   };
 
   return (
@@ -64,7 +74,7 @@ export function SiteHeader({ lang, t, onLangChange }: Props) {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto relative flex items-center gap-2">
           <a
             href={GITHUB_URL}
             target="_blank"
@@ -81,16 +91,43 @@ export function SiteHeader({ lang, t, onLangChange }: Props) {
             <Download className="h-4 w-4" />
             {t.download}
           </a>
-          <button
-            type="button"
-            onClick={() => {
-              onLangChange(lang === 'en' ? 'ja' : 'en');
-            }}
-            aria-label={LANG_LABELS[lang === 'en' ? 'ja' : 'en']}
-            className="h-9 w-9 items-center justify-center rounded-md text-app-text-muted transition-colors hover:bg-app-surface hover:text-app-text-primary"
-          >
-            <Globe className="h-5 w-5" />
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setIsLangMenuOpen((open) => !open)}
+              aria-expanded={isLangMenuOpen}
+              aria-haspopup="true"
+              aria-label={LANG_LABELS[lang]}
+              className="h-9 w-9 items-center justify-center rounded-md text-app-text-muted transition-colors hover:bg-app-surface hover:text-app-text-primary"
+            >
+              <Globe className="h-5 w-5" />
+            </button>
+            {isLangMenuOpen && (
+              <div className="absolute right-0 mt-2 w-32 rounded-xl border border-app-border bg-app-bg shadow-lg shadow-black/40 p-1 z-50">
+                {Object.entries(LANG_LABELS).map(([code, label]) => {
+                  const selected = code === lang;
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => handleLangSelect(code as Lang)}
+                      aria-pressed={selected}
+                      className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
+                        selected
+                          ? 'bg-app-accent text-app-accent-fg'
+                          : 'text-app-text-secondary hover:bg-app-surface hover:text-app-text-primary'
+                      }`}
+                    >
+                      {selected && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-app-accent-fg" />
+                      )}
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => {
