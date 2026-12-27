@@ -1,144 +1,153 @@
+English | [日本語](README.ja.md)
+
 # Notia
 
-Electron 製の Markdown ノートアプリ。ノートはユーザーが選んだ**ローカル vault フォルダ**の中の `.md` ファイルがソース・オブ・トゥルース（真実）で、SQLite（`node:sqlite` + FTS5 全文検索）はその派生インデックス / 設定キャッシュとして動きます。クラウド同期・アカウント認証はありません。
+A Markdown note app built with Electron. Notes live as `.md` files inside a **local vault folder** chosen by the user — these files are the source of truth. SQLite (`node:sqlite` + FTS5 full-text search) acts as a derived index and settings cache. There is no cloud sync or account authentication.
 
 ## Storage
 
-- ノートは選択した vault フォルダ内の `.md` ファイルとして保存されます。メタデータはすべて **frontmatter** に載ります（`id` = UUID / `tags` / `created` / `updated` / `deleted`）。本文は frontmatter の下の Markdown です
-- フォルダは vault 内のディレクトリに対応し、**フォルダ id = vault ルートからの相対パス**です。空フォルダは `.gitkeep` で保持されます（`rebuildVaultIndex` は「アクティブなノートがある」または `.gitkeep` があるディレクトリだけをフォルダとして扱い、祖先も含めます）
-- サイドバーのノートをフォルダの行へドラッグ＆ドロップすると、そのフォルダへ移動します（vault 内の `.md` ファイルとインデックスを同時に移動。同名ファイルがある場合は ` (2)` などの連番が付きます）
-- 画像は vault 直下の `assets/` に保存されます。`assets/` は最初の画像挿入時にだけ遅延作成され、`.gitkeep` は作りません。note / folder のインデックス対象外（サイドバーのフォルダ一覧にも出ません）ですが、vault の auto-commit には画像も含まれます
-- SQLite は `app.getPath('userData')/notes.db`（WAL モード）に置かれます。`notes` / `folders` / `tags` / `note_tags` は vault スキャン（`rebuildVaultIndex` / ファイルウォッチ）で再構築される**派生インデックス**です。DB を消しても vault から再構築できるため、DB 削除からの復元が可能です
-- タグはフォルダとは独立した**フラット**な分類軸です。タグ変更は `.md` の frontmatter に書き戻され、DB 側はインデックスとして追従します。タグ id は `tag:<name 小文字化>`、`note_tags` の id は `${noteId}:${tagId}` です
-- タグの**表示メタデータ**（色プリセットと手動並び順）は vault 内の `.notia/tags.json` に保存されます。frontmatter の `tags` が「どのノートがどのタグを持つか」の真実であるのに対し、登録簿は使用中のタグの色と並び順を保つ役割を持ちます。破損 JSON・未知色・重複 id は読み込み時に捨てて起動を継続し、書き込みは temp → rename のアトミック更新です。インデックス再構築では登録簿を整理しないため、外部編集や git checkout で一時的にタグが消えても色と並び順は保持されます。そのため、外部でノートから完全に削除したタグの登録簿エントリも自動では消えず `.notia/tags.json` に残ります（一覧には表示されず、同名タグを再追加すると色・並び順が復元されます。アプリのタグ削除操作では登録簿からも消えます）
-- ノート本文は FTS5（trigram トークナイザ）で全文検索できます（3 文字未満のクエリは LIKE フォールバック）
-- 設定（theme / font / plugin / keymap / `editor.livePreview` / **`vault.path`** / **`graph`**）は `settings` テーブルの `local` 行に JSON で保存されます（`trash.retentionDays`、`graph.linkDistance` / `graph.gravity` と vault 選択パスを含む）
-- 外部エディタで `.md` を編集するとファイルウォッチが検出してインデックスへ反映します（アプリ自身の書き込みと `.git/` 内部の変更はエコー抑制）
-- 日次ノートは vault 内の `daily/YYYY-MM-DD.md` として作成されます（カレンダータブから操作）
-- 削除したノートは **ゴミ箱**（サイドバーの「ゴミ箱」タブ）に移ります。ソフト削除（frontmatter `deleted` を立て、ファイルは残す）→ **復元** / **完全削除（purge、ファイルと行を削除）** / **空にする**ができます。フォルダ削除はフォルダ内ノートの一括ゴミ箱行き + `.gitkeep` 削除で表します（ファイル自体は残る）
+- Notes are saved as `.md` files in the selected vault folder. All metadata lives in **frontmatter** (`id` = UUID / `tags` / `created` / `updated` / `deleted`). The body is Markdown below the frontmatter
+- Folders map to directories in the vault; **folder id = path relative to the vault root**. Empty folders are kept with `.gitkeep` (`rebuildVaultIndex` treats only directories with active notes or a `.gitkeep` as folders, including their ancestors)
+- Dragging a note in the sidebar onto a folder row moves it there (the `.md` file and index move together; name clashes get a suffix like ` (2)`)
+- Images are stored in `assets/` at the vault root. `assets/` is created lazily on first image insert, without `.gitkeep`. It is excluded from the note/folder index (not shown in the sidebar), but images are included in vault auto-commits
+- SQLite lives at `app.getPath('userData')/notes.db` (WAL mode). `notes` / `folders` / `tags` / `note_tags` are a **derived index** rebuilt by vault scans (`rebuildVaultIndex` / file watching), so deleting the DB is recoverable from the vault
+- Tags are a **flat** classification independent of folders. Tag changes are written back to `.md` frontmatter and the DB follows as an index. Tag ids are `tag:<lowercased name>`; `note_tags` ids are `${noteId}:${tagId}`
+- Tag **display metadata** (color preset and manual order) is stored in `.notia/tags.json` in the vault. Frontmatter `tags` is the truth for which notes have which tags; the registry keeps colors and order. Corrupt JSON, unknown colors and duplicate ids are dropped on load, and writes are atomic (temp → rename). Index rebuilds don't prune the registry, so colors and order survive tags temporarily disappearing via external edits or git checkout. Registry entries for tags removed externally therefore remain (hidden from the list, restored if the tag is re-added; deleting a tag in the app removes it from the registry)
+- Note bodies are full-text searchable via FTS5 (trigram tokenizer; queries under 3 characters fall back to LIKE)
+- Settings (theme / font / plugin / keymap / `editor.livePreview` / **`vault.path`** / **`graph`**) are stored as JSON in the `local` row of the `settings` table (including `trash.retentionDays`, `graph.linkDistance` / `graph.gravity` and the vault path)
+- Editing `.md` files in an external editor is picked up by the file watcher and reflected in the index (the app's own writes and changes inside `.git/` are echo-suppressed)
+- Daily notes are created as `daily/YYYY-MM-DD.md` in the vault (from the Calendar tab)
+- Deleted notes go to the **Trash** (sidebar Trash tab): soft delete (sets frontmatter `deleted`, keeps the file) → **restore** / **purge** (deletes file and rows) / **empty**. Deleting a folder sends its notes to the trash and removes its `.gitkeep` (files remain)
 
-## Trash（ゴミ箱）
+## Trash
 
-- ソフト削除は frontmatter に `deleted` を立てて `.md` を残し、ゴミ箱一覧へ現れます。復元は frontmatter から `deleted` を除いて通常一覧に戻します
-- 完全削除（purge）は `.md` ファイルと `notes` / `note_tags` の行を**物理削除**します（元に戻せません）。不要な `note_tags` の孤児行と、どのノートにも付かなくなったタグはノートのタグ編集や purge 時に掃除されます（`rebuildVaultIndex` は表示メタデータを守るため登録簿を整理しません）
-- ゴミ箱一覧は「`deleted` を立てていて purge されていない」ノートだけを表示します（削除日時順）
-- **retention**: 設定の `trash.retentionDays`（既定 30 日）を超えたゴミノートは起動時に自動 purge されます（`sweepExpiredTrash`）
-- 非目標: フォルダ単位のゴミ箱・復元 / ゴミ箱内での編集・プレビュー / バージョン履歴・差分 UI
+- Soft delete sets `deleted` in frontmatter, keeps the `.md`, and shows it in the trash list. Restore removes `deleted` and returns it to the normal list
+- Purge **physically deletes** the `.md` file and its `notes` / `note_tags` rows (irreversible). Orphaned `note_tags` rows and tags no longer on any note are cleaned up on tag edits and purge (`rebuildVaultIndex` does not prune the registry, to protect display metadata)
+- The trash list shows only notes with `deleted` set that haven't been purged (ordered by deletion time)
+- **Retention**: trashed notes older than `trash.retentionDays` (default 30 days) are purged automatically at startup (`sweepExpiredTrash`)
+- Non-goals: per-folder trash/restore, editing/previewing in the trash, version history/diff UI
 
 ## Tags
 
-- タグ一覧は上部タブではなく、`file` タブのノート一覧の一番下（フッターの上）に折り畳み可能な **Tags** セクションとして表示されます。開閉状態は localStorage に保存され、既定は折り畳みです。ヘッダーにはタグ件数が出て、展開すると全タグの一覧（件数バッジ付き）が表示され、行の右クリックから改名・色の変更・並べ替え・削除ができます（一覧から新しいタグは追加できません）
-- タグ名の検索ボックスと並び替えセレクタ（**Manual / Name / Notes / Recent**）があり、既定は登録簿の**手動順**です。登録簿に無いタグは名前順で後ろに並びます
-- タグの行をクリックすると複数選択でき、既定は選択したタグの **いずれか** に当てはまるノート（**OR**）です。タグ一覧上部の **Any / All** で **AND**（すべてのタグを持つノート）に切り替えられます
-- 絞り込み中は `file` タブのリスト領域がタグフィルタ結果に置き換わり、上部に「N tagged notes」と解除ボタン（`aria-label="Clear tag filter"`）のバーが出ます。全文検索中はタグ絞り込みと検索結果を **id で交差** させ、検索スニペットも表示します
-- タグの右クリックメニューから改名・色の変更・上下移動・削除ができます。色はプリセット（red / orange / amber / green / teal / blue / violet / pink / gray）から選び、hex は保存せず描画時のみ解決します。Manual 並び順では行のドラッグ＆ドロップでも並べ替えられます
-- ノートエディタにはそのノートに付与されたタグのチップ行があり、チップの × で解除できます。チップの隣には常に ghost の入力欄（`Add tag…`）があり、タグ名を入力して Enter で確定すると、既存タグ（大文字小文字を区別しない）はそのまま付与、無い名前は新規タグを作成して付与します。入力中は未付与の既存タグが候補として出て、クリックでも追加できます。チップのドットはタグの色です。変更は frontmatter の `tags` に書き戻されます
-- タグ名の比較は大文字小文字を区別しないため、既存タグの名前への改名は**マージ**になります（例: `work` → `Work`。残る側の色と並び順を優先し、旧タグの登録簿エントリは削除されます）
-- タグの追加はノートエディタの入力欄からのみ行えます（main 側で既存タグの再利用 / 新規作成と付与を 1 操作で処理し、付与済みの名前なら「付与済み」と表示します）。タグの解除も main 側で対象タグ id だけを差分として渡し、タグ編集・改名・削除・色・並び順・インデックス再構築は vault 単位で順番に実行されます。使われていないタグ（どのノートにも付いていないタグ）はノートのタグ編集やゴミ箱からの完全削除時に自動的に削除され、DB の `tags` 行と `.notia/tags.json` の登録簿エントリの両方から消えます。インデックス再構築では登録簿を整理せず、DB に対応する行が無い登録簿エントリは一覧に表示しません（外部編集でタグが一時的に消えても色・並び順を保持し、タグが戻ると復元します。外部で完全に消したタグの登録簿エントリは残り続けます）。`.notia/` 配下の変更はインデックス再構築の対象外で、`vault:changed` の通知だけを行います
-- 非目標: タグの入れ子・階層表現、説明文、ピン留め、`#tag` 入力補完、ドラッグ＆ドロップでの一括付与、専用の全画面管理画面、並び順・色の設定画面への永続化、サーバー同期
+- The tag list is a collapsible **Tags** section at the bottom of the note list in the `file` tab (above the footer), not a top tab. Its open state is saved in localStorage (collapsed by default). The header shows the tag count; expanded, it lists all tags with count badges, and right-clicking a row lets you rename, recolor, reorder or delete (new tags can't be added from the list)
+- There is a tag-name search box and a sort selector (**Manual / Name / Notes / Recent**); the default is the registry's **manual order**. Tags not in the registry sort by name at the end
+- Clicking tag rows multi-selects them. By default notes matching **any** selected tag are shown (**OR**); **Any / All** at the top switches to **AND**
+- While filtering, the `file` tab's list is replaced by the tag filter results, with a "N tagged notes" bar and a clear button (`aria-label="Clear tag filter"`). During full-text search, tag filter and search results are **intersected by id**, with search snippets shown
+- The tag context menu offers rename, color change, move up/down and delete. Colors are presets (red / orange / amber / green / teal / blue / violet / pink / gray); hex is resolved only at render time. In Manual order, rows can also be reordered by drag and drop
+- The note editor has a chip row of the note's tags; × removes a tag. Next to the chips is an always-visible ghost input (`Add tag…`): type a name and press Enter to attach an existing tag (case-insensitive) or create and attach a new one. Unattached existing tags appear as suggestions while typing and can be clicked. Chip dots show tag colors. Changes are written back to frontmatter `tags`
+- Tag names are compared case-insensitively, so renaming to an existing tag's name **merges** them (e.g. `work` → `Work`; the surviving tag's color and order win and the old registry entry is removed)
+- Tags can only be added from the editor input (main handles reuse/creation and attaching in one operation, and reports "already attached" if applicable). Removal also passes only the target tag id as a diff to main. Tag edits, renames, deletes, colors, ordering and index rebuilds run sequentially per vault. Unused tags are removed automatically on tag edits and on purge, from both the DB `tags` rows and `.notia/tags.json`. Index rebuilds don't prune the registry, and registry entries without a DB row are hidden (colors/order survive temporary external removal and are restored when the tag returns; entries for tags removed externally remain). Changes under `.notia/` are excluded from index rebuilds and only emit a `vault:changed` notification
+- Non-goals: nested/hierarchical tags, descriptions, pinning, `#tag` autocompletion, bulk tagging via drag and drop, a dedicated full-screen manager, persisting order/colors to settings, server sync
 
-## Git autosave（クラウド不要のバージョン管理）
+## Git autosave (version control without the cloud)
 
-同期・認証のサーバー層は**すべて削除**されています。代わりに、vault の変更はシステム git で自動コミットされます（push は v1 対象外）。
+The sync/auth server layer has been **removed entirely**. Instead, vault changes are auto-committed with system git (push is out of scope for v1).
 
-- アプリは vault 変更を 2.5 秒デバウンスして auto-commit します。コミットメッセージは `chore: autosave <YYYY-MM-DD HH:mm:ss>`（repo の Conventional Commits ガードに適合）
-- 初回は `git init` を実行します（既に git リポジトリのフォルダを選んだ場合はそのまま尊重）
-- git がインストールされていない環境ではコミットをスキップし、起動時に git 可用性をプローブします（UI 通知は最小限）
-- git の author 名が未設定の場合のみ `user.name=Notia` / `user.email=notia@localhost` をフォールバックとして使用します
-- 変更の確認・ステージ・コミット・履歴の参照はアプリ内の git 管理 UI（下記）から行えます。push / pull・ブランチ操作はアプリ外（ターミナル / git GUI）で行う想定です
+- The app debounces vault changes by 2.5 seconds and auto-commits with the message `chore: autosave <YYYY-MM-DD HH:mm:ss>` (compatible with the repo's Conventional Commits guard)
+- On first use it runs `git init` (an existing git repository is respected as-is)
+- If git isn't installed, commits are skipped; git availability is probed at startup (minimal UI notice)
+- Only when no git author is configured, `user.name=Notia` / `user.email=notia@localhost` are used as a fallback
+- Reviewing, staging, committing and browsing history are done in the in-app git management UI (below). Push / pull and branch operations are expected to happen outside the app (terminal / git GUI)
 
-## Git management UI（git 管理 UI）
+## Git management UI
 
-- サイドバーの **`git`** タブで vault の変更を管理できます（git が有効な vault のみ表示）
-- **変更一覧**: `git status --porcelain -z` を NUL 区切りで解析し、日本語などの非 ASCII パスやリネーム（移動元を `originalPath` として保持）も正しく表示します。ステージ済み（index）と未ステージ（working tree）の変更は区別されます
-- **ステージ / アンステージ / 破棄**: ファイル単位で操作できます。コミットのないリポジトリでもアンステージは失敗しません。破棄は未追跡ファイルや新規ステージ済みファイルにも対応します（元に戻せません）
-- **コミット**: メッセージを入力して、ステージ済みの変更だけをコミットします。空メッセージや、ステージ済みの変更がない場合はコミットしません。author 未設定時は autosave と同じフォールバック identity を使います
-- **履歴と diff**: 最近のコミット（既定 50 件、最大 1000 件、日付は ISO 8601）と、ファイル別の diff（未ステージ / ステージ済み）を閲覧できます
-- IPC（`git:status` / `git:log` / `git:diff` / `git:commit` / `git:stage` / `git:unstage` / `git:discard`）は、渡されたパスが vault 内にあるか（`isPathInVault`）を main プロセスで検証します
-- 非目標: push / pull / リモート管理、ブランチ作成・切り替え、ハンク単位のステージング、競合解決
+- Manage vault changes from the sidebar's **`git`** tab (shown only for git-enabled vaults)
+- **Changes list**: parses NUL-separated `git status --porcelain -z`, correctly showing non-ASCII paths (e.g. Japanese) and renames (source kept as `originalPath`). Staged (index) and unstaged (working tree) changes are distinguished
+- **Stage / unstage / discard**: per file. Unstaging works even in repositories with no commits. Discard also handles untracked and newly staged files (irreversible)
+- **Commit**: enter a message and commit only staged changes. Empty messages or nothing staged won't commit. Without a configured author, the same fallback identity as autosave is used
+- **History and diff**: browse recent commits (default 50, max 1000, ISO 8601 dates) and per-file diffs (unstaged / staged)
+- IPC (`git:status` / `git:log` / `git:diff` / `git:commit` / `git:stage` / `git:unstage` / `git:discard`) validates in the main process that paths are inside the vault (`isPathInVault`)
+- Non-goals: push / pull / remote management, creating/switching branches, hunk-level staging, conflict resolution
 
-## Migration（初回起動）
+## Migration (first launch)
 
-- v1 以前の SQLite ノート（旧クラウド同期時代の `notes.db`）は、初回 vault 選択時に**自動で vault へ書き出し**されます（frontmatter の `id` / `tags` / `deleted` を保持）。書き出し後は vault の `.md` が正
-- サイドバー下部のインポートボタンから既存 Markdown フォルダを vault へ取り込むこともできます（`importMarkdownIntoVault`）。エクスポート（`exportMarkdownDirectory`）は DB インデックスから Markdown を書き出す補助機能として残っています
+- Pre-v1 SQLite notes (the `notes.db` from the old cloud-sync era) are **automatically exported to the vault** on first vault selection (preserving frontmatter `id` / `tags` / `deleted`). After export, the vault's `.md` files are authoritative
+- The import button at the bottom of the sidebar can bring an existing Markdown folder into the vault (`importMarkdownIntoVault`). Export (`exportMarkdownDirectory`) remains as a helper that writes Markdown from the DB index
 
-## Editor（ライブプレビュー）
+## Editor (live preview)
 
-- エディタは CodeMirror 6 製で、マークダウンのシンタックスハイライト・絵文字 / スラッシュコマンド補完・タスクチェックボックスに対応します
-- **コードブロック内の言語別補完**: フェンス付きコードブロックの中では、その言語に対応した入力補完を表示します。CodeMirror の言語パッケージが補完を同梱している言語（HTML / CSS / JavaScript / TypeScript / JSX / TSX / Python / Go / Ruby / C# / Shell / SQL / XML / Kotlin / Dart / R など）は組み込み候補を、補完を持たない主要言語（JSON / Rust / Java / C / C++ / PHP / YAML / TOML / Dockerfile / GraphQL / LaTeX / Swift / Mermaid）はアプリ内蔵のキーワード / スニペット辞書を表示します。型情報や LSP に基づく補完、JSON Schema に基づく JSON キー補完は対象外です
-- **ライブプレビュー**: 設定 → Editor の「Live preview」トグルで、編集中のマークダウンをその場で整形表示します（既定 OFF）。カーソル・選択のある行は生の記法を表示します。見出し / 強調 / リンク / 箇条書き / 引用 / タスクのチェックボックスを整形し、打ち消し線とインラインコードは自前のスタイルを当てます
-- 設定は `settings.editor.livePreview` に保存されます。トグルはエディタを再マウントせず `Compartment` で即時反映します。editor / split のエディタペインにのみ適用し、表示モードや split 右ペインの従来プレビューは変わりません
-- **コードブロックの言語アイコン（プレビュー）**: split 右ペインのプレビューでは、フェンス付きコードブロックの先頭に言語アイコンのヘッダー行を表示します。言語指定のないフェンスとインラインコードにはヘッダーを付けません（`mermaid` は図として描画）。アイコンは simple-icons 由来のブランドロゴ（`apps/electron-vite/src/renderer/src/lib/language-icons.ts`、devDependencies に追加し必要なアイコンのみバンドル）を**テーマのプライマリテキスト色を 20% 黒に寄せた色**（`color-mix(in srgb, var(--app-text-primary) 80%, #000)` — ダークテーマでロゴが白熱するのを抑えるため。同梱9テーマでコントラスト 3.24:1 以上を実測）で描画し、背景チップと言語名ラベルは付けません（言語名は `<title>` としてツールチップとスクリーンリーダーにだけ出ます）。ロゴのない言語（Java / C# / Shell / SQL など）や未知の言語は同じ系統のモノグラム文字（`JV` / `FOO` など、テキストなので満亮度の `text-app-text-primary`）でフォールバックします。ライブプレビューには表示しません
-- **画像の挿入と表示**: エディタへのドラッグ&ドロップ、クリップボードからの貼り付け（スクリーンショット想定）、ツールバーの画像ボタン / `Cmd+Shift+I` のファイル選択（複数選択可）で画像を挿入できます。ファイルは `<vault>/assets/` に `name.png` の形式で保存され（重複は `name (2).png`）、本文には vault ルート相対の `![name](assets/name.png)` が入ります。vault 内の既存画像をドロップした場合は複製せず、その vault 相対パスをリンクします。対応形式は png / jpg / jpeg / gif / webp / avif / bmp / svg、1 ファイル 25 MiB までです。プレビューではインライン表示され、クリック（または Enter / Space）で全画面ビューアが開きます（Esc / 背景クリック / 閉じるボタンで閉じ、元の画像へフォーカスが戻ります）
-- 非目標: ライブプレビュー（CodeMirror 編集中）への画像・数式（KaTeX）・Mermaid・テーブルのインライン描画。これらは split 右ペインのプレビューで表示します（画像はクリックで全画面ビューア）
-- 非目標: `[[ウィキリンク]]` をエディタ / プレビューでクリック可能なリンクとして描画すること。今回はグラフビューでの可視化に留めます
+- The editor is built on CodeMirror 6 with Markdown syntax highlighting, emoji / slash-command completion and task checkboxes
+- **Language-aware completion in code blocks**: inside fenced code blocks, completions for that language are shown. Languages whose CodeMirror package ships completions (HTML / CSS / JavaScript / TypeScript / JSX / TSX / Python / Go / Ruby / C# / Shell / SQL / XML / Kotlin / Dart / R, etc.) use built-in candidates; major languages without them (JSON / Rust / Java / C / C++ / PHP / YAML / TOML / Dockerfile / GraphQL / LaTeX / Swift / Mermaid) use the app's built-in keyword/snippet dictionaries. Type-aware or LSP completion and JSON Schema-based key completion are out of scope
+- **Live preview**: the "Live preview" toggle in Settings → Editor renders Markdown in place while editing (off by default). Lines with the cursor or selection show raw syntax. Headings, emphasis, links, lists, quotes and task checkboxes are formatted; strikethrough and inline code get custom styles
+- The setting is stored in `settings.editor.livePreview`. The toggle applies instantly via a `Compartment` without remounting the editor. It applies only to editor panes in editor / split mode; view mode and the split right-pane preview are unchanged
+- **Code block language icons (preview)**: in the split right-pane preview, fenced code blocks get a header row with a language icon. Fences without a language and inline code get no header (`mermaid` renders as a diagram). Icons are simple-icons brand logos (`apps/electron-vite/src/renderer/src/lib/language-icons.ts`, added to devDependencies, bundling only needed icons) drawn in **the theme's primary text color shifted 20% toward black** (`color-mix(in srgb, var(--app-text-primary) 80%, #000)` — to keep logos from glowing in dark themes; measured contrast ≥ 3.24:1 across all 9 bundled themes), with no background chip or label (the language name is exposed only as `<title>` for tooltips and screen readers). Languages without logos (Java / C# / Shell / SQL, etc.) and unknown languages fall back to monogram text (`JV` / `FOO`, etc., at full `text-app-text-primary`). Not shown in live preview
+- **Inserting and viewing images**: insert images by drag & drop into the editor, pasting from the clipboard (e.g. screenshots), or the toolbar image button / `Cmd+Shift+I` file picker (multi-select). Files are saved to `<vault>/assets/` as `name.png` (duplicates become `name (2).png`), and a vault-relative `![name](assets/name.png)` is inserted. Dropping an image already in the vault links its vault-relative path without copying. Supported: png / jpg / jpeg / gif / webp / avif / bmp / svg, up to 25 MiB per file. Images display inline in preview; click (or Enter / Space) opens a full-screen viewer (close with Esc / backdrop click / close button; focus returns to the image)
+- Non-goals: inline rendering of images, math (KaTeX), Mermaid or tables in live preview (CodeMirror editing). These are shown in the split right-pane preview (images open in the full-screen viewer on click)
+- Non-goals: rendering `[[wikilinks]]` as clickable links in the editor / preview. For now they are only visualized in the graph view
 
-## Graph view（グラフビュー）
+## Graph view
 
-- メイン領域はヘッダーの切替ボタン（lucide `Network`、`aria-label="Graph view"`、`aria-pressed` が状態を反映）でノートビューと**グラフビュー**を行き来できます。既定はノート（エディタ）ビューです
-- エッジはノート本文に書いた **`[[ウィキリンク]]`** から作られます。記法は `[[target]]` / `[[target|label]]` / `[[target#section]]` / `![[target]]` で、グラフ上はすべて同じ扱いです
-- リンクは**派生データで、保存しません**。main プロセスが読み取り専用の `graph:get` IPC でリクエストのたびに各ノート本文（`notes.content`）から再計算します。frontmatter にも SQLite スキーマにも書かず、スキーマ変更・マイグレーションはありません（パス解決には v5 の `notes.rel_path` を使います）
-- 解決規則（決定的）: (1) 相対パス一致（末尾の `.md` を除き、大文字小文字を無視）→ (2) タイトル一致（大文字小文字を無視）。複数一致は `rel_path` 昇順 → `id` 昇順で 1 件に絞ります。未解決リンクと自己リンクは破棄し（ghost ノードは作りません）、同じペアへの複数リンクは 1 本の無向エッジに集約します
-- コードは除外します: フェンス付きコードブロック（3 連バッククォートまたは `~~~`）内やインラインコード（`…`）内の `[[…]]` はエッジになりません。ただしフェンス判定は行頭のフェンス記号のみを見るため、リスト項目内などにネストしたフェンスはコードブロックとして認識されず、その中の `[[…]]` がエッジになりえます（正攻法の解消には Markdown パーサ導入が必要なため現状は許容）
-- 描画は **canvas + 自前の力指向（force-directed）レイアウト**で、**新規依存は追加していません**。色は `--app-*` テーマトークンから解決し、テーマ変更に追従します
-- **レイアウト設定**: 設定モーダルの **"Graph"** セクションに「Link distance」（0.1–2.0、刻み 0.05）と「Center gravity」（0–10、刻み 0.1）のスライダーがあります。「Link distance」が大きいほどリンクしたノートが離れ、「Center gravity」が大きいほどビュー中央へ引き寄せられます。「Reset to defaults」ボタンで既定値（0.6 / 2.0）へ戻せます。変更は即座に適用され、力指向レイアウトが再加熱（`reheatLayout`）して**現在のノード位置を保ったまま**新しい平衡状態へアニメーションします。値は `settings` 行の `graph.linkDistance` / `graph.gravity` に保存され、既定値（0.6 / 2.0）は従来どおりの挙動を再現します
-- 操作: ホイールでズーム（カーソル中心）/ 背景ドラッグでパン / ノードドラッグで移動 / ホバーでそのノードと隣接ノードをハイライト（非隣接は減光）/ クリックでそのノートのタブを開いてノートビューに戻ります
-- 再取得: グラフを開いたとき / 外部の vault 変更（`vault:changed`）受信時 / グラフ表示中のアプリ内ノート保存後（約 400ms デバウンス）
-- 空状態: ノートが無いときは「ノートがありません」、ノートはあるがエッジが 0 件のときは「本文に `[[ノート名]]` を書くとつながります」を表示します
-- 対応規模の目安: **数百ノート程度まで**。全ペア反発が O(n²) のため、それ以上では遅くなります
-- 非目標: preview / ライブプレビューやエディタでの `[[…]]` のリンク化・クリック遷移、エディタの `[[` 補完 / 自動リンク、未解決リンクの ghost ノード表示、エッジの重み（多重リンク本数）、タグ・フォルダをエッジにすること（色分け・クラスタ表示も含む）、ローカルグラフ / フィルタ / 検索、ミニマップ・画像エクスポート、グラフ切替のキーマップアクション
+- The header toggle (lucide `Network`, `aria-label="Graph view"`, `aria-pressed` reflects state) switches the main area between the note view and the **graph view**. The default is the note (editor) view
+- Edges come from **`[[wikilinks]]`** in note bodies. Supported forms: `[[target]]` / `[[target|label]]` / `[[target#section]]` / `![[target]]`, all treated the same
+- Links are **derived and not stored**. The main process recomputes them from each note body (`notes.content`) on every read-only `graph:get` IPC request. Nothing is written to frontmatter or the SQLite schema; no schema changes or migrations (path resolution uses v5's `notes.rel_path`)
+- Resolution (deterministic): (1) relative path match (ignoring trailing `.md`, case-insensitive) → (2) title match (case-insensitive). Multiple matches are narrowed by `rel_path` ascending → `id` ascending. Unresolved and self links are dropped (no ghost nodes), and multiple links between the same pair collapse into one undirected edge
+- Code is excluded: `[[…]]` inside fenced code blocks (triple backticks or `~~~`) or inline code doesn't create edges. Fence detection only looks at fence markers at line start, so fences nested in list items aren't recognized and `[[…]]` inside them can become edges (accepted for now, since a proper fix needs a Markdown parser)
+- Rendering uses **canvas + a custom force-directed layout**, with **no new dependencies**. Colors resolve from `--app-*` theme tokens and follow theme changes
+- **Layout settings**: the Settings modal's **"Graph"** section has "Link distance" (0.1–2.0, step 0.05) and "Center gravity" (0–10, step 0.1) sliders. Larger link distance spreads linked notes apart; larger gravity pulls nodes toward the center. "Reset to defaults" restores 0.6 / 2.0. Changes apply immediately: the layout reheats (`reheatLayout`) and animates to a new equilibrium **keeping current node positions**. Values are saved in `graph.linkDistance` / `graph.gravity` of the `settings` row; defaults (0.6 / 2.0) reproduce the previous behavior
+- Interaction: wheel to zoom (around the cursor) / drag background to pan / drag nodes to move / hover highlights the node and its neighbors (others dim) / click opens the note's tab and returns to the note view
+- Refetch: when the graph opens / on external vault changes (`vault:changed`) / after in-app note saves while the graph is shown (~400ms debounce)
+- Empty states: "ノートがありません" (no notes) when there are no notes, and "本文に `[[ノート名]]` を書くとつながります" (write `[[note name]]` in a body to connect) when there are notes but no edges
+- Scale: up to **a few hundred notes**. All-pairs repulsion is O(n²), so larger vaults get slow
+- Non-goals: linking/click navigation of `[[…]]` in preview / live preview / editor, `[[` completion / auto-linking in the editor, ghost nodes for unresolved links, edge weights (number of links), tag/folder edges (including coloring and clustering), local graph / filters / search, minimap / image export, a keymap action for toggling the graph
 
 ## UI / Theme
 
-- レイアウトは macOS ネイティブ風（角丸・ハイラインの区切り線・システムフォント準拠）。ウィンドウ上部のタブバーとサイドバー上部は連続したドラッグ領域で、macOS のトラフィックライトと整合します。起動直後の白フラッシュを避けるため、透過オフ時のみ `BrowserWindow` に `backgroundColor`（既定ダーク色）を設定します（透過オン時は Electron が WebContents 背景を透明化するため指定しません）
-- サイドバーは右端のハンドルをドラッグしてリサイズできます（200–420px にクランプ、ハンドルをダブルクリックで既定 256px に戻る）。幅はセッション内の React state のみで、設定には永続化しません
-- テーマは `plugins/theme-defaults/` の `default-dark` / `default-light` が macOS のシステム配色（systemBlue など）を持ちます。他の同梱テーマ（nord / kanagawa×3 / solarized / one-dark）の配色は変更していません
-- テーマトークンは `--app-*` CSS 変数として定義し、`apps/electron-vite/src/renderer/src/index.css` の `@theme` ブロックで Tailwind の `bg-app-*` / `text-app-*` / `border-app-*` / `ring-app-*` ユーティリティに対応付けています（`@theme` を外すとこれらのユーティリティが生成されません）。新トークンは `:root` で既存トークンを `var()` 参照するため、未対応テーマでも自動的にフォールバックします
-- 主なトークン: `--app-window` / `--app-bg` / `--app-surface` / `--app-sidebar` / `--app-border` / `--app-text-*` / `--app-accent*` / `--app-selection` / `--app-editor-*` / `--app-syntax-*`
-- **透過背景（Transparent background）**: 設定 → Appearance のトグルで、macOS は vibrancy（`under-window`）、Windows は acrylic（`backgroundMaterial: 'acrylic'`）を有効にします（Windows は 11 22H2+、Linux は非対応でトグル無効）。設定は `settings.appearance.transparentBackground` に保存され、実行時に `setVibrancy` / `setBackgroundMaterial` + `setBackgroundColor` で即時反映されます。レンダラー側は `<html data-transparent="true">` を付与するだけで、注入済みの `[data-theme][data-transparent='true']` ルールが各テーマの面トークン（`--app-window` / `--app-surface` / `--app-editor-bg` 等）を `color-mix(in srgb, <元の値> <alpha>, transparent)` で半透明化します。文字色・ボーダーは不透明のまま、可読性優先でクローム 55% / 面 72%、ライトテーマはより高め（68% / 80%）です
-- UI コンポーネントは Storybook で確認できます（`pnpm run storybook` / ビルドは `pnpm run build-storybook`）
+- The layout is macOS-native in style (rounded corners, hairline dividers, system fonts). The window's top tab bar and sidebar top form a continuous drag region aligned with the macOS traffic lights. To avoid a white flash on launch, `backgroundColor` (default dark) is set on `BrowserWindow` only when transparency is off (with transparency on, Electron makes the WebContents background transparent, so it isn't set)
+- The sidebar can be resized by dragging its right-edge handle (clamped to 200–420px; double-click resets to 256px). Width is session-only React state and not persisted
+- The `default-dark` / `default-light` themes in `plugins/theme-defaults/` use macOS system colors (systemBlue, etc.). Other bundled themes (nord / kanagawa ×3 / solarized / one-dark) are unchanged
+- Theme tokens are defined as `--app-*` CSS variables and mapped to Tailwind `bg-app-*` / `text-app-*` / `border-app-*` / `ring-app-*` utilities in the `@theme` block of `apps/electron-vite/src/renderer/src/index.css` (removing `@theme` stops these utilities from being generated). New tokens reference existing ones via `var()` in `:root`, so unsupported themes fall back automatically
+- Main tokens: `--app-window` / `--app-bg` / `--app-surface` / `--app-sidebar` / `--app-border` / `--app-text-*` / `--app-accent*` / `--app-selection` / `--app-editor-*` / `--app-syntax-*`
+- **Transparent background**: the toggle in Settings → Appearance enables vibrancy (`under-window`) on macOS and acrylic (`backgroundMaterial: 'acrylic'`) on Windows (Windows 11 22H2+; unsupported on Linux, where the toggle is disabled). It is saved in `settings.appearance.transparentBackground` and applied at runtime via `setVibrancy` / `setBackgroundMaterial` + `setBackgroundColor`. The renderer only sets `<html data-transparent="true">`; injected `[data-theme][data-transparent='true']` rules make each theme's surface tokens (`--app-window` / `--app-surface` / `--app-editor-bg`, etc.) translucent with `color-mix(in srgb, <original> <alpha>, transparent)`. Text and borders stay opaque; for legibility, chrome is 55% / surfaces 72%, higher for light themes (68% / 80%)
+- UI components can be viewed in Storybook (`vp run storybook:desktop` / build with `vp run build-storybook:desktop`)
 
 ## Development commands
 
-- **Install**: `pnpm install`
-- **Dev**: `pnpm run dev`
-- **Build**: `pnpm run build`
-- **Format**: `pnpm run format`
-- **Format:Check**: `pnpm run format:check`
-- **Lint**: `pnpm run lint`
-- **Typecheck**: `pnpm run typecheck`
-- **Test**: `pnpm run test`
+Run from the repository root. `:desktop` targets `apps/electron-vite`, `:www` targets `apps/www`.
 
-`pnpm run test` は vitest の `unit` プロジェクトのみを実行します。Playwright ブラウザを要する `storybook` プロジェクトは意図的に除外しています（Storybook は `pnpm run storybook` で手動確認）。
+- **Install**: `vp install`
+- **Dev (desktop)**: `vp run dev:desktop`
+- **Dev (www)**: `vp run dev:www`
+- **Build**: `vp run build:desktop` / `vp run build:www`
+- **Start**: `vp run start:desktop` / `vp run start:www`
+- **Dist**: `vp run dist:desktop` / `vp run dist:www`
+- **Storybook**: `vp run storybook:desktop` / `vp run storybook:www`
+- **Build Storybook**: `vp run build-storybook:desktop` / `vp run build-storybook:www`
+- **Typecheck**: `vp run typecheck:desktop` / `vp run typecheck:www`
+- **Test**: `vp run test:desktop` / `vp run test:www`
+- **Lint**: `vp run lint`
+- **Check**: `vp run check`
+- **Format**: `vp run format`
+- **Format:Check**: `vp run format:check`
+
+The test scripts run only the vitest `unit` project. The `storybook` project, which needs Playwright browsers, is intentionally excluded (check Storybook manually with `vp run storybook:desktop`).
 
 ## Development loop
 
-Repository changes start as a plan under `docs/plans/active/`, then pass through
-review and quality gates before a PR is opened.
+Repository changes start as a plan under `docs/plans/active/`, then pass through review and quality gates before a PR is opened.
 
 1. `plan` - write the plan and create a clean task worktree
-2. `work` - implement the plan in slices
-3. `self-review` - review your own diff and fix what you find
-4. `verify` - check acceptance criteria and static analysis
-5. `test` - run the test suites and record the results
-6. `sync-docs` - push behavior changes into the docs
-7. `cross-review` - second opinion from another model
-8. `pr` - open the pull request
+1. `work` - implement the plan in slices
+1. `self-review` - review your own diff and fix what you find
+1. `verify` - check acceptance criteria and static analysis
+1. `test` - run the test suites and record the results
+1. `sync-docs` - push behavior changes into the docs
+1. `cross-review` - second opinion from another model
+1. `pr` - open the pull request
 
-`scripts/check-pipeline-sync.sh` verifies that README, AGENTS.md, the skills and the
-rules all still describe this loop.
+`scripts/check-pipeline-sync.sh` verifies that README, AGENTS.md, the skills and the rules all still describe this loop.
 
 ## Architecture
 
-pnpm workspace のモノレポ構成。ルートは Vite+（`vite-plus`）の lint / fmt / check / staged とワークスペース全体のスクリプトを持つツールチェーン専用パッケージで、Electron アプリ本体は `apps/electron-vite`（`@notia/desktop`）、マーケティング / ダウンロードサイトは `apps/www` に置く。main / renderer 双方から使うキーマップ純関数はアプリ内の `src/shared/` に同居させ、`#shared/keymap` エイリアスで参照する。
+A pnpm workspace monorepo (`pnpm@12.21.0`). The root is a toolchain-only package holding Vite+ (`vite-plus`) lint / fmt / check and workspace-wide scripts. The Electron app lives in `apps/electron-vite` (`@notia/desktop`) and the marketing/download site in `apps/www`. Pure keymap functions used by both main and renderer live in the app's `src/shared/`, referenced via the `#shared/keymap` alias.
 
-- `apps/electron-vite/src/main/db/` — SQLite（スキーマ / 読み取り専用インデックスリポジトリ）
-- `apps/electron-vite/src/main/vault/` — vault 層の本体（frontmatter パーサ、`.md` 読み書き、インデックス再構築、ファイルウォッチ、vault サービス、system git `git.ts`、移行・インポート）
-- `apps/electron-vite/src/main/graph/` — ウィキリンク解析（`wikilink.ts`）とグラフ構築（`graph-data.ts`）の純関数。読み取り専用の `graph:get` IPC から使います
-- `apps/electron-vite/src/main/import-export.ts` — インデックス → Markdown 書き出し（補助）
-- `apps/electron-vite/src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
-- `apps/electron-vite/src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / TrashList / SettingsModal / vault 選択 UI / グラフビュー `components/graph/GraphView/` / git 管理 UI `components/git/`）
-- `apps/electron-vite/src/shared/keymap/` — キーマップ純関数（`#shared/keymap`）
-- `apps/www/` — マーケティング / ダウンロードサイト（React + Vite + Tailwind CSS v4、Cloudflare Pages 配信）
+- `apps/electron-vite/src/main/db/` — SQLite (schema / read-only index repository)
+- `apps/electron-vite/src/main/vault/` — the vault layer (frontmatter parser, `.md` read/write, index rebuild, file watching, vault service, system git `git.ts`, migration/import)
+- `apps/electron-vite/src/main/graph/` — wikilink parsing (`wikilink.ts`) and graph building (`graph-data.ts`), used by the read-only `graph:get` IPC
+- `apps/electron-vite/src/main/import-export.ts` — index → Markdown export (helper)
+- `apps/electron-vite/src/preload/` — `window.api` bridge (IPC surface + types)
+- `apps/electron-vite/src/renderer/` — React UI (NoteSidebar / MarkdownEditor / DailyCalendar / TagList / TrashList / SettingsModal / vault picker UI / graph view `components/graph/GraphView/` / git management UI `components/git/`)
+- `apps/electron-vite/src/shared/keymap/` — pure keymap functions (`#shared/keymap`)
+- `apps/www/` — marketing / download site (React + Vite + Tailwind CSS v4, served on Cloudflare Pages)
 
-ルートの `pnpm run <task>:desktop` は `vp -C apps/electron-vite run <task>`、`<task>:www` は `vp -C apps/www run <task>` で各アプリへ委譲します。単体の作業は `vp -C apps/<app> <command>`（例: `vp -C apps/www dev`）でも実行できます。
+Root `<task>:desktop` scripts delegate to `vp -C apps/electron-vite run <task>`, and `<task>:www` to `vp -C apps/www run <task>`. Individual tasks can also be run with `vp -C apps/<app> <command>` (e.g. `vp -C apps/www dev`).
+
