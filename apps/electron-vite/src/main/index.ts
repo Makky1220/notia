@@ -22,6 +22,7 @@ import {
   summarizeDbTags,
 } from './vault/tag-meta';
 import * as vault from './vault/vault-repository';
+import * as git from './vault/git';
 import { enqueueVaultMutation } from './vault/vault-mutation-queue';
 import { createVaultService } from './vault/vault-service';
 import { importMarkdownIntoVault } from './vault/vault-import';
@@ -361,6 +362,52 @@ function registerIpcHandlers(): void {
       path: vaultService.getRoot(),
       gitEnabled: vaultService.isGitEnabled(),
     };
+  });
+
+  // ---- git (vault change management) ----
+  ipcMain.handle('git:status', async () => {
+    const root = vaultService.getRoot();
+    if (!root) return [];
+    return git.getStatus(root);
+  });
+
+  ipcMain.handle('git:log', async (_: unknown, limit?: number) => {
+    const root = vaultService.getRoot();
+    if (!root) return [];
+    return git.getLog(root, limit);
+  });
+
+  ipcMain.handle('git:diff', async (_: unknown, path?: string) => {
+    const root = vaultService.getRoot();
+    if (!root) return '';
+    return git.getDiff(root, path);
+  });
+
+  ipcMain.handle(
+    'git:commit',
+    async (_: unknown, message: string): Promise<git.GitCommitResult> => {
+      const root = vaultService.getRoot();
+      if (!root) return { committed: false };
+      return git.commit(root, message);
+    },
+  );
+
+  ipcMain.handle('git:stage', async (_: unknown, path: string) => {
+    const root = vaultService.getRoot();
+    if (!root) return;
+    await git.stageFile(root, path);
+  });
+
+  ipcMain.handle('git:unstage', async (_: unknown, path: string) => {
+    const root = vaultService.getRoot();
+    if (!root) return;
+    await git.unstageFile(root, path);
+  });
+
+  ipcMain.handle('git:discard', async (_: unknown, path: string) => {
+    const root = vaultService.getRoot();
+    if (!root) return;
+    await git.discardFile(root, path);
   });
 
   ipcMain.handle('vault:choose', async () => {

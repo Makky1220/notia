@@ -74,6 +74,15 @@ const api = {
 
   openSettingsWindow: () => ipcRenderer.invoke('open-settings-window'),
 
+  // ---- git (vault change management) ----
+  gitStatus: () => ipcRenderer.invoke('git:status'),
+  gitLog: (limit?: number) => ipcRenderer.invoke('git:log', limit),
+  gitDiff: (path?: string) => ipcRenderer.invoke('git:diff', path),
+  gitCommit: (message: string) => ipcRenderer.invoke('git:commit', message),
+  gitStage: (path: string) => ipcRenderer.invoke('git:stage', path),
+  gitUnstage: (path: string) => ipcRenderer.invoke('git:unstage', path),
+  gitDiscard: (path: string) => ipcRenderer.invoke('git:discard', path),
+
   onSettingsChanged: (callback: (settings: unknown) => void) => {
     const listener = (_event: unknown, settings: unknown) => {
       callback(settings);

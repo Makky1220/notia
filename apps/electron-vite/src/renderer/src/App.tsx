@@ -25,6 +25,8 @@ import {
   type AddTagToNoteResult,
   type AppSettings,
   type GraphData,
+  type GitCommit,
+  type GitFileStatus,
   type Note,
   type NoteMeta,
   type SearchResult,
@@ -35,6 +37,7 @@ import {
   type TreeItem,
 } from '#preload/index.d';
 import type { TagColor, TagFilterMode } from '#shared/tag-meta';
+import { GitView } from './components/git';
 import type { Locale } from '#shared/locale';
 import { resolveKeymap } from '#shared/keymap';
 import {
@@ -66,7 +69,7 @@ import {
 import { getBuiltinTemplates } from './templates';
 
 type ViewMode = 'editor' | 'split' | 'preview';
-type SidebarTab = 'file' | 'calendar' | 'trash';
+type SidebarTab = 'file' | 'calendar' | 'trash' | 'git';
 type MainView = 'note' | 'graph';
 interface DailyNoteEntry {
   date: string;
@@ -137,6 +140,17 @@ function App() {
   const [isTagsCollapsed, setIsTagsCollapsed] = useState<boolean>(
     readTagsPanelCollapsed,
   );
+  const [gitEnabled, setGitEnabled] = useState(false);
+  const gitEnabledRef = useRef(gitEnabled);
+  useEffect(() => {
+    gitEnabledRef.current = gitEnabled;
+  }, [gitEnabled]);
+  const [gitStatusList, setGitStatusList] = useState<GitFileStatus[]>([]);
+  const [gitLogList, setGitLogList] = useState<GitCommit[]>([]);
+  const [gitDiff, setGitDiff] = useState<string | null>(null);
+  const [gitSelectedFile, setGitSelectedFile] = useState<string | null>(null);
+  const [gitCommitMessage, setGitCommitMessage] = useState('');
+  const [isGitCommitting, setIsGitCommitting] = useState(false);
   useEffect(() => {
     try {
       window.localStorage.setItem(
@@ -315,6 +329,94 @@ function App() {
     return next;
   }, []);
 
+  /** Git status とコミットログを取り直す。失敗しても前のスナップショットを保持する。 */
+  const refreshGit = useCallback(async () => {
+    if (!gitEnabledRef.current) return;
+    try {
+      const [status, log] = await Promise.all([
+        window.api.gitStatus(),
+        window.api.gitLog(),
+      ]);
+      setGitStatusList(status);
+      setGitLogList(log);
+    } catch {
+      console.error('failed to refresh git status');
+    }
+  }, []);
+
+  const handleGitCommit = useCallback(async () => {
+    if (!gitCommitMessage.trim()) return;
+    setIsGitCommitting(true);
+    try {
+      const result = await window.api.gitCommit(gitCommitMessage);
+      if (result.committed) {
+        setGitCommitMessage('');
+        flashStatus('Committed');
+      } else {
+        flashStatus('Nothing to commit');
+      }
+      await refreshGit();
+    } catch {
+      flashStatus('Failed to commit');
+    } finally {
+      setIsGitCommitting(false);
+    }
+  }, [gitCommitMessage, refreshGit, flashStatus]);
+
+  const handleGitStage = useCallback(
+    async (path: string) => {
+      try {
+        await window.api.gitStage(path);
+        await refreshGit();
+      } catch {
+        flashStatus('Failed to stage file');
+      }
+    },
+    [refreshGit, flashStatus],
+  );
+
+  const handleGitUnstage = useCallback(
+    async (path: string) => {
+      try {
+        await window.api.gitUnstage(path);
+        await refreshGit();
+      } catch {
+        flashStatus('Failed to unstage file');
+      }
+    },
+    [refreshGit, flashStatus],
+  );
+
+  const handleGitDiscard = useCallback(
+    async (path: string) => {
+      if (!window.confirm('Discard changes to this file?')) return;
+      try {
+        await window.api.gitDiscard(path);
+        await refreshGit();
+        setGitSelectedFile(null);
+      } catch {
+        flashStatus('Failed to discard file changes');
+      }
+    },
+    [refreshGit, flashStatus],
+  );
+
+  const handleGitSelectFile = useCallback(
+    async (path: string | null) => {
+      setGitSelectedFile(path);
+      setGitDiff(null);
+      if (!path) return;
+      try {
+        const diff = await window.api.gitDiff(path);
+        setGitDiff(diff);
+      } catch {
+        setGitDiff('');
+        flashStatus('Failed to load diff');
+      }
+    },
+    [flashStatus],
+  );
+
   /** ゴミ箱一覧を取り直す。 */
   const refreshTrashedNotes = useCallback(async () => {
     setTrashedNotes(await window.api.listTrashedNotes());
@@ -383,6 +485,7 @@ function App() {
     const loaded = await window.api.readSettings();
     const vault = await window.api.getVault();
     setVaultPath(vault.path);
+    setGitEnabled(!!vault.gitEnabled);
     setVaultReady(true);
     hydrateDisabledPlugins(loaded.disabledPlugins);
     configurePluginPersistence((ids) => {
@@ -422,6 +525,7 @@ function App() {
     const res = await window.api.chooseVault();
     if (!res) return;
     setVaultPath(res.path);
+    setGitEnabled(!!res.gitEnabled);
     await refreshTree();
     await refreshTags().catch(() => {});
     await refreshTrashedNotes().catch(() => {});
@@ -1268,6 +1372,7 @@ function App() {
         onImportMarkdown={handleImportMarkdown}
         onExportMarkdown={handleExportMarkdown}
         statusMessage={actionStatus}
+        gitEnabled={gitEnabled}
         expandedFolders={expandedFolders}
         onToggleFolder={handleToggleFolder}
         dailyNotes={dailyNotes}
@@ -1315,6 +1420,24 @@ function App() {
               data={graphData}
               onOpenNote={handleOpenNoteFromGraph}
               settings={graphSettings}
+            />
+          ) : sidebarTab === 'git' ? (
+            <GitView
+              isOpen={true}
+              gitEnabled={gitEnabled}
+              status={gitStatusList}
+              log={gitLogList}
+              diff={gitDiff}
+              selectedFile={gitSelectedFile}
+              isCommitting={isGitCommitting}
+              commitMessage={gitCommitMessage}
+              onRefresh={refreshGit}
+              onCommitMessageChange={setGitCommitMessage}
+              onCommit={handleGitCommit}
+              onStage={handleGitStage}
+              onUnstage={handleGitUnstage}
+              onDiscard={handleGitDiscard}
+              onSelectFile={handleGitSelectFile}
             />
           ) : (
             <MarkdownEditor

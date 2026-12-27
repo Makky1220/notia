@@ -33,7 +33,65 @@ export interface GitCommitResult {
   hash?: string;
 }
 
-/** Generous cap so `status --porcelain` on a large vault cannot overflow. */
+/** One file's status as reported by `git status --porcelain`. */
+export interface GitFileStatus {
+  path: string;
+  /** Two-column XY status: index (staged) then working tree (unstaged). */
+  xy: string;
+  staged: boolean;
+  modified: boolean;
+  added: boolean;
+  deleted: boolean;
+  untracked: boolean;
+  renamed: boolean;
+  copied: boolean;
+  typechanged: boolean;
+  unmerged: boolean;
+  untrackedOrIgnored?: 'untracked' | 'ignored';
+}
+
+/** One commit entry from `git log`. */
+export interface GitCommit {
+  hash: string;
+  shortHash: string;
+  subject: string;
+  body: string;
+  authorName: string;
+  authorEmail: string;
+  date: string;
+}
+
+/** Parses a `--porcelain` line (v1 format) into a `GitFileStatus`. */
+function parsePorcelainLine(line: string): GitFileStatus | null {
+  if (line.length < 3) return null;
+  const xy = line.slice(0, 2);
+  const path = line.slice(3).trim();
+  // Handle quoted paths (e.g. path with special characters): `"<path>" -> <path>`.
+  const unquoted =
+    path.startsWith('"') && path.endsWith('"')
+      ? path.slice(1, -1).replace(/\\(.)/g, '$1')
+      : path;
+  const [indexStatus, worktreeStatus] = xy.split('') as [string, string];
+  const status: GitFileStatus = {
+    path: unquoted,
+    xy,
+    staged: indexStatus !== ' ' && indexStatus !== '?',
+    modified: worktreeStatus === 'M',
+    added: worktreeStatus === 'A' || indexStatus === 'A',
+    deleted: worktreeStatus === 'D' || indexStatus === 'D',
+    untracked: xy === '??',
+    renamed: indexStatus === 'R' || worktreeStatus === 'R',
+    copied: indexStatus === 'C' || worktreeStatus === 'C',
+    typechanged: indexStatus === 'T' || worktreeStatus === 'T',
+    unmerged:
+      ['A', 'U', 'D'].includes(indexStatus) &&
+      ['A', 'U', 'D'].includes(worktreeStatus),
+    untrackedOrIgnored: xy === '??' ? 'untracked' : undefined,
+  };
+  return status;
+}
+
+/** Generous cap so `status --porcelain`/`log`/`diff` on a large vault cannot overflow. */
 const MAX_BUFFER = 10 * 1024 * 1024;
 
 /** Fallback identity for repositories without a configured `user.name`/`email`. */
@@ -125,6 +183,114 @@ export async function commitAll(
 ): Promise<GitCommitResult> {
   await runGit(['add', '-A'], root);
   if (!(await hasUncommittedChanges(root))) {
+    return { committed: false };
+  }
+
+  try {
+    await runGit(['commit', '-m', message], root);
+  } catch (error) {
+    if (!(error instanceof GitError) || !IDENTITY_ERROR.test(error.stderr)) {
+      throw error;
+    }
+    await runGit([...FALLBACK_IDENTITY, 'commit', '-m', message], root);
+  }
+
+  const hash = (await runGit(['rev-parse', 'HEAD'], root)).trim();
+  return { committed: true, hash };
+}
+
+/**
+ * List changed files in `root` via `git status --porcelain`.
+ * Resolves to an empty array when the working tree is clean.
+ */
+export async function getStatus(root: string): Promise<GitFileStatus[]> {
+  const output = await runGit(['status', '--porcelain'], root);
+  if (output.trim() === '') return [];
+  return output
+    .split('\n')
+    .map((line) => parsePorcelainLine(line))
+    .filter((entry): entry is GitFileStatus => entry !== null);
+}
+
+/**
+ * List recent commits in `root` via `git log`.
+ * `limit` caps the number of returned commits (default 50).
+ */
+export async function getLog(root: string, limit = 50): Promise<GitCommit[]> {
+  const output = await runGit(
+    [
+      'log',
+      `-n`,
+      String(limit),
+      '--format=%H%x00%s%x00%an%x00%ae%x00%ad',
+    ],
+    root,
+  );
+  if (output.trim() === '') return [];
+  // One commit per line, fields separated by NUL.
+  return output
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const fields = line.split('\u0000');
+      if (fields.length < 5) return null;
+      const [hash, subject, authorName, authorEmail, date] = fields;
+      return {
+        hash: hash.trim(),
+        shortHash: hash.trim().slice(0, 7),
+        subject,
+        body: '',
+        authorName,
+        authorEmail,
+        date,
+      };
+    })
+    .filter((entry): entry is GitCommit => entry !== null);
+}
+
+/**
+ * Show the unified diff for `path` (or all changes when `path` is omitted).
+ * Resolves to an empty string when there is no diff for the given path.
+ */
+export async function getDiff(root: string, path?: string): Promise<string> {
+  const args = ['diff', '--'];
+  if (path) args.push(path);
+  return runGit(args, root);
+}
+
+/** Stage a single file (`git add -- <path>`). */
+export async function stageFile(root: string, path: string): Promise<void> {
+  await runGit(['add', '--', path], root);
+}
+
+/** Unstage a single file (`git reset -q -- <path>`). */
+export async function unstageFile(root: string, path: string): Promise<void> {
+  await runGit(['reset', '-q', '--', path], root);
+}
+
+/**
+ * Discard a file's working-tree changes (`git restore -- <path>`) and unstage
+ * it if staged (`git restore --staged -- <path>`).
+ */
+export async function discardFile(root: string, path: string): Promise<void> {
+  await runGit(['restore', '--staged', '--', path], root);
+  await runGit(['restore', '--', path], root);
+}
+
+/**
+ * Commit currently staged changes with `message`.
+ *
+ * Resolves to `{ committed: false }` when nothing is staged (no empty commit),
+ * otherwise `{ committed: true, hash }`. A missing author identity is retried
+ * once with `FALLBACK_IDENTITY`; other failures reject with a `GitError`.
+ */
+export async function commit(
+  root: string,
+  message: string,
+): Promise<GitCommitResult> {
+  // Check status porcelain for staged entries (no empty commit when clean).
+  const statuses = await getStatus(root);
+  if (!statuses.some((s) => s.staged)) {
     return { committed: false };
   }
 

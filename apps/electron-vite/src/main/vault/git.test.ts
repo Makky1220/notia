@@ -7,9 +7,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import {
   commitAll,
+  discardFile,
   ensureRepo,
+  getDiff,
+  getLog,
+  getStatus,
   hasUncommittedChanges,
   isGitAvailable,
+  stageFile,
+  unstageFile,
+  commit,
 } from './git';
 
 let root: string;
@@ -107,5 +114,115 @@ describe('git', () => {
       'HEAD',
     ]);
     expect(show).toMatch(/^D\tgone\.md$/m);
+  });
+
+  it('reports modified/added/deleted/untracked files via getStatus', async () => {
+    await ensureRepo(root);
+    await write('note.md', '# one');
+    await commitAll(root, 'chore: add note');
+    await expect(getStatus(root)).resolves.toEqual([]);
+
+    await write('note.md', '# two'); // modified, unstaged
+    await write('new.md', '# new'); // untracked
+    const beforeStage = await getStatus(root);
+    expect(
+      beforeStage.some((s) => s.path === 'note.md' && s.modified && !s.staged),
+    ).toBe(true);
+    expect(beforeStage.some((s) => s.path === 'new.md' && s.untracked)).toBe(
+      true,
+    );
+
+    await git(root, ['add', 'new.md']); // staged added
+    const afterStage = await getStatus(root);
+    expect(
+      afterStage.some((s) => s.path === 'new.md' && s.added && s.staged),
+    ).toBe(true);
+
+    await fs.rm(path.join(root, 'note.md')); // deleted, unstaged
+    const afterDelete = await getStatus(root);
+    expect(
+      afterDelete.some((s) => s.path === 'note.md' && s.deleted && !s.staged),
+    ).toBe(true);
+  });
+
+  it('returns recent commits via getLog', async () => {
+    await ensureRepo(root);
+    await write('a.md', '# a');
+    await commitAll(root, 'chore: first');
+    await write('b.md', '# b');
+    await commitAll(root, 'chore: second');
+
+    const log = await getLog(root);
+    expect(log.length).toBeGreaterThanOrEqual(2);
+    const subjects = log.map((c) => c.subject);
+    expect(subjects).toContain('chore: first');
+    expect(subjects).toContain('chore: second');
+    for (const c of log) {
+      expect(c.hash).toMatch(/^[0-9a-f]{40}$/);
+      expect(c.shortHash).toBe(c.hash.slice(0, 7));
+      expect(c.date).toBeTruthy();
+    }
+  });
+
+  it('returns diff for a file and empty for untracked via getDiff', async () => {
+    await ensureRepo(root);
+    await write('note.md', '# one');
+    await commitAll(root, 'chore: add note');
+    await write('note.md', '# two');
+
+    const diff = await getDiff(root, 'note.md');
+    expect(diff).toContain('# one');
+    expect(diff).toContain('# two');
+
+    await write('untracked.md', '# untracked');
+    const untrackedDiff = await getDiff(root, 'untracked.md');
+    expect(untrackedDiff).toBe('');
+  });
+
+  it('commits with a message via commit and no-ops when clean', async () => {
+    await ensureRepo(root);
+    await write('note.md', '# one');
+    await commitAll(root, 'chore: base');
+    await write('note.md', '# two'); // modify
+    await stageFile(root, 'note.md'); // stage the modification
+
+    const first = await commit(root, 'feat: add note');
+    expect(first.committed).toBe(true);
+    expect(first.hash).toMatch(/^[0-9a-f]{7,64}$/);
+
+    const log = await git(root, ['log', '--oneline']);
+    expect(log).toContain('feat: add note');
+
+    const second = await commit(root, 'feat: nothing');
+    expect(second).toEqual({ committed: false });
+  });
+
+  it('stages and unstages a single file', async () => {
+    await ensureRepo(root);
+    await write('stage.md', '# stage');
+    await stageFile(root, 'stage.md');
+
+    const staged = await getStatus(root);
+    expect(
+      staged.some((s) => s.path === 'stage.md' && s.staged && s.added),
+    ).toBe(true);
+
+    await unstageFile(root, 'stage.md');
+    const unstaged = await getStatus(root);
+    expect(
+      unstaged.some((s) => s.path === 'stage.md' && !s.staged && s.untracked),
+    ).toBe(true);
+  });
+
+  it('discards working tree changes via discardFile', async () => {
+    await ensureRepo(root);
+    await write('discard.md', '# v1');
+    await commitAll(root, 'chore: add discard');
+    await write('discard.md', '# v2');
+
+    await discardFile(root, 'discard.md');
+    const content = await fs.readFile(path.join(root, 'discard.md'), 'utf8');
+    expect(content).toBe('# v1');
+    await expect(getStatus(root)).resolves.toEqual([]);
   });
 });

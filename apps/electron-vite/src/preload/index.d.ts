@@ -137,6 +137,38 @@ export interface TrashedNote {
 
 export type ViewMode = 'editor' | 'split' | 'preview';
 
+/** One file's status as reported by `git status --porcelain`. */
+export interface GitFileStatus {
+  path: string;
+  xy: string;
+  staged: boolean;
+  modified: boolean;
+  added: boolean;
+  deleted: boolean;
+  untracked: boolean;
+  renamed: boolean;
+  copied: boolean;
+  typechanged: boolean;
+  unmerged: boolean;
+  untrackedOrIgnored?: 'untracked' | 'ignored';
+}
+
+/** One commit entry from `git log`. */
+export interface GitCommit {
+  hash: string;
+  shortHash: string;
+  subject: string;
+  body: string;
+  authorName: string;
+  authorEmail: string;
+  date: string;
+}
+
+export interface GitCommitResult {
+  committed: boolean;
+  hash?: string;
+}
+
 export interface SettingsFont {
   ui: string;
   editor: string;
@@ -243,6 +275,14 @@ declare global {
       getPathForFile: (file: File) => string;
       resizeWindow: (width: number, height: number) => Promise<void>;
       openSettingsWindow: () => Promise<void>;
+      // git (vault change management)
+      gitStatus: () => Promise<GitFileStatus[]>;
+      gitLog: (limit?: number) => Promise<GitCommit[]>;
+      gitDiff: (path?: string) => Promise<string>;
+      gitCommit: (message: string) => Promise<GitCommitResult>;
+      gitStage: (path: string) => Promise<void>;
+      gitUnstage: (path: string) => Promise<void>;
+      gitDiscard: (path: string) => Promise<void>;
       onSettingsChanged: (callback: (settings: unknown) => void) => () => void;
       // vault
       getVault: () => Promise<{
