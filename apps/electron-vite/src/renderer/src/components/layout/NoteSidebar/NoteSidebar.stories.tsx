@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent } from 'storybook/test';
-import { createRef, useState, type ComponentProps } from 'react';
+import { useState, useRef, type ComponentProps } from 'react';
 
 import { NoteSidebar } from './NoteSidebar';
 import {
@@ -12,9 +12,19 @@ import {
   mockTrashedNotes,
 } from '../../__fixtures__/mock-data';
 
+// `searchInputRef` is created inside the wrapper instead of living in story
+// args: React mutates a ref's `.current` to the DOM node, and Storybook's arg
+// type inference recurses forever over that cyclic DOM object.
+const NoteSidebarStory = (
+  props: Omit<ComponentProps<typeof NoteSidebar>, 'searchInputRef'>,
+) => {
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  return <NoteSidebar {...props} searchInputRef={searchInputRef} />;
+};
+
 const meta = {
   title: 'Components/layout/NoteSidebar',
-  component: NoteSidebar,
+  component: NoteSidebarStory,
   tags: ['autodocs'],
   parameters: {
     layout: 'fullscreen',
@@ -26,7 +36,7 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof NoteSidebar>;
+} satisfies Meta<typeof NoteSidebarStory>;
 
 export default meta;
 
@@ -59,23 +69,20 @@ const baseArgs = {
   searchQuery: '',
   onSearchQueryChange: fn(),
   searchResults: [],
-  searchInputRef: createRef<HTMLInputElement>(),
   tags: mockTags,
   selectedTagIds: [],
   tagSortMode: 'manual' as const,
   onTagSortModeChange: fn(),
   tagFilterMode: 'any' as const,
   onTagFilterModeChange: fn(),
-  untaggedCount: 0,
-  isUntaggedView: false,
-  onShowUntagged: fn(),
   onToggleTag: fn(),
-  onCreateTag: fn(),
   onRenameTag: fn(),
   onDeleteTag: fn(),
   onSetTagColor: fn(),
   onReorderTags: fn(),
   onClearSelection: fn(),
+  isTagsCollapsed: true,
+  onToggleTagsCollapsed: fn(),
   tagFilteredNotes: [],
   isTagFiltering: false,
   trashedNotes: mockTrashedNotes,
@@ -110,10 +117,12 @@ export const EmptyTree: Story = {
   },
 };
 
-const StatefulSidebar = (args: ComponentProps<typeof NoteSidebar>) => {
+const StatefulSidebar = (
+  args: Omit<ComponentProps<typeof NoteSidebar>, 'searchInputRef'>,
+) => {
   const [query, setQuery] = useState('');
   return (
-    <NoteSidebar
+    <NoteSidebarStory
       {...args}
       searchQuery={query}
       onSearchQueryChange={(next) => {
@@ -186,11 +195,12 @@ export const SearchEscapeClears: Story = {
   },
 };
 
-export const TagsTab: Story = {
+export const TagsPanel: Story = {
   args: {
     ...baseArgs,
-    sidebarTab: 'tags',
+    sidebarTab: 'file',
     onSidebarTabChange: fn(),
+    isTagsCollapsed: false,
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('urgent')).toBeTruthy();
@@ -198,11 +208,12 @@ export const TagsTab: Story = {
   },
 };
 
-export const TagsTabEmpty: Story = {
+export const TagsPanelEmpty: Story = {
   args: {
     ...baseArgs,
-    sidebarTab: 'tags',
+    sidebarTab: 'file',
     onSidebarTabChange: fn(),
+    isTagsCollapsed: false,
     tags: [],
   },
   play: async ({ canvas }) => {
@@ -210,11 +221,12 @@ export const TagsTabEmpty: Story = {
   },
 };
 
-export const TagsTabWithSelection: Story = {
+export const TagsPanelWithSelection: Story = {
   args: {
     ...baseArgs,
-    sidebarTab: 'tags',
+    sidebarTab: 'file',
     onSidebarTabChange: fn(),
+    isTagsCollapsed: false,
     selectedTagIds: ['tag:urgent'],
   },
   play: async ({ canvas, args }) => {
@@ -223,6 +235,20 @@ export const TagsTabWithSelection: Story = {
       canvas.getByRole('button', { name: 'Clear tag selection' }),
     );
     await expect(args.onClearSelection).toHaveBeenCalled();
+  },
+};
+
+export const TagsPanelCollapsed: Story = {
+  args: {
+    ...baseArgs,
+    sidebarTab: 'file',
+    onSidebarTabChange: fn(),
+    isTagsCollapsed: true,
+  },
+  play: async ({ canvas, args }) => {
+    await expect(canvas.queryByText('urgent')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: /^Tags/ }));
+    await expect(args.onToggleTagsCollapsed).toHaveBeenCalled();
   },
 };
 
@@ -316,22 +342,6 @@ export const TagFilterAllModeBadge: Story = {
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('2 tagged notes · All')).toBeTruthy();
-  },
-};
-
-export const UntaggedFilterResults: Story = {
-  args: {
-    ...baseArgs,
-    sidebarTab: 'file',
-    onSidebarTabChange: fn(),
-    isUntaggedView: true,
-    tagFilteredNotes: [
-      { id: 'note-loose', title: 'loose', folderId: null, updatedAt: 0 },
-    ],
-  },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText('1 untagged notes')).toBeTruthy();
-    await expect(canvas.getByText('loose')).toBeTruthy();
   },
 };
 

@@ -21,7 +21,10 @@
  *   are all trashed and which has no `.gitkeep` yields no folder row, so a
  *   deleted folder stays hidden until the user re-creates it.
  * - Tags are deduplicated case-insensitively as `tag:<lowercased name>` while
- *   the first-seen spelling is kept as `tags.name`.
+ *   the first-seen spelling is kept as `tags.name`. The tag registry
+ *   (`.notia/tags.json`) is intentionally NOT pruned here: an external edit
+ *   or git checkout can temporarily hide a tag, and its colour / manual order
+ *   must survive so it is restored when the tag comes back.
  * - Running twice over an unchanged vault yields the same counts and no
  *   duplicate rows.
  */
@@ -38,6 +41,7 @@ import {
   titleFromFileName,
   writeVaultFile,
 } from './vault-store';
+import { enqueueVaultMutation } from './vault-mutation-queue';
 
 export interface VaultIndexSummary {
   /** Indexed note rows, including trashed ones (`deleted_at != null`). */
@@ -70,7 +74,16 @@ const TAG_PREFIX = 'tag:';
  * Full rescan of `vaultRoot` into the derived SQLite tables. All writes run
  * in one transaction; any failure rolls back and rethrows.
  */
-export async function rebuildVaultIndex(
+export function rebuildVaultIndex(
+  db: DatabaseSync,
+  vaultRoot: string,
+): Promise<VaultIndexSummary> {
+  return enqueueVaultMutation(vaultRoot, () =>
+    rebuildVaultIndexNow(db, vaultRoot),
+  );
+}
+
+async function rebuildVaultIndexNow(
   db: DatabaseSync,
   vaultRoot: string,
 ): Promise<VaultIndexSummary> {

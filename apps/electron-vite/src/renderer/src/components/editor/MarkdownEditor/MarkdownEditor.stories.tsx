@@ -147,11 +147,14 @@ export const WithTags: Story = {
     onAddTag: fn(),
     onRemoveTag: fn(),
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, args }) => {
     await expect(canvas.getByText('urgent')).toBeTruthy();
-    await expect(
-      canvas.getByRole('combobox', { name: 'Add tag' }),
-    ).toBeTruthy();
+    const input = canvas.getByRole('combobox', { name: 'Add tag' });
+    await userEvent.type(input, 'new-tag{enter}');
+    await expect(args.onAddTag).toHaveBeenCalledWith('new-tag');
+    await expect(input).toHaveValue('');
+    // 追加後もフォーカスは残り、未付与タグの候補が再表示される
+    await expect(canvas.getByRole('option', { name: 'Work' })).toBeTruthy();
   },
 };
 
@@ -168,10 +171,101 @@ export const WithTagsAllAssigned: Story = {
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('日本語')).toBeTruthy();
-    // 全部付け済みなら追加コントロールは出さない
+    // 全タグ付与済みでも新規タグを入力できる ghost 入力欄は残る
     await expect(
-      canvas.queryByRole('combobox', { name: 'Add tag' }),
-    ).toBeNull();
+      canvas.getByRole('combobox', { name: 'Add tag' }),
+    ).toBeTruthy();
+  },
+};
+
+export const UntaggedTagInput: Story = {
+  args: {
+    ...baseArgs,
+    activeNote: mockActiveNote,
+    content: mockContent,
+    viewMode: 'editor',
+    noteTags: [],
+    allTags: mockTags,
+    onAddTag: fn(),
+    onRemoveTag: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    const input = canvas.getByRole('combobox', { name: 'Add tag' });
+    await userEvent.click(input);
+    await userEvent.click(canvas.getByRole('option', { name: 'urgent' }));
+    await expect(args.onAddTag).toHaveBeenCalledWith('urgent');
+  },
+};
+
+export const TagKeyboardSelection: Story = {
+  args: {
+    ...baseArgs,
+    activeNote: mockActiveNote,
+    content: mockContent,
+    viewMode: 'editor',
+    noteTags: [],
+    allTags: mockTags,
+    onAddTag: fn(),
+    onRemoveTag: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    const input = canvas.getByRole('combobox', { name: 'Add tag' });
+    await userEvent.click(input);
+    await expect(input).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    await expect(args.onAddTag).toHaveBeenCalledWith('recipe');
+    await expect(input).toHaveValue('');
+  },
+};
+
+export const TagImeEnterIgnored: Story = {
+  args: {
+    ...baseArgs,
+    activeNote: mockActiveNote,
+    content: mockContent,
+    viewMode: 'editor',
+    noteTags: [],
+    allTags: mockTags,
+    onAddTag: fn(),
+    onRemoveTag: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    const input = canvas.getByRole('combobox', { name: 'Add tag' });
+    await userEvent.type(input, 'new-tag');
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        code: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        isComposing: true,
+      }),
+    );
+    await expect(args.onAddTag).not.toHaveBeenCalled();
+    await expect(input).toHaveValue('new-tag');
+  },
+};
+
+export const TagEscapeClears: Story = {
+  args: {
+    ...baseArgs,
+    activeNote: mockActiveNote,
+    content: mockContent,
+    viewMode: 'editor',
+    noteTags: [],
+    allTags: mockTags,
+    onAddTag: fn(),
+    onRemoveTag: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    const input = canvas.getByRole('combobox', { name: 'Add tag' });
+    await userEvent.type(input, 'draft');
+    await expect(canvas.queryByRole('option', { name: 'urgent' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await expect(input).toHaveValue('');
+    await expect(args.onAddTag).not.toHaveBeenCalled();
+    // Esc 後もフォーカスが残るため、候補が再表示される
+    await expect(canvas.getByRole('option', { name: 'urgent' })).toBeTruthy();
   },
 };
 

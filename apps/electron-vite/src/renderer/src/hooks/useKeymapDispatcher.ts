@@ -52,6 +52,21 @@ export function useKeymapDispatcher({
       if (disabledRef.current) return;
       if (event.defaultPrevented) return;
 
+      // Capture-phase handler runs before React input handlers, so an input's
+      // stopPropagation (e.g. the tag input clearing on Esc) cannot stop this.
+      // Reserve Escape for the focused editable element itself.
+      if (event.key === 'Escape') {
+        const active = document.activeElement;
+        if (
+          active instanceof HTMLElement &&
+          (active.tagName === 'INPUT' ||
+            active.tagName === 'TEXTAREA' ||
+            active.isContentEditable)
+        ) {
+          return;
+        }
+      }
+
       for (const action of KEYMAP_ACTIONS) {
         const combo = bindingsRef.current[action.id];
         if (!combo || !matchesCombo(event, combo, PLATFORM)) continue;

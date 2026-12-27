@@ -29,23 +29,22 @@ const baseArgs = {
   selectedTagIds: [],
   sortMode: 'manual' as const,
   filterMode: 'any' as const,
-  untaggedCount: 2,
-  isUntaggedView: false,
   onToggleTag: fn(),
-  onCreateTag: fn(),
   onRenameTag: fn(),
   onDeleteTag: fn(),
   onSetTagColor: fn(),
   onReorderTags: fn(),
   onSortModeChange: fn(),
   onFilterModeChange: fn(),
-  onShowUntagged: fn(),
   onClearSelection: fn(),
 };
 
 export const Default: Story = {
   args: {
     ...baseArgs,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText('Untagged')).toBeNull();
   },
 };
 
@@ -66,6 +65,12 @@ export const Empty: Story = {
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('No tags yet')).toBeTruthy();
+    await expect(
+      canvas.queryByRole('textbox', { name: 'New tag name' }),
+    ).toBeNull();
+    await expect(
+      canvas.queryByRole('button', { name: 'Create tag' }),
+    ).toBeNull();
   },
 };
 
@@ -76,29 +81,6 @@ export const ToggleTag: Story = {
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByText('urgent'));
     await expect(args.onToggleTag).toHaveBeenCalledWith('tag:urgent');
-  },
-};
-
-export const CreateTag: Story = {
-  args: {
-    ...baseArgs,
-  },
-  play: async ({ canvas, args }) => {
-    const input = canvas.getByRole('textbox', { name: 'New tag name' });
-    await userEvent.type(input, 'idea{Enter}');
-    await expect(args.onCreateTag).toHaveBeenCalledWith('idea');
-    await expect(input).toHaveValue('');
-  },
-};
-
-export const CreateTagIgnoresBlank: Story = {
-  args: {
-    ...baseArgs,
-  },
-  play: async ({ canvas, args }) => {
-    const input = canvas.getByRole('textbox', { name: 'New tag name' });
-    await userEvent.type(input, '   {Enter}');
-    await expect(args.onCreateTag).not.toHaveBeenCalled();
   },
 };
 
@@ -203,15 +185,5 @@ export const SetTagColor: Story = {
       'recipe',
       'teal',
     );
-  },
-};
-
-export const ShowUntagged: Story = {
-  args: {
-    ...baseArgs,
-  },
-  play: async ({ canvas, args }) => {
-    await userEvent.click(canvas.getByText('Untagged'));
-    await expect(args.onShowUntagged).toHaveBeenCalled();
   },
 };

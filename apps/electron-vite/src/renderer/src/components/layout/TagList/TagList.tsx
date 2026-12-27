@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Check,
-  GripVertical,
-  Inbox,
-  Plus,
-  Search,
-  Tag as TagIcon,
-  X,
-} from 'lucide-react';
+import { Check, GripVertical, Search, Tag as TagIcon, X } from 'lucide-react';
 import {
   TAG_COLOR_PRESETS,
   tagColorHex,
@@ -30,17 +22,13 @@ interface Props {
   selectedTagIds: string[];
   sortMode: TagSortMode;
   filterMode: TagFilterMode;
-  untaggedCount: number;
-  isUntaggedView: boolean;
   onToggleTag: (id: string) => void;
-  onCreateTag: (name: string) => void;
   onRenameTag: (id: string, name: string) => void;
   onDeleteTag: (id: string) => void;
   onSetTagColor: (id: string, name: string, color: TagColor | null) => void;
   onReorderTags: (ordered: { id: string; name: string }[]) => void;
   onSortModeChange: (mode: TagSortMode) => void;
   onFilterModeChange: (mode: TagFilterMode) => void;
-  onShowUntagged: () => void;
   onClearSelection?: () => void;
 }
 
@@ -269,20 +257,15 @@ export const TagList = ({
   selectedTagIds,
   sortMode,
   filterMode,
-  untaggedCount,
-  isUntaggedView,
   onToggleTag,
-  onCreateTag,
   onRenameTag,
   onDeleteTag,
   onSetTagColor,
   onReorderTags,
   onSortModeChange,
   onFilterModeChange,
-  onShowUntagged,
   onClearSelection,
 }: Props) => {
-  const [newTagName, setNewTagName] = useState('');
   const [tagQuery, setTagQuery] = useState('');
   const [contextMenu, setContextMenu] = useState<{
     position: { x: number; y: number };
@@ -297,13 +280,6 @@ export const TagList = ({
     () => sortTags(filterTags(tags, tagQuery, selectedTagIds), sortMode),
     [tags, tagQuery, selectedTagIds, sortMode],
   );
-
-  const handleCreate = () => {
-    const trimmed = newTagName.trim();
-    if (!trimmed) return;
-    onCreateTag(trimmed);
-    setNewTagName('');
-  };
 
   const reorder = (dragged: string, target: string) => {
     const manualIds = sortTags(tags, 'manual').map((tag) => tag.id);
@@ -330,32 +306,6 @@ export const TagList = ({
   return (
     <div className="flex min-h-full flex-col">
       <div className="sticky top-0 z-10 bg-app-sidebar">
-        <div className="flex items-center gap-1 border-b border-app-border px-2 py-2">
-          <input
-            type="text"
-            value={newTagName}
-            onChange={(e) => setNewTagName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleCreate();
-              }
-            }}
-            placeholder="New tag"
-            aria-label="New tag name"
-            className="h-7 min-w-0 flex-1 rounded-md border border-app-border bg-app-surface px-2 text-xs text-app-text-primary placeholder:text-app-text-muted outline-none focus:border-app-accent"
-          />
-          <Button
-            variant="primary"
-            size="md"
-            onClick={handleCreate}
-            title="Create tag"
-            aria-label="Create tag"
-          >
-            <Plus size={14} />
-          </Button>
-        </div>
-
         <div className="flex items-center gap-1 border-b border-app-border px-2 py-1.5">
           <div className="relative min-w-0 flex-1">
             <Search
@@ -446,33 +396,12 @@ export const TagList = ({
       </div>
 
       <div className="px-2 py-1">
-        <button
-          type="button"
-          aria-pressed={isUntaggedView}
-          onClick={onShowUntagged}
-          className={`mb-1 flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors ${
-            isUntaggedView
-              ? 'bg-app-hover text-app-accent'
-              : 'text-app-text-muted hover:bg-app-hover hover:text-app-text-secondary'
-          }`}
-        >
-          <span className="flex min-w-0 items-center gap-1.5">
-            <Inbox size={12} className="shrink-0" />
-            <span className="truncate">Untagged</span>
-          </span>
-          <span className="shrink-0 rounded-full bg-app-bg px-1.5 text-[10px] text-app-text-muted">
-            {untaggedCount}
-          </span>
-        </button>
-
-        <div className="mb-1 border-t border-app-border" />
-
         {tags.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-app-text-muted">
             <TagIcon size={28} />
             <p className="text-xs">No tags yet</p>
             <p className="px-4 text-center text-[10px]">
-              Tags classify notes across folders. Create your first tag above.
+              Add tags to a note from its editor to classify it across folders.
             </p>
           </div>
         ) : visibleTags.length === 0 ? (

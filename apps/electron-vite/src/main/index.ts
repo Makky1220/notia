@@ -22,6 +22,7 @@ import {
   summarizeDbTags,
 } from './vault/tag-meta';
 import * as vault from './vault/vault-repository';
+import { enqueueVaultMutation } from './vault/vault-mutation-queue';
 import { createVaultService } from './vault/vault-service';
 import { importMarkdownIntoVault } from './vault/vault-import';
 import {
@@ -181,6 +182,20 @@ function registerIpcHandlers(): void {
     return vault.createTag(db, vaultRoot(), name ?? '');
   });
 
+  ipcMain.handle(
+    'tags:add-to-note',
+    async (_, noteId: string, name: string) => {
+      return vault.addTagToNote(db, vaultRoot(), noteId, name ?? '');
+    },
+  );
+
+  ipcMain.handle(
+    'tags:remove-from-note',
+    async (_, noteId: string, tagId: string) => {
+      return vault.removeTagFromNote(db, vaultRoot(), noteId, tagId ?? '');
+    },
+  );
+
   ipcMain.handle('tags:rename', async (_, id: string, name: string) => {
     return vault.renameTag(db, vaultRoot(), id, name);
   });
@@ -207,13 +222,15 @@ function registerIpcHandlers(): void {
       const root = vaultRoot();
       const tagId = normalizeTagId(id ?? '');
       if (tagId === null) return listTagSummaries(db, root);
-      await setTagColorInRegistry(
-        root,
-        tagId,
-        name ?? '',
-        isTagColor(color) ? color : null,
-      );
-      return listTagSummaries(db, root);
+      return enqueueVaultMutation(root, async () => {
+        await setTagColorInRegistry(
+          root,
+          tagId,
+          name ?? '',
+          isTagColor(color) ? color : null,
+        );
+        return listTagSummaries(db, root);
+      });
     },
   );
 
@@ -230,8 +247,10 @@ function registerIpcHandlers(): void {
         seen.add(tagId);
         return [{ id: tagId, name: entry.name }];
       });
-      await reorderTagRegistry(root, safe);
-      return listTagSummaries(db, root);
+      return enqueueVaultMutation(root, async () => {
+        await reorderTagRegistry(root, safe);
+        return listTagSummaries(db, root);
+      });
     },
   );
 

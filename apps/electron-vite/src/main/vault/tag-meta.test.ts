@@ -11,6 +11,7 @@ import { createDatabase } from '../db/database';
 import {
   listTagSummaries,
   mergeTagSummaries,
+  pruneTagRegistry,
   readTagRegistry,
   registerTags,
   removeTagFromRegistry,
@@ -146,6 +147,30 @@ describe('registry mutations', () => {
     expect((await readTagRegistry(root)).tags).toEqual([]);
   });
 
+  it('prunes entries not kept by any note', async () => {
+    await registerTags(root, [
+      { id: 'tag:a', name: 'a' },
+      { id: 'tag:b', name: 'b' },
+    ]);
+    await setTagColorInRegistry(root, 'tag:b', 'b', 'green');
+
+    await pruneTagRegistry(root, ['tag:b']);
+    expect((await readTagRegistry(root)).tags).toEqual([
+      { id: 'tag:b', name: 'b', color: 'green' },
+    ]);
+  });
+
+  it('does not rewrite the registry when pruning changes nothing', async () => {
+    await registerTags(root, [{ id: 'tag:a', name: 'a' }]);
+    const before = await fs.stat(tagRegistryPath(root));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    await pruneTagRegistry(root, ['tag:a']);
+
+    const after = await fs.stat(tagRegistryPath(root));
+    expect(after.mtimeMs).toBe(before.mtimeMs);
+  });
+
   it('appends registry entries omitted from a reorder call', async () => {
     await registerTags(root, [
       { id: 'tag:a', name: 'a' },
@@ -189,31 +214,22 @@ describe('summaries', () => {
       },
     );
 
-    // Registry order first (including the 0-note registry-only tag), DB name
-    // wins when the tag still exists, then DB-only tags by name.
-    expect(summaries.map((tag) => tag.id)).toEqual([
-      'tag:unused',
-      'tag:idea',
-      'tag:work',
-    ]);
+    // Registry order first (only entries still present in the DB), DB name
+    // wins, then DB-only tags by name. The unused registry-only entry is
+    // omitted from the sidebar model.
+    expect(summaries.map((tag) => tag.id)).toEqual(['tag:idea', 'tag:work']);
     expect(summaries[0]).toMatchObject({
-      name: 'Unused',
-      noteCount: 0,
-      color: 'violet',
-      order: 0,
-    });
-    expect(summaries[1]).toMatchObject({
       name: 'idea',
       noteCount: 0,
       color: 'amber',
-      order: 1,
+      order: 0,
     });
-    expect(summaries[2]).toMatchObject({
+    expect(summaries[1]).toMatchObject({
       name: 'Work',
       noteCount: 3,
       lastUsedAt: 9,
       color: null,
-      order: 2,
+      order: 1,
     });
   });
 
@@ -222,13 +238,15 @@ describe('summaries', () => {
       `INSERT INTO tags (id, name, created_at, updated_at)
        VALUES ('tag:work', 'Work', 1, 1)`,
     ).run();
-    await registerTags(root, [{ id: 'tag:idea', name: 'idea' }]);
-    await setTagColorInRegistry(root, 'tag:idea', 'idea', 'teal');
+    await registerTags(root, [
+      { id: 'tag:idea', name: 'idea' },
+      { id: 'tag:work', name: 'Work' },
+    ]);
+    await setTagColorInRegistry(root, 'tag:work', 'Work', 'teal');
 
     const summaries = await listTagSummaries(db, root);
-    expect(summaries.map((tag) => tag.id)).toEqual(['tag:idea', 'tag:work']);
+    expect(summaries.map((tag) => tag.id)).toEqual(['tag:work']);
     expect(summaries[0].color).toBe('teal');
-    expect(summaries[0].noteCount).toBe(0);
   });
 });
 

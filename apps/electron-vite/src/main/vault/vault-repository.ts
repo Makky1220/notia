@@ -44,6 +44,7 @@ import {
 import { DEFAULT_TRASH_RETENTION_DAYS } from '../db/settings-model';
 import type { FrontmatterData } from './frontmatter';
 import {
+  pruneTagRegistry,
   readTagRegistry,
   registerTags,
   removeTagFromRegistry,
@@ -59,6 +60,7 @@ import {
   uniqueRelPath,
   writeVaultFile,
 } from './vault-store';
+import { enqueueVaultMutation } from './vault-mutation-queue';
 
 interface NoteRow {
   id: string;
@@ -328,18 +330,21 @@ export async function restoreNote(
  * Permanently delete a trashed note: remove its `.md` file and its `notes` /
  * `note_tags` index rows. Returns `false` for a note that is not in the trash.
  */
-export async function purgeNote(
+export function purgeNote(
   db: DatabaseSync,
   root: string,
   id: string,
 ): Promise<boolean> {
-  const row = findTrashedRow(db, id);
-  if (row === null) return false;
+  return enqueueVaultMutation(root, async () => {
+    const row = findTrashedRow(db, id);
+    if (row === null) return false;
 
-  if (row.rel_path !== null) await deleteVaultFile(root, row.rel_path);
-  db.prepare('DELETE FROM note_tags WHERE note_id = ?').run(id);
-  db.prepare('DELETE FROM notes WHERE id = ?').run(id);
-  return true;
+    if (row.rel_path !== null) await deleteVaultFile(root, row.rel_path);
+    db.prepare('DELETE FROM note_tags WHERE note_id = ?').run(id);
+    db.prepare('DELETE FROM notes WHERE id = ?').run(id);
+    await pruneUnusedTags(db, root);
+    return true;
+  });
 }
 
 /** Purge every trashed note; returns how many were purged. */
@@ -778,10 +783,7 @@ function replaceTagName(
 /**
  * Rebuild one note's `note_tags` links in a transaction: drop its old rows,
  * upsert the `tags` rows for `links` and insert a fresh `note_tags` row per
- * link. Tags that this note used to carry and that now have no links anywhere
- * are removed (their name is gone from every frontmatter). A tag that merely
- * lost this note but is still linked elsewhere survives; an index-only
- * `createTag` row is left for `rebuildVaultIndex` to prune (see `createTag`).
+ * link. Tags with no remaining links are pruned by `pruneUnusedTags`.
  */
 function rebuildNoteTagLinks(
   db: DatabaseSync,
@@ -835,13 +837,45 @@ function rebuildNoteTagLinks(
 }
 
 /**
+ * Delete tags that no note carries from both the DB index and the registry.
+ * Runs after explicit tag edits and purge so unused tags do not linger in the
+ * tag panel or `.notia/tags.json`. The registry write is skipped when nothing
+ * changed (see `updateTagRegistry`).
+ */
+async function pruneUnusedTags(db: DatabaseSync, root: string): Promise<void> {
+  db.exec(
+    `DELETE FROM tags
+     WHERE id NOT IN (SELECT DISTINCT tag_id FROM note_tags)`,
+  );
+  const used = db
+    .prepare('SELECT DISTINCT tag_id AS id FROM note_tags')
+    .all() as unknown as { id: string }[];
+  await pruneTagRegistry(
+    root,
+    used.map((row) => row.id),
+  );
+}
+
+/**
  * Replace a note's tag set. The canonical names (reusing an existing tag row's
  * spelling, otherwise the decoded input) are written into the note's
  * frontmatter `tags` array; then the note's `note_tags` links are rebuilt.
  * Returns `[]` for a missing note or an unreadable/malformed file (never
- * clobbered).
+ * clobbered). Mutations for the same note are serialized so concurrent edits
+ * do not overwrite each other.
  */
-export async function setNoteTags(
+export function setNoteTags(
+  db: DatabaseSync,
+  root: string,
+  noteId: string,
+  tagIds: string[],
+): Promise<Tag[]> {
+  return enqueueVaultMutation(root, () =>
+    setNoteTagsNow(db, root, noteId, tagIds),
+  );
+}
+
+async function setNoteTagsNow(
   db: DatabaseSync,
   root: string,
   noteId: string,
@@ -853,16 +887,104 @@ export async function setNoteTags(
   const read = await readVaultFile(root, note.rel_path);
   if (!read.ok) return [];
 
+  return applyNoteTagNames(db, root, note, read, tagIds);
+}
+
+/**
+ * Add a tag by name to a live note in one serialized operation: existing
+ * names (case-insensitive) keep their stored spelling / registry metadata and
+ * unknown names are created only together with the link, so the new tag is
+ * never left unattached for pruning. Returns the note's tags and whether the
+ * tag was newly attached (`added: false` when the name was already present, in
+ * which case the note file is not rewritten), or empty tags with `added: false`
+ * for a missing/trashed note or unreadable file.
+ */
+export interface AddTagToNoteResult {
+  tags: Tag[];
+  /** `false` when the note already carried the tag (no write was needed). */
+  added: boolean;
+}
+
+export function addTagToNote(
+  db: DatabaseSync,
+  root: string,
+  noteId: string,
+  name: string,
+): Promise<AddTagToNoteResult> {
+  const normalized = normalizeTagName(name);
+  if (normalized === '') {
+    return Promise.reject(new Error('tag name must not be empty'));
+  }
+  return enqueueVaultMutation(root, async () => {
+    const note = findLiveRow(db, noteId);
+    if (note === null || note.rel_path === null) {
+      return { tags: [], added: false };
+    }
+
+    const read = await readVaultFile(root, note.rel_path);
+    if (!read.ok) return { tags: [], added: false };
+
+    const current = readTagNames(read.data);
+    const id = tagIdFor(normalized);
+    if (current.some((value) => tagIdFor(normalizeTagName(value)) === id)) {
+      return { tags: getNoteTags(db, note.id), added: false };
+    }
+
+    const tags = await applyNoteTagNames(db, root, note, read, [
+      ...current,
+      normalized,
+    ]);
+    return { tags, added: true };
+  });
+}
+
+/**
+ * Remove one tag (by id) from a live note inside the vault mutation queue.
+ * Reads the current frontmatter and removes only that tag, so a queued add
+ * that already ran is never overwritten by a stale id list from the renderer.
+ * Returns the note's tags after the update, or `[]` for a missing note or
+ * unreadable file.
+ */
+export function removeTagFromNote(
+  db: DatabaseSync,
+  root: string,
+  noteId: string,
+  tagId: string,
+): Promise<Tag[]> {
+  const targetId = tagIdFor(normalizeTagName(tagId));
+  return enqueueVaultMutation(root, async () => {
+    const note = findLiveRow(db, noteId);
+    if (note === null || note.rel_path === null) return [];
+
+    const read = await readVaultFile(root, note.rel_path);
+    if (!read.ok) return [];
+
+    const current = readTagNames(read.data);
+    const remaining = current.filter(
+      (value) => tagIdFor(normalizeTagName(value)) !== targetId,
+    );
+    if (remaining.length === current.length) {
+      return getNoteTags(db, note.id);
+    }
+    return applyNoteTagNames(db, root, note, read, remaining);
+  });
+}
+
+/** Persist the requested tag names and rebuild this note's links. */
+async function applyNoteTagNames(
+  db: DatabaseSync,
+  root: string,
+  note: NoteRow,
+  read: Extract<Awaited<ReturnType<typeof readVaultFile>>, { ok: true }>,
+  names: readonly string[],
+): Promise<Tag[]> {
+  const relPath = note.rel_path;
+  if (relPath === null) return [];
+
   const registry = await readTagRegistry(root);
   const registryById = new Map(registry.tags.map((tag) => [tag.id, tag]));
-  // Tags that were on the note before this edit stay registered even when the
-  // edit removes the last note that carried them (0-note tags stay listed).
-  const previous = getNoteTags(db, noteId).map((tag) => ({
-    id: tag.id,
-    name: tag.name,
-  }));
   const links = dedupeTagNames(
-    tagIds.map(normalizeTagName).filter((name) => name !== ''),
+    names.map(normalizeTagName).filter((name) => name !== ''),
   ).map((name) => {
     const id = tagIdFor(name);
     const existing = findTagRow(db, id);
@@ -875,27 +997,35 @@ export async function setNoteTags(
   const timestamp = now();
   await writeVaultFile(
     root,
-    note.rel_path,
+    relPath,
     { ...read.data, tags: links.map((link) => link.name) },
     read.body,
   );
-  rebuildNoteTagLinks(db, noteId, links, timestamp);
-  // Keep registry entries so tags stay listed after their last note is
-  // untagged and can carry colours/order across vault rebuilds.
-  await registerTags(root, [...previous, ...links]);
+  rebuildNoteTagLinks(db, note.id, links, timestamp);
+  await registerTags(root, links);
+  await pruneUnusedTags(db, root);
 
-  return getNoteTags(db, noteId);
+  return getNoteTags(db, note.id);
 }
 
 /**
  * Create a tag, or return the existing one with the same
  * `tag:<lowercased name>` id (never a duplicate).
  *
- * The tag is also written to `.notia/tags.json`, so a tag with no attached
- * note survives the next `rebuildVaultIndex` (which only re-derives tags that
- * notes actually carry).
+ * The tag is also written to `.notia/tags.json` so it keeps its presentation
+ * metadata while attached. The editor flow uses `addTagToNote` instead so
+ * creation and assignment happen together; explicit tag edits and purge prune
+ * tags that no note carries.
  */
-export async function createTag(
+export function createTag(
+  db: DatabaseSync,
+  root: string,
+  name: string,
+): Promise<Tag> {
+  return enqueueVaultMutation(root, () => createTagNow(db, root, name));
+}
+
+async function createTagNow(
   db: DatabaseSync,
   root: string,
   name: string,
@@ -935,7 +1065,16 @@ export async function createTag(
  * merged into the existing tag and the old row is dropped (the existing row's
  * stored spelling wins, so a rebuild stays stable).
  */
-export async function renameTag(
+export function renameTag(
+  db: DatabaseSync,
+  root: string,
+  id: string,
+  name: string,
+): Promise<Tag | null> {
+  return enqueueVaultMutation(root, () => renameTagNow(db, root, id, name));
+}
+
+async function renameTagNow(
   db: DatabaseSync,
   root: string,
   id: string,
@@ -1052,7 +1191,15 @@ export async function renameTag(
  * frontmatter, then drop its `note_tags` and `tags` rows. A missing id is a
  * no-op.
  */
-export async function deleteTag(
+export function deleteTag(
+  db: DatabaseSync,
+  root: string,
+  id: string,
+): Promise<void> {
+  return enqueueVaultMutation(root, () => deleteTagNow(db, root, id));
+}
+
+async function deleteTagNow(
   db: DatabaseSync,
   root: string,
   id: string,

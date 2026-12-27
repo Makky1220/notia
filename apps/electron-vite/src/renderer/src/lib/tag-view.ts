@@ -68,7 +68,7 @@ export function sortTags(
 }
 
 /**
- * Combine a tag (or untagged) note list with the current search results by id.
+ * Combine a tag-filtered note list with the current search results by id.
  * The search snippet is carried over when present.
  */
 export function intersectTagNotes(
