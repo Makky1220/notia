@@ -10,7 +10,6 @@ type TagWithColor = Tag & { color?: TagColor | null };
 
 import { Autosave } from '#renderer/lib/autosave';
 import { attachInputForFile, insertImages } from '#renderer/lib/image-insert';
-import { Button } from '@notia/ui';
 import { Editor } from '../Editor';
 import { MarkdownToolbar } from '../MarkdownToolbar';
 import { Preview } from '../Preview';
@@ -43,7 +42,8 @@ interface Props {
   onEditorViewReady?: (view: EditorView) => void;
   noteTags?: Tag[];
   allTags?: TagWithColor[];
-  onAddTag?: (tagId: string) => void;
+  /** 入力されたタグ名を付与する（既存タグなら紐付け、新規名なら作成して付与）。 */
+  onAddTag?: (name: string) => void;
   onRemoveTag?: (tagId: string) => void;
   /** 画像ファイルを vault へ保存する（main の `image:attach`）。 */
   onAttachImage?: (input: AttachImageInput) => Promise<AttachImageResult>;
@@ -84,7 +84,9 @@ export const MarkdownEditor = ({
     null,
   );
   const [editingTitle, setEditingTitle] = useState('');
-  const [pendingTagId, setPendingTagId] = useState('');
+  const [newTagName, setNewTagName] = useState('');
+  const [isTagInputFocused, setIsTagInputFocused] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const lastSaveRequestRef = useRef(0);
   const lastTitleFocusRef = useRef(0);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
@@ -118,15 +120,69 @@ export const MarkdownEditor = ({
   );
 
   // 選択肢から外れた値を保持したまま送信しないよう、現在の選択肢に限定する
-  const selectedTagId = tagOptions.some((t) => t.id === pendingTagId)
-    ? pendingTagId
-    : '';
+  const tagSuggestions = useMemo(() => {
+    const needle = newTagName.trim().toLowerCase();
+    const matches =
+      needle === ''
+        ? tagOptions
+        : tagOptions.filter((tag) => tag.name.toLowerCase().includes(needle));
+    return matches.slice(0, 8);
+  }, [tagOptions, newTagName]);
 
-  const handleAddTag = useCallback(() => {
-    if (!selectedTagId) return;
-    onAddTag?.(selectedTagId);
-    setPendingTagId('');
-  }, [onAddTag, selectedTagId]);
+  useEffect(() => {
+    setActiveSuggestionIndex(-1);
+  }, [newTagName]);
+
+  const submitTagName = useCallback(
+    (raw: string) => {
+      const trimmed = raw.trim();
+      if (trimmed === '' || !onAddTag) return;
+      onAddTag(trimmed);
+      setNewTagName('');
+      setActiveSuggestionIndex(-1);
+      setIsTagInputFocused(false);
+    },
+    [onAddTag],
+  );
+
+  const handleTagInputKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      // IME 変換確定の Enter では送信しない
+      if (e.nativeEvent.isComposing) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (tagSuggestions.length === 0) return;
+        setActiveSuggestionIndex(
+          (index) => (index + 1) % tagSuggestions.length,
+        );
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (tagSuggestions.length === 0) return;
+        setActiveSuggestionIndex((index) =>
+          index <= 0 ? tagSuggestions.length - 1 : index - 1,
+        );
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const suggestion =
+          activeSuggestionIndex >= 0
+            ? tagSuggestions[activeSuggestionIndex]
+            : undefined;
+        submitTagName(suggestion ? suggestion.name : newTagName);
+      } else if (e.key === 'Escape') {
+        setNewTagName('');
+        setActiveSuggestionIndex(-1);
+        setIsTagInputFocused(false);
+      }
+    },
+    [activeSuggestionIndex, newTagName, submitTagName, tagSuggestions],
+  );
+
+  // ノート切替時は入力途中のタグ名を破棄する
+  useEffect(() => {
+    setNewTagName('');
+    setActiveSuggestionIndex(-1);
+    setIsTagInputFocused(false);
+  }, [activeNote?.id]);
 
   useEffect(() => {
     return () => autosave.dispose();
@@ -338,7 +394,7 @@ export const MarkdownEditor = ({
           placeholder="Note title"
         />
       </div>
-      {(assignedTags.length > 0 || tagOptions.length > 0) && (
+      {(assignedTags.length > 0 || onAddTag) && (
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-app-border bg-app-bg px-4 py-1.5">
           {assignedTags.map((tag) => {
             const hex = tagColorHex(tagColorById.get(tag.id));
@@ -371,31 +427,71 @@ export const MarkdownEditor = ({
             );
           })}
 
-          {tagOptions.length > 0 && onAddTag && (
-            <div className="flex items-center gap-1">
-              <select
-                value={selectedTagId}
-                onChange={(e) => setPendingTagId(e.target.value)}
-                aria-label="Add tag"
-                className="h-6 max-w-[10rem] rounded border border-app-border bg-app-surface px-1 text-xs text-app-text-primary outline-none focus:border-app-accent"
-              >
-                <option value="">Add tag…</option>
-                {tagOptions.map((tag) => (
-                  <option key={tag.id} value={tag.id}>
-                    {tag.name}
-                  </option>
-                ))}
-              </select>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleAddTag}
-                disabled={!selectedTagId}
-                title="Assign tag"
-                aria-label="Assign tag"
-              >
-                <Plus size={12} />
-              </Button>
+          {onAddTag && (
+            <div className="relative">
+              <div className="flex items-center gap-0.5">
+                <Plus
+                  size={11}
+                  className="pointer-events-none shrink-0 text-app-text-muted"
+                  aria-hidden
+                />
+                <input
+                  type="text"
+                  value={newTagName}
+                  onChange={(e) => {
+                    setNewTagName(e.target.value);
+                    setIsTagInputFocused(true);
+                  }}
+                  onFocus={() => setIsTagInputFocused(true)}
+                  onBlur={() => setIsTagInputFocused(false)}
+                  onKeyDown={handleTagInputKeyDown}
+                  placeholder="Add tag…"
+                  aria-label="Add tag"
+                  className="h-6 w-28 rounded border border-transparent bg-transparent px-1 text-xs text-app-text-primary placeholder:text-app-text-muted outline-none hover:border-app-border focus:border-app-accent focus:bg-app-surface"
+                />
+              </div>
+              {isTagInputFocused && tagSuggestions.length > 0 && (
+                <div
+                  role="listbox"
+                  aria-label="Tag suggestions"
+                  className="absolute top-full left-0 z-20 mt-1 max-h-48 w-48 overflow-y-auto rounded-md border border-app-border bg-app-surface p-1 shadow-lg"
+                >
+                  {tagSuggestions.map((tag, index) => {
+                    const hex = tagColorHex(tag.color);
+                    const active = index === activeSuggestionIndex;
+                    return (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onMouseEnter={() => setActiveSuggestionIndex(index)}
+                        onClick={() => submitTagName(tag.name)}
+                        className={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs ${
+                          active
+                            ? 'bg-app-hover text-app-text-primary'
+                            : 'text-app-text-secondary hover:bg-app-hover hover:text-app-text-primary'
+                        }`}
+                      >
+                        {hex === null ? (
+                          <TagIcon
+                            size={10}
+                            className="shrink-0 text-app-accent"
+                          />
+                        ) : (
+                          <span
+                            aria-hidden
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: hex }}
+                          />
+                        )}
+                        <span className="truncate">{tag.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

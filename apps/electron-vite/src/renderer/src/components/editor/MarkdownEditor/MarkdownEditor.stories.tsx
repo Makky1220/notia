@@ -147,11 +147,12 @@ export const WithTags: Story = {
     onAddTag: fn(),
     onRemoveTag: fn(),
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, args }) => {
     await expect(canvas.getByText('urgent')).toBeTruthy();
-    await expect(
-      canvas.getByRole('combobox', { name: 'Add tag' }),
-    ).toBeTruthy();
+    const input = canvas.getByRole('textbox', { name: 'Add tag' });
+    await userEvent.type(input, 'new-tag{enter}');
+    await expect(args.onAddTag).toHaveBeenCalledWith('new-tag');
+    await expect(input).toHaveValue('');
   },
 };
 
@@ -168,10 +169,27 @@ export const WithTagsAllAssigned: Story = {
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('日本語')).toBeTruthy();
-    // 全部付け済みなら追加コントロールは出さない
-    await expect(
-      canvas.queryByRole('combobox', { name: 'Add tag' }),
-    ).toBeNull();
+    // 全タグ付与済みでも新規タグを入力できる ghost 入力欄は残る
+    await expect(canvas.getByRole('textbox', { name: 'Add tag' })).toBeTruthy();
+  },
+};
+
+export const UntaggedTagInput: Story = {
+  args: {
+    ...baseArgs,
+    activeNote: mockActiveNote,
+    content: mockContent,
+    viewMode: 'editor',
+    noteTags: [],
+    allTags: mockTags,
+    onAddTag: fn(),
+    onRemoveTag: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    const input = canvas.getByRole('textbox', { name: 'Add tag' });
+    await userEvent.click(input);
+    await userEvent.click(canvas.getByRole('option', { name: 'urgent' }));
+    await expect(args.onAddTag).toHaveBeenCalledWith('urgent');
   },
 };
 

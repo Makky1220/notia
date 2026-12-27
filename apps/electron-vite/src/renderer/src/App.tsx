@@ -65,7 +65,7 @@ import {
 import { getBuiltinTemplates } from './templates';
 
 type ViewMode = 'editor' | 'split' | 'preview';
-type SidebarTab = 'file' | 'calendar' | 'tags' | 'trash';
+type SidebarTab = 'file' | 'calendar' | 'trash';
 type MainView = 'note' | 'graph';
 interface DailyNoteEntry {
   date: string;
@@ -78,6 +78,17 @@ const DAILY_TITLE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 420;
 const SIDEBAR_DEFAULT_WIDTH = 256;
+/** ノート一覧下部のタグセクションの開閉状態（localStorage、既定は折り畳み）。 */
+const TAGS_PANEL_COLLAPSED_KEY = 'notia.tagsPanel.collapsed';
+
+function readTagsPanelCollapsed(): boolean {
+  try {
+    const stored = window.localStorage.getItem(TAGS_PANEL_COLLAPSED_KEY);
+    return stored === null ? true : stored === '1';
+  } catch {
+    return true;
+  }
+}
 
 function clampSidebarWidth(width: number): number {
   return Math.min(
@@ -122,6 +133,19 @@ function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('file');
+  const [isTagsCollapsed, setIsTagsCollapsed] = useState<boolean>(
+    readTagsPanelCollapsed,
+  );
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        TAGS_PANEL_COLLAPSED_KEY,
+        isTagsCollapsed ? '1' : '0',
+      );
+    } catch {
+      // localStorage が使えない環境では保存しない
+    }
+  }, [isTagsCollapsed]);
   const [viewMode, setViewMode] = useState<ViewMode>('editor');
   const [mainView, setMainView] = useState<MainView>('note');
   const [graphData, setGraphData] = useState<GraphData>({
@@ -977,12 +1001,22 @@ function App() {
   );
 
   const handleAddNoteTag = useCallback(
-    (tagId: string) => {
+    async (name: string) => {
+      const trimmed = name.trim();
+      if (trimmed === '' || activeNoteId === null) return;
+      let tag: Tag;
+      try {
+        // 既存タグ名（大文字小文字を区別しない）なら既存の Tag が返る
+        tag = await window.api.createTag(trimmed);
+      } catch {
+        flashStatus('Failed to create tag');
+        return;
+      }
       const current = noteTags.map((t) => t.id);
-      if (current.includes(tagId)) return;
-      void applyNoteTagIds([...current, tagId]);
+      if (current.includes(tag.id)) return;
+      await applyNoteTagIds([...current, tag.id]);
     },
-    [applyNoteTagIds, noteTags],
+    [activeNoteId, applyNoteTagIds, flashStatus, noteTags],
   );
 
   const handleRemoveNoteTag = useCallback(
@@ -1262,6 +1296,10 @@ function App() {
         onSetTagColor={handleSetTagColor}
         onReorderTags={handleReorderTags}
         onClearSelection={handleClearTagSelection}
+        isTagsCollapsed={isTagsCollapsed}
+        onToggleTagsCollapsed={() =>
+          setIsTagsCollapsed((collapsed) => !collapsed)
+        }
         tagFilteredNotes={tagViewNotes}
         isTagFiltering={isTagFiltering}
         trashedNotes={trashedNotes}
