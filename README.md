@@ -45,7 +45,17 @@ Electron 製の Markdown ノートアプリ。ノートはユーザーが選ん�
 - 初回は `git init` を実行します（既に git リポジトリのフォルダを選んだ場合はそのまま尊重）
 - git がインストールされていない環境ではコミットをスキップし、起動時に git 可用性をプローブします（UI 通知は最小限）
 - git の author 名が未設定の場合のみ `user.name=Notia` / `user.email=notia@localhost` をフォールバックとして使用します
-- 履歴の参照・push はアプリ外（ターミナル / git GUI）で行う想定です
+- 変更の確認・ステージ・コミット・履歴の参照はアプリ内の git 管理 UI（下記）から行えます。push / pull・ブランチ操作はアプリ外（ターミナル / git GUI）で行う想定です
+
+## Git management UI（git 管理 UI）
+
+- サイドバーの **`git`** タブで vault の変更を管理できます（git が有効な vault のみ表示）
+- **変更一覧**: `git status --porcelain -z` を NUL 区切りで解析し、日本語などの非 ASCII パスやリネーム（移動元を `originalPath` として保持）も正しく表示します。ステージ済み（index）と未ステージ（working tree）の変更は区別されます
+- **ステージ / アンステージ / 破棄**: ファイル単位で操作できます。コミットのないリポジトリでもアンステージは失敗しません。破棄は未追跡ファイルや新規ステージ済みファイルにも対応します（元に戻せません）
+- **コミット**: メッセージを入力して、ステージ済みの変更だけをコミットします。空メッセージや、ステージ済みの変更がない場合はコミットしません。author 未設定時は autosave と同じフォールバック identity を使います
+- **履歴と diff**: 最近のコミット（既定 50 件、最大 1000 件、日付は ISO 8601）と、ファイル別の diff（未ステージ / ステージ済み）を閲覧できます
+- IPC（`git:status` / `git:log` / `git:diff` / `git:commit` / `git:stage` / `git:unstage` / `git:discard`）は、渡されたパスが vault 内にあるか（`isPathInVault`）を main プロセスで検証します
+- 非目標: push / pull / リモート管理、ブランチ作成・切り替え、ハンク単位のステージング、競合解決
 
 ## Migration（初回起動）
 
@@ -127,7 +137,7 @@ pnpm workspace のモノレポ構成。ルートは Vite+（`vite-plus`）の li
 - `apps/electron-vite/src/main/graph/` — ウィキリンク解析（`wikilink.ts`）とグラフ構築（`graph-data.ts`）の純関数。読み取り専用の `graph:get` IPC から使います
 - `apps/electron-vite/src/main/import-export.ts` — インデックス → Markdown 書き出し（補助）
 - `apps/electron-vite/src/preload/` — `window.api` ブリッジ（IPC サーフェス + 型）
-- `apps/electron-vite/src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / TrashList / SettingsModal / vault 選択 UI / グラフビュー `components/graph/GraphView/`）
+- `apps/electron-vite/src/renderer/` — React UI（NoteSidebar / MarkdownEditor / DailyCalendar / TagList / TrashList / SettingsModal / vault 選択 UI / グラフビュー `components/graph/GraphView/` / git 管理 UI `components/git/`）
 - `apps/electron-vite/src/shared/keymap/` — キーマップ純関数（`#shared/keymap`）
 - `apps/www/` — マーケティング / ダウンロードサイト（React + Vite + Tailwind CSS v4、Cloudflare Pages 配信）
 
