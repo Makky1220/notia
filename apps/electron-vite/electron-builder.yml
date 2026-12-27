@@ -40,11 +40,7 @@ mac:
 dmg:
   artifactName: ${productName}-${version}.${ext}
 linux:
-  target:
-    - AppImage
-    - snap
-    - deb
-  packageName: notia-desktop
+  target: AppImage
   executableName: notia
   maintainer: electronjs.org
   category: Utility

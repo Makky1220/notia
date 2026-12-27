@@ -18,7 +18,7 @@ jobs:
           - os: windows-latest
             args: --win
           - os: ubuntu-latest
-            args: --linux AppImage deb
+            args: --linux AppImage
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
