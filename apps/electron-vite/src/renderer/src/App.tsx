@@ -201,6 +201,24 @@ function App() {
   const [tagSortMode, setTagSortMode] = useState<TagSortMode>('manual');
   const [tagFilteredNotes, setTagFilteredNotes] = useState<NoteMeta[]>([]);
   const [noteTags, setNoteTags] = useState<Tag[]>([]);
+  // await 中にノートやタグが切り替わっても、呼び出し時点の ID と最新値を
+  // 照合できるように最新値を ref でも保持する。
+  const activeNoteIdRef = useRef(activeNoteId);
+  const noteTagsRef = useRef(noteTags);
+  const selectedTagIdsRef = useRef(selectedTagIds);
+  const tagFilterModeRef = useRef(tagFilterMode);
+  useEffect(() => {
+    activeNoteIdRef.current = activeNoteId;
+  }, [activeNoteId]);
+  useEffect(() => {
+    noteTagsRef.current = noteTags;
+  }, [noteTags]);
+  useEffect(() => {
+    selectedTagIdsRef.current = selectedTagIds;
+  }, [selectedTagIds]);
+  useEffect(() => {
+    tagFilterModeRef.current = tagFilterMode;
+  }, [tagFilterMode]);
   const [trashedNotes, setTrashedNotes] = useState<TrashedNote[]>([]);
   const [vaultPath, setVaultPath] = useState<string | null>(null);
   const [vaultReady, setVaultReady] = useState(false);
@@ -300,12 +318,18 @@ function App() {
 
   const refreshNoteTags = useCallback(async (noteId: string | null) => {
     if (!noteId) {
+      noteTagsRef.current = [];
       setNoteTags([]);
       return;
     }
     try {
-      setNoteTags(await window.api.getNoteTags(noteId));
+      const next = await window.api.getNoteTags(noteId);
+      if (activeNoteIdRef.current !== noteId) return;
+      noteTagsRef.current = next;
+      setNoteTags(next);
     } catch {
+      if (activeNoteIdRef.current !== noteId) return;
+      noteTagsRef.current = [];
       setNoteTags([]);
     }
   }, []);
@@ -448,6 +472,7 @@ function App() {
     async (noteId: string) => {
       const note = await window.api.readNote(noteId);
       if (!note) return;
+      activeNoteIdRef.current = note.id;
       setActiveNoteId(note.id);
       savedContentsRef.current.set(note.id, note.content);
       setActiveContent(note.content);
@@ -588,6 +613,7 @@ function App() {
         const deleted = new Set(deletedNoteIds);
         if (activeNoteId && deleted.has(activeNoteId)) {
           savedContentsRef.current.delete(activeNoteId);
+          activeNoteIdRef.current = null;
           setActiveNoteId(null);
           setActiveContent('');
           setActiveNote(null);
@@ -596,6 +622,7 @@ function App() {
         await window.api.deleteNote(node.id);
         if (activeNoteId === node.id) {
           savedContentsRef.current.delete(node.id);
+          activeNoteIdRef.current = null;
           setActiveNoteId(null);
           setActiveContent('');
           setActiveNote(null);
@@ -927,54 +954,74 @@ function App() {
   /** ノートに付与するタグ id 集合を差分計算して反映する。 */
   const applyNoteTagIds = useCallback(
     async (nextIds: string[]) => {
-      const noteId = selectedNote?.id;
+      const noteId = activeNoteIdRef.current;
       if (!noteId) return;
+      let tagsAfter: Tag[];
       try {
-        setNoteTags(await window.api.setNoteTags(noteId, nextIds));
+        tagsAfter = await window.api.setNoteTags(noteId, nextIds);
       } catch {
-        flashStatus('Failed to update tags');
+        if (activeNoteIdRef.current === noteId) {
+          flashStatus('Failed to update tags');
+        }
         return;
       }
+      // await 中に別ノートへ切り替わったら、表示中のチップを上書きしない
+      if (activeNoteIdRef.current !== noteId) return;
+      noteTagsRef.current = tagsAfter;
+      setNoteTags(tagsAfter);
       // 関連付けが変わると件数・タグフィルタの結果が変わる
       await refreshTags();
-      await refreshTagFilteredNotes(selectedTagIds, tagFilterMode);
+      if (activeNoteIdRef.current !== noteId) return;
+      await refreshTagFilteredNotes(
+        selectedTagIdsRef.current,
+        tagFilterModeRef.current,
+      );
     },
-    [
-      flashStatus,
-      refreshTagFilteredNotes,
-      refreshTags,
-      selectedNote?.id,
-      selectedTagIds,
-      tagFilterMode,
-    ],
+    [flashStatus, refreshTagFilteredNotes, refreshTags],
   );
 
   const handleAddNoteTag = useCallback(
     async (name: string) => {
       const trimmed = name.trim();
-      if (trimmed === '' || activeNoteId === null) return;
-      let tag: Tag;
+      const noteId = activeNoteIdRef.current;
+      if (trimmed === '' || noteId === null) return;
+      let nextTags: Tag[];
       try {
-        // 既存タグ名（大文字小文字を区別しない）なら既存の Tag が返る
-        tag = await window.api.createTag(trimmed);
+        // main 側で既存タグの再利用 / 新規作成と付与を 1 操作で行う
+        nextTags = await window.api.addNoteTag(noteId, trimmed);
       } catch {
-        flashStatus('Failed to create tag');
+        if (activeNoteIdRef.current === noteId) {
+          flashStatus('Failed to add tag');
+        }
         return;
       }
-      const current = noteTags.map((t) => t.id);
-      if (current.includes(tag.id)) return;
-      await applyNoteTagIds([...current, tag.id]);
+      // await 中に別ノートへ切り替わったら中断する（別ノートへ書き込まない）
+      if (activeNoteIdRef.current !== noteId) return;
+      if (nextTags.length === 0) {
+        flashStatus('Failed to add tag');
+        return;
+      }
+      noteTagsRef.current = nextTags;
+      setNoteTags(nextTags);
+      // 関連付けが変わると件数・タグフィルタの結果が変わる
+      await refreshTags();
+      if (activeNoteIdRef.current !== noteId) return;
+      await refreshTagFilteredNotes(
+        selectedTagIdsRef.current,
+        tagFilterModeRef.current,
+      );
     },
-    [activeNoteId, applyNoteTagIds, flashStatus, noteTags],
+    [flashStatus, refreshTagFilteredNotes, refreshTags],
   );
 
   const handleRemoveNoteTag = useCallback(
     (tagId: string) => {
-      const next = noteTags.filter((t) => t.id !== tagId).map((t) => t.id);
-      if (next.length === noteTags.length) return;
+      const current = noteTagsRef.current;
+      const next = current.filter((t) => t.id !== tagId).map((t) => t.id);
+      if (next.length === current.length) return;
       void applyNoteTagIds(next);
     },
-    [applyNoteTagIds, noteTags],
+    [applyNoteTagIds],
   );
 
   useEffect(() => {

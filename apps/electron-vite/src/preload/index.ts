@@ -33,6 +33,8 @@ const api = {
   deleteFolder: (id: string) => ipcRenderer.invoke('folder:delete', id),
   listTags: () => ipcRenderer.invoke('tags:list'),
   createTag: (name: string) => ipcRenderer.invoke('tags:create', name),
+  addNoteTag: (noteId: string, name: string) =>
+    ipcRenderer.invoke('tags:add-to-note', noteId, name),
   renameTag: (id: string, name: string) =>
     ipcRenderer.invoke('tags:rename', id, name),
   deleteTag: (id: string) => ipcRenderer.invoke('tags:delete', id),

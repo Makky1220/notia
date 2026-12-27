@@ -160,6 +160,17 @@ describe('registry mutations', () => {
     ]);
   });
 
+  it('does not rewrite the registry when pruning changes nothing', async () => {
+    await registerTags(root, [{ id: 'tag:a', name: 'a' }]);
+    const before = await fs.stat(tagRegistryPath(root));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    await pruneTagRegistry(root, ['tag:a']);
+
+    const after = await fs.stat(tagRegistryPath(root));
+    expect(after.mtimeMs).toBe(before.mtimeMs);
+  });
+
   it('appends registry entries omitted from a reorder call', async () => {
     await registerTags(root, [
       { id: 'tag:a', name: 'a' },

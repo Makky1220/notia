@@ -181,6 +181,13 @@ function registerIpcHandlers(): void {
     return vault.createTag(db, vaultRoot(), name ?? '');
   });
 
+  ipcMain.handle(
+    'tags:add-to-note',
+    async (_, noteId: string, name: string) => {
+      return vault.addTagToNote(db, vaultRoot(), noteId, name ?? '');
+    },
+  );
+
   ipcMain.handle('tags:rename', async (_, id: string, name: string) => {
     return vault.renameTag(db, vaultRoot(), id, name);
   });

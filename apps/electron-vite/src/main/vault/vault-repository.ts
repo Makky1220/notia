@@ -329,19 +329,21 @@ export async function restoreNote(
  * Permanently delete a trashed note: remove its `.md` file and its `notes` /
  * `note_tags` index rows. Returns `false` for a note that is not in the trash.
  */
-export async function purgeNote(
+export function purgeNote(
   db: DatabaseSync,
   root: string,
   id: string,
 ): Promise<boolean> {
-  const row = findTrashedRow(db, id);
-  if (row === null) return false;
+  return enqueueTagMutation(root, async () => {
+    const row = findTrashedRow(db, id);
+    if (row === null) return false;
 
-  if (row.rel_path !== null) await deleteVaultFile(root, row.rel_path);
-  db.prepare('DELETE FROM note_tags WHERE note_id = ?').run(id);
-  db.prepare('DELETE FROM notes WHERE id = ?').run(id);
-  await pruneUnusedTags(db, root);
-  return true;
+    if (row.rel_path !== null) await deleteVaultFile(root, row.rel_path);
+    db.prepare('DELETE FROM note_tags WHERE note_id = ?').run(id);
+    db.prepare('DELETE FROM notes WHERE id = ?').run(id);
+    await pruneUnusedTags(db, root);
+    return true;
+  });
 }
 
 /** Purge every trashed note; returns how many were purged. */
@@ -835,8 +837,9 @@ function rebuildNoteTagLinks(
 
 /**
  * Delete tags that no note carries from both the DB index and the registry.
- * Runs after operations that can orphan a tag (tag edits, purge) so unused
- * tags do not linger in the tag panel or `.notia/tags.json`.
+ * Runs after explicit tag edits and purge so unused tags do not linger in the
+ * tag panel or `.notia/tags.json`. The registry write is skipped when nothing
+ * changed (see `updateTagRegistry`).
  */
 async function pruneUnusedTags(db: DatabaseSync, root: string): Promise<void> {
   db.exec(
@@ -857,9 +860,21 @@ async function pruneUnusedTags(db: DatabaseSync, root: string): Promise<void> {
  * spelling, otherwise the decoded input) are written into the note's
  * frontmatter `tags` array; then the note's `note_tags` links are rebuilt.
  * Returns `[]` for a missing note or an unreadable/malformed file (never
- * clobbered).
+ * clobbered). Mutations for the same note are serialized so concurrent edits
+ * do not overwrite each other.
  */
-export async function setNoteTags(
+export function setNoteTags(
+  db: DatabaseSync,
+  root: string,
+  noteId: string,
+  tagIds: string[],
+): Promise<Tag[]> {
+  return enqueueTagMutation(root, () =>
+    setNoteTagsNow(db, root, noteId, tagIds),
+  );
+}
+
+async function setNoteTagsNow(
   db: DatabaseSync,
   root: string,
   noteId: string,
@@ -871,10 +886,77 @@ export async function setNoteTags(
   const read = await readVaultFile(root, note.rel_path);
   if (!read.ok) return [];
 
+  return applyNoteTagNames(db, root, note, read, tagIds);
+}
+
+/**
+ * Add a tag by name to a live note in one serialized operation: existing
+ * names (case-insensitive) keep their stored spelling / registry metadata and
+ * unknown names are created only together with the link, so the new tag is
+ * never left unattached for pruning. Returns the note's tags after the update,
+ * or `[]` for a missing/trashed note or unreadable file.
+ */
+export function addTagToNote(
+  db: DatabaseSync,
+  root: string,
+  noteId: string,
+  name: string,
+): Promise<Tag[]> {
+  const normalized = normalizeTagName(name);
+  if (normalized === '') {
+    return Promise.reject(new Error('tag name must not be empty'));
+  }
+  return enqueueTagMutation(root, async () => {
+    const note = findLiveRow(db, noteId);
+    if (note === null || note.rel_path === null) return [];
+
+    const read = await readVaultFile(root, note.rel_path);
+    if (!read.ok) return [];
+
+    return applyNoteTagNames(db, root, note, read, [
+      ...readTagNames(read.data),
+      normalized,
+    ]);
+  });
+}
+
+/**
+ * Serialize tag mutations for a vault so concurrent adds, edits and purges
+ * cannot interleave note writes or prune a tag another operation is attaching
+ * (which would discard its registry metadata).
+ */
+const tagMutationQueues = new Map<string, Promise<unknown>>();
+
+function enqueueTagMutation<T>(
+  root: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  const key = path.resolve(root);
+  const previous = tagMutationQueues.get(key) ?? Promise.resolve();
+  const next = previous.then(task, task);
+  let tracked: Promise<T>;
+  tracked = next.finally(() => {
+    if (tagMutationQueues.get(key) === tracked) tagMutationQueues.delete(key);
+  });
+  tagMutationQueues.set(key, tracked);
+  return tracked;
+}
+
+/** Persist the requested tag names and rebuild this note's links. */
+async function applyNoteTagNames(
+  db: DatabaseSync,
+  root: string,
+  note: NoteRow,
+  read: Extract<Awaited<ReturnType<typeof readVaultFile>>, { ok: true }>,
+  names: readonly string[],
+): Promise<Tag[]> {
+  const relPath = note.rel_path;
+  if (relPath === null) return [];
+
   const registry = await readTagRegistry(root);
   const registryById = new Map(registry.tags.map((tag) => [tag.id, tag]));
   const links = dedupeTagNames(
-    tagIds.map(normalizeTagName).filter((name) => name !== ''),
+    names.map(normalizeTagName).filter((name) => name !== ''),
   ).map((name) => {
     const id = tagIdFor(name);
     const existing = findTagRow(db, id);
@@ -887,15 +969,15 @@ export async function setNoteTags(
   const timestamp = now();
   await writeVaultFile(
     root,
-    note.rel_path,
+    relPath,
     { ...read.data, tags: links.map((link) => link.name) },
     read.body,
   );
-  rebuildNoteTagLinks(db, noteId, links, timestamp);
+  rebuildNoteTagLinks(db, note.id, links, timestamp);
   await registerTags(root, links);
   await pruneUnusedTags(db, root);
 
-  return getNoteTags(db, noteId);
+  return getNoteTags(db, note.id);
 }
 
 /**
@@ -903,8 +985,9 @@ export async function setNoteTags(
  * `tag:<lowercased name>` id (never a duplicate).
  *
  * The tag is also written to `.notia/tags.json` so it keeps its presentation
- * metadata while attached; `rebuildVaultIndex` and `setNoteTags` prune tags
- * that no note carries.
+ * metadata while attached. The editor flow uses `addTagToNote` instead so
+ * creation and assignment happen together; explicit tag edits and purge prune
+ * tags that no note carries.
  */
 export async function createTag(
   db: DatabaseSync,

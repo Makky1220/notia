@@ -9,6 +9,7 @@ import { getNote } from '../db/repositories';
 import { migrate } from '../db/schema';
 import { rebuildVaultIndex } from './vault-index';
 import {
+  addTagToNote,
   createFolder,
   createNote,
   createTag,
@@ -916,6 +917,70 @@ describe('createTag', () => {
   });
 });
 
+describe('addTagToNote', () => {
+  it('creates and attaches a new tag in one operation', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+
+    const tags = await addTagToNote(db, root, note.id, 'Idea');
+
+    expect(tags.map((tag) => tag.name)).toEqual(['Idea']);
+    expect((await readNote('n.md')).data.tags).toEqual(['Idea']);
+    expect(tagRow('tag:idea')?.name).toBe('Idea');
+    expect(linkedTagIds(note.id)).toEqual(['tag:idea']);
+    expect((await readTagRegistry(root)).tags).toEqual([
+      { id: 'tag:idea', name: 'Idea', color: null },
+    ]);
+  });
+
+  it('reuses an existing spelling and keeps registry colour', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+    await createTag(db, root, 'Work');
+    await setTagColorInRegistry(root, 'tag:work', 'Work', 'blue');
+
+    const tags = await addTagToNote(db, root, note.id, 'work');
+
+    expect(tags.map((tag) => tag.name)).toEqual(['Work']);
+    expect((await readNote('n.md')).data.tags).toEqual(['Work']);
+    expect((await readTagRegistry(root)).tags).toEqual([
+      { id: 'tag:work', name: 'Work', color: 'blue' },
+    ]);
+  });
+
+  it('serializes rapid additions so none overwrite another', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+
+    await Promise.all([
+      addTagToNote(db, root, note.id, 'one'),
+      addTagToNote(db, root, note.id, 'two'),
+      addTagToNote(db, root, note.id, 'three'),
+    ]);
+
+    expect((await readNote('n.md')).data.tags).toEqual(['one', 'two', 'three']);
+    expect(tagIds()).toEqual(['tag:one', 'tag:three', 'tag:two']);
+  });
+
+  it('returns [] and creates no tag for missing notes or unreadable files', async () => {
+    expect(await addTagToNote(db, root, 'missing', 'x')).toEqual([]);
+    expect(tagIds()).toEqual([]);
+
+    const note = await createNote(db, root, { title: 'broken' });
+    await fs.writeFile(
+      path.join(root, 'broken.md'),
+      '---\nnot valid\n---\nbody\n',
+      'utf-8',
+    );
+    expect(await addTagToNote(db, root, note.id, 'x')).toEqual([]);
+
+    expect(tagIds()).toEqual([]);
+    expect((await readTagRegistry(root)).tags).toEqual([]);
+  });
+
+  it('rejects an empty name', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+    await expect(addTagToNote(db, root, note.id, '   ')).rejects.toThrow();
+  });
+});
+
 describe('renameTag', () => {
   it('rewrites every linked note and re-points the index', async () => {
     const a = await createNote(db, root, { title: 'a', content: 'A' });
@@ -994,21 +1059,29 @@ describe('deleteTag', () => {
 });
 
 describe('tag registry integration', () => {
-  it('prunes an unused created tag from the registry on rebuild', async () => {
-    await createTag(db, root, 'Solo');
-    expect((await readTagRegistry(root)).tags).toEqual([
-      { id: 'tag:solo', name: 'Solo', color: null },
-    ]);
+  it('keeps registry metadata across a rebuild and restores it on add', async () => {
+    const note = await createNote(db, root, { title: 'n' });
+    await setNoteTags(db, root, note.id, ['Idea']);
+    await setTagColorInRegistry(root, 'tag:idea', 'Idea', 'violet');
 
-    db.exec(
-      'DELETE FROM note_tags; DELETE FROM tags; DELETE FROM notes; DELETE FROM folders;',
-    );
+    // External edit temporarily removes the tag from the note.
+    const rel = relPathOf(note.id);
+    const before = await readNote(rel);
+    await writeVaultFile(root, rel, { ...before.data, tags: [] }, before.body);
     await rebuildVaultIndex(db, root);
 
-    // No note carries it any more, so both the index row and registry entry
-    // are gone.
-    expect(tagRow('tag:solo')).toBeUndefined();
-    expect((await readTagRegistry(root)).tags).toEqual([]);
+    expect(tagRow('tag:idea')).toBeUndefined();
+    expect((await readTagRegistry(root)).tags).toEqual([
+      { id: 'tag:idea', name: 'Idea', color: 'violet' },
+    ]);
+
+    // Adding the tag back keeps the stored name and colour.
+    const tags = await addTagToNote(db, root, note.id, 'idea');
+    expect(tags.map((tag) => tag.name)).toEqual(['Idea']);
+    expect(tagRow('tag:idea')?.name).toBe('Idea');
+    expect((await readTagRegistry(root)).tags).toEqual([
+      { id: 'tag:idea', name: 'Idea', color: 'violet' },
+    ]);
   });
 
   it('registers tags assigned to a note', async () => {

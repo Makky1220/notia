@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Tag as TagIcon, X } from 'lucide-react';
 import { type EditorView } from '@codemirror/view';
 import { type Note, type Tag, type ViewMode } from '#preload/index.d';
@@ -87,6 +94,7 @@ export const MarkdownEditor = ({
   const [newTagName, setNewTagName] = useState('');
   const [isTagInputFocused, setIsTagInputFocused] = useState(false);
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
+  const tagListboxId = useId();
   const lastSaveRequestRef = useRef(0);
   const lastTitleFocusRef = useRef(0);
   const titleInputRef = useRef<HTMLInputElement | null>(null);
@@ -129,9 +137,13 @@ export const MarkdownEditor = ({
     return matches.slice(0, 8);
   }, [tagOptions, newTagName]);
 
-  useEffect(() => {
-    setActiveSuggestionIndex(-1);
-  }, [newTagName]);
+  const showTagSuggestions = isTagInputFocused && tagSuggestions.length > 0;
+  const activeTagOptionId =
+    showTagSuggestions &&
+    activeSuggestionIndex >= 0 &&
+    activeSuggestionIndex < tagSuggestions.length
+      ? `${tagListboxId}-option-${activeSuggestionIndex}`
+      : undefined;
 
   const submitTagName = useCallback(
     (raw: string) => {
@@ -140,7 +152,7 @@ export const MarkdownEditor = ({
       onAddTag(trimmed);
       setNewTagName('');
       setActiveSuggestionIndex(-1);
-      setIsTagInputFocused(false);
+      // 入力欄にフォーカスは残るので、候補表示（isTagInputFocused）も保つ
     },
     [onAddTag],
   );
@@ -164,14 +176,17 @@ export const MarkdownEditor = ({
       } else if (e.key === 'Enter') {
         e.preventDefault();
         const suggestion =
-          activeSuggestionIndex >= 0
+          activeSuggestionIndex >= 0 &&
+          activeSuggestionIndex < tagSuggestions.length
             ? tagSuggestions[activeSuggestionIndex]
             : undefined;
         submitTagName(suggestion ? suggestion.name : newTagName);
       } else if (e.key === 'Escape') {
+        // 他の Esc ショートカットまで伝播させない
+        e.preventDefault();
+        e.stopPropagation();
         setNewTagName('');
         setActiveSuggestionIndex(-1);
-        setIsTagInputFocused(false);
       }
     },
     [activeSuggestionIndex, newTagName, submitTagName, tagSuggestions],
@@ -431,20 +446,27 @@ export const MarkdownEditor = ({
             <div className="relative">
               <input
                 type="text"
+                role="combobox"
+                aria-label="Add tag"
+                aria-autocomplete="list"
+                aria-expanded={showTagSuggestions}
+                aria-controls={showTagSuggestions ? tagListboxId : undefined}
+                aria-activedescendant={activeTagOptionId}
                 value={newTagName}
                 onChange={(e) => {
                   setNewTagName(e.target.value);
+                  setActiveSuggestionIndex(-1);
                   setIsTagInputFocused(true);
                 }}
                 onFocus={() => setIsTagInputFocused(true)}
                 onBlur={() => setIsTagInputFocused(false)}
                 onKeyDown={handleTagInputKeyDown}
                 placeholder="Add tag…"
-                aria-label="Add tag"
                 className="h-6 w-28 rounded border border-transparent bg-transparent px-1 text-xs text-app-text-primary placeholder:text-app-text-muted outline-none hover:border-app-border focus:border-app-accent focus:bg-app-surface"
               />
-              {isTagInputFocused && tagSuggestions.length > 0 && (
+              {showTagSuggestions && (
                 <div
+                  id={tagListboxId}
                   role="listbox"
                   aria-label="Tag suggestions"
                   className="absolute top-full left-0 z-20 mt-1 max-h-48 w-48 overflow-y-auto rounded-md border border-app-border bg-app-surface p-1 shadow-lg"
@@ -455,9 +477,11 @@ export const MarkdownEditor = ({
                     return (
                       <button
                         key={tag.id}
+                        id={`${tagListboxId}-option-${index}`}
                         type="button"
                         role="option"
                         aria-selected={active}
+                        tabIndex={-1}
                         onMouseDown={(e) => e.preventDefault()}
                         onMouseEnter={() => setActiveSuggestionIndex(index)}
                         onClick={() => submitTagName(tag.name)}
