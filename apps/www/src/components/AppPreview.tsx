@@ -1,22 +1,25 @@
 import {
   Bold,
+  Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Code,
   FileText,
+  Folder,
+  GitBranch,
   Image,
   Italic,
   Link2,
   List,
   ListOrdered,
+  Menu,
   Network,
-  Plus,
   Quote,
   Search,
   Settings,
   Strikethrough,
-  X,
+  Trash2,
 } from 'lucide-react';
 
 const TOOLBAR_ICONS = [
@@ -40,33 +43,71 @@ export function AppPreview() {
       <div className="absolute -inset-6 -z-10 rounded-[2rem] bg-gradient-to-tr from-app-accent/20 via-transparent to-[#863bff]/15 blur-2xl" />
 
       <div className="overflow-hidden rounded-xl border border-app-border-strong bg-app-window shadow-2xl shadow-black/60">
-        {/* Window chrome */}
-        <div className="flex h-9 items-center gap-2 border-b border-app-border bg-app-sidebar px-3">
-          <div className="flex gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+        {/* Window title bar */}
+        <div
+          style={{ WebkitAppRegion: 'drag' } as any}
+          className="flex h-9 shrink-0 items-center gap-1 border-b border-app-border bg-app-base pr-2 select-none"
+        >
+          <div
+            style={{ WebkitAppRegion: 'no-drag' } as any}
+            className="flex shrink-0 items-center justify-center pl-2"
+          >
+            <button
+              type="button"
+              aria-label="Menu"
+              className="rounded-none p-1 text-app-text-muted hover:bg-app-hover hover:text-app-text-primary"
+            >
+              <Menu size={16} />
+            </button>
           </div>
-          <span className="flex-1 text-center text-[10px] font-medium text-app-text-muted">
-            Notia — Notes
-          </span>
-          <div className="flex gap-2 text-app-text-muted">
-            <Search className="h-3 w-3" />
-            <Network className="h-3 w-3" />
-            <Settings className="h-3 w-3" />
+          <div
+            style={{ WebkitAppRegion: 'drag' } as any}
+            className="flex min-w-0 flex-1 items-center"
+          />
+          <div
+            style={{ WebkitAppRegion: 'no-drag' } as any}
+            className="flex shrink-0 items-center pr-1"
+          >
+            <button
+              type="button"
+              aria-label="Graph view"
+              title="Graph view"
+              className="rounded-none p-1 text-app-text-muted hover:bg-app-hover hover:text-app-text-primary"
+            >
+              <Network size={16} />
+            </button>
           </div>
         </div>
 
         <div className="flex h-[380px] sm:h-[420px] md:h-[480px]">
           {/* Sidebar */}
           <div className="hidden w-52 shrink-0 flex-col border-r border-app-border bg-app-sidebar p-2 sm:flex">
-            <div className="mb-2 flex items-center gap-0.5 text-[10px] text-app-text-muted">
-              <span className="rounded bg-app-hover px-1.5 py-0.5 text-app-text-primary">
-                File
-              </span>
-              <span className="px-1.5 py-0.5">Tags</span>
-              <span className="px-1.5 py-0.5">Calendar</span>
-              <span className="px-1.5 py-0.5">Trash</span>
+            <div className="flex gap-0.5 mb-2">
+              <button
+                type="button"
+                aria-pressed="true"
+                className="flex shrink-0 items-center justify-center rounded-none p-1 text-app-accent border-b-2 border-app-accent"
+              >
+                <Folder size={14} />
+              </button>
+              <button
+                type="button"
+                className="flex shrink-0 items-center justify-center rounded-none p-1 text-app-text-muted hover:text-app-text-primary"
+              >
+                <Calendar size={14} />
+              </button>
+              <button
+                type="button"
+                className="flex shrink-0 items-center justify-center rounded-none p-1 text-app-text-muted hover:text-app-text-primary"
+              >
+                <Trash2 size={14} />
+              </button>
+              <button
+                type="button"
+                className="flex shrink-0 items-center justify-center rounded-none p-1 text-app-text-muted hover:text-app-text-primary"
+              >
+                <GitBranch size={14} />
+              </button>
             </div>
 
             <div className="mb-2 flex items-center gap-1.5 rounded-md border border-app-border bg-app-bg px-2 py-1 text-[10px] text-app-text-muted">
@@ -99,11 +140,11 @@ export function AppPreview() {
                 <FileText className="h-3 w-3 shrink-0" />
                 <span className="truncate">Reading list.md</span>
               </div>
-              <div className="flex items-center gap-1 px-1.5 py-1 text-app-text-secondary">
+              <div className="mt-1 flex items-center gap-1 px-1.5 py-1 text-app-text-secondary">
                 <ChevronRight className="h-3 w-3 shrink-0" />
                 projects
               </div>
-              <div className="flex items-center gap-1 px-1.5 py-1 text-app-text-secondary">
+              <div className="mt-1 flex items-center gap-1 px-1.5 py-1 text-app-text-secondary">
                 <ChevronRight className="h-3 w-3 shrink-0" />
                 archive
               </div>
@@ -120,23 +161,36 @@ export function AppPreview() {
 
           {/* Editor */}
           <div className="flex min-w-0 flex-1 flex-col bg-app-bg">
-            <div className="flex h-8 items-center gap-1 border-b border-app-border bg-app-surface/40 px-2 text-[10px]">
-              <div className="flex items-center gap-1.5 rounded-t bg-app-bg px-2 py-1.5 text-app-text-primary">
-                Building a second brain.md
-                <X className="h-2.5 w-2.5 text-app-text-muted" />
-              </div>
-              <Plus className="h-3 w-3 text-app-text-muted" />
+            {/* Title bar */}
+            <div className="flex shrink-0 items-center border-b border-app-border bg-app-bg px-4 py-2">
+              <input
+                type="text"
+                defaultValue="Building a second brain.md"
+                className="flex-1 bg-transparent text-lg font-semibold text-app-text-primary outline-none placeholder:text-app-text-muted focus:ring-0"
+                placeholder="Note title"
+              />
             </div>
 
-            <div className="flex h-8 items-center gap-2 border-b border-app-border px-3 text-app-text-muted">
+            {/* Tags */}
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-app-border bg-app-bg px-4 py-1.5">
+              {['pkm', 'writing', 'ideas'].map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full bg-app-accent/10 px-2 py-0.5 text-[9px] text-app-accent"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+
+            {/* Toolbar */}
+            <div className="flex shrink-0 items-center gap-2 border-b border-app-border px-3 text-app-text-muted">
               {TOOLBAR_ICONS.map((Icon, index) => (
                 <Icon key={index} className="h-3 w-3" />
               ))}
-              <span className="ml-auto text-[9px] text-app-text-muted">
-                Editor / Split / Preview
-              </span>
             </div>
 
+            {/* Content */}
             <div className="flex-1 overflow-hidden p-4 md:p-6">
               <div className="mx-auto max-w-xl font-mono text-[10px] leading-relaxed md:text-[11px]">
                 <div className="mb-3 flex flex-wrap gap-1.5">
@@ -207,66 +261,6 @@ export function AppPreview() {
               </div>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Floating autosave toast */}
-      <div className="absolute -bottom-12 -left-8 hidden animate-float-slow items-center gap-2 rounded-lg border border-app-border bg-app-surface/95 px-3 py-2 shadow-xl shadow-black/30 backdrop-blur lg:flex">
-        <CheckCircle2 className="h-3.5 w-3.5 text-app-success" />
-        <div>
-          <div className="text-[10px] font-medium text-app-text-primary">
-            Autosaved
-          </div>
-          <div className="text-[9px] text-app-text-muted">2 seconds ago</div>
-        </div>
-      </div>
-
-      {/* Floating graph card */}
-      <div className="absolute -right-3 -bottom-10 hidden w-64 rounded-xl border border-app-border-strong bg-app-surface/95 p-3 shadow-xl shadow-black/40 backdrop-blur md:block">
-        <div className="mb-1 flex items-center justify-between text-[10px]">
-          <span className="flex items-center gap-1.5 font-medium text-app-text-secondary">
-            <Network className="h-3 w-3" />
-            Graph view
-          </span>
-          <span className="text-[9px] text-app-text-muted">18 links</span>
-        </div>
-        <svg viewBox="0 0 224 104" className="h-24 w-full">
-          <g stroke="var(--app-border-strong)" strokeWidth="1">
-            <line x1="46" y1="62" x2="96" y2="30" />
-            <line x1="46" y1="62" x2="92" y2="86" />
-            <line x1="96" y1="30" x2="152" y2="46" />
-            <line x1="92" y1="86" x2="152" y2="46" />
-            <line x1="152" y1="46" x2="190" y2="24" />
-            <line x1="152" y1="46" x2="182" y2="78" />
-          </g>
-          <circle cx="46" cy="62" r="7" fill="var(--app-accent)" />
-          <circle cx="96" cy="30" r="5" fill="var(--app-text-muted)" />
-          <circle cx="92" cy="86" r="4.5" fill="var(--app-text-muted)" />
-          <circle cx="152" cy="46" r="6" fill="#863bff" />
-          <circle cx="190" cy="24" r="3.5" fill="var(--app-text-muted)" />
-          <circle cx="182" cy="78" r="4" fill="var(--app-text-muted)" />
-          <text
-            x="46"
-            y="79"
-            textAnchor="middle"
-            fontSize="7"
-            fill="var(--app-text-secondary)"
-          >
-            daily
-          </text>
-          <text
-            x="152"
-            y="63"
-            textAnchor="middle"
-            fontSize="7"
-            fill="var(--app-text-secondary)"
-          >
-            ideas
-          </text>
-        </svg>
-        <div className="mt-1 flex items-center justify-between border-t border-app-border pt-2 text-[9px] text-app-text-muted">
-          <span>12 notes</span>
-          <span>Force-directed</span>
         </div>
       </div>
     </div>
