@@ -393,7 +393,7 @@ function App() {
 
   const handleGitDiscard = useCallback(
     async (path: string) => {
-      if (!window.confirm('Discard changes to this file?')) return;
+      if (!window.confirm(t('git.discardConfirm'))) return;
       try {
         await window.api.gitDiscard(path);
         await refreshGit();
@@ -402,7 +402,7 @@ function App() {
         flashStatus('Failed to discard file changes');
       }
     },
-    [refreshGit, flashStatus],
+    [refreshGit, flashStatus, t],
   );
 
   const handleGitSelectFile = useCallback(

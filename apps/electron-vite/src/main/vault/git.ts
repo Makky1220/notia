@@ -35,7 +35,7 @@
 
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 
 export interface GitCommitResult {
   committed: boolean;
@@ -67,8 +67,8 @@ export interface GitFileStatus {
   typechanged: boolean;
   /** File is unmerged (X and Y columns are both in {A, U, D}). */
   unmerged: boolean;
-  /** For rename/copy entries, the source path (where it was renamed from). */
-  renameTarget?: string;
+  /** For rename/copy entries, the original path (where it was renamed from). */
+  originalPath?: string;
 }
 
 /** One commit entry from `git log`. */
@@ -251,7 +251,7 @@ export async function getStatus(root: string): Promise<GitFileStatus[]> {
       current = parsePorcelainRecord(record);
     } else if (current) {
       // Continuation path of a rename/copy record ("XY dst\0src\0").
-      current.renameTarget = record;
+      current.originalPath = record;
       statuses.push(current);
       current = null;
     }
@@ -367,12 +367,14 @@ export async function discardFile(root: string, path: string): Promise<void> {
 }
 
 /**
- * Validate that `path` is inside `root`. Returns the path unchanged when safe.
- * Throws when `path` escapes `root` (e.g. absolute paths outside the vault
- * or `../` traversal).
+ * Validate that `path` is inside `root`. Both absolute and relative paths are
+ * accepted; relative paths are resolved against `root` before the boundary
+ * check. Throws when `path` escapes `root` (e.g. absolute paths outside the
+ * vault or `../` traversal).
  */
 function validatePathInRoot(root: string, path: string): string {
-  const rel = relative(root, path);
+  const resolved = resolve(root, path);
+  const rel = relative(root, resolved);
   if (rel.startsWith('..') || rel.startsWith(sep)) {
     throw new Error(`path is outside vault root: ${path}`);
   }
@@ -414,7 +416,11 @@ export async function commit(
   return { committed: true, hash };
 }
 
-/** Whether `path` is inside `root`. Exported for IPC-layer validation. */
+/**
+ * Whether `path` is inside `root`. Accepts both absolute and relative paths
+ * (relative paths are resolved against `root`). Exported for IPC-layer
+ * validation.
+ */
 export function isPathInVault(root: string, path: string): boolean {
   try {
     validatePathInRoot(root, path);

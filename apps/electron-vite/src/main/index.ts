@@ -374,7 +374,12 @@ function registerIpcHandlers(): void {
   ipcMain.handle('git:log', async (_: unknown, limit?: number) => {
     const root = vaultService.getRoot();
     if (!root) return [];
-    return git.getLog(root, limit);
+    // Clamp renderer-supplied limit to a sane positive range before passing to git.
+    const safeLimit =
+      typeof limit === 'number' && Number.isFinite(limit) && limit > 0
+        ? Math.min(limit, 1000)
+        : 50;
+    return git.getLog(root, safeLimit);
   });
 
   ipcMain.handle(

@@ -170,7 +170,7 @@ describe('git', () => {
     const status = await getStatus(root);
     const renamed = status.find((s) => s.path === 'new.md');
     expect(renamed?.renamed).toBe(true);
-    expect(renamed?.renameTarget).toBe('old.md');
+    expect(renamed?.originalPath).toBe('old.md');
   });
 
   it('returns recent commits via getLog', async () => {
@@ -273,6 +273,25 @@ describe('git', () => {
     expect(second).toEqual({ committed: false });
   });
 
+  it('commits only staged changes via commit', async () => {
+    await ensureRepo(root);
+    await write('note.md', '# one');
+    await commitAll(root, 'chore: base');
+    await write('note.md', '# two'); // unstaged modification
+    await write('staged.md', '# staged'); // new file
+    await stageFile(root, 'staged.md'); // stage only staged.md
+
+    const result = await commit(root, 'feat: commit staged only');
+    expect(result.committed).toBe(true);
+
+    // staged.md is committed (no longer in status); note.md keeps unstaged changes.
+    const statuses = await getStatus(root);
+    expect(statuses.some((s) => s.path === 'staged.md')).toBe(false);
+    expect(
+      statuses.some((s) => s.path === 'note.md' && s.worktreeModified),
+    ).toBe(true);
+  });
+
   it('rejects an empty commit message', async () => {
     await ensureRepo(root);
     await write('note.md', '# one');
@@ -350,5 +369,10 @@ describe('git', () => {
     expect(isPathInVault('/vault', '/vault/sub/note.md')).toBe(true);
     expect(isPathInVault('/vault', '/etc/passwd')).toBe(false);
     expect(isPathInVault('/vault', '/vault/../etc/passwd')).toBe(false);
+    expect(isPathInVault('/vault', '/vault2/x.md')).toBe(false);
+    // Relative paths are resolved against root.
+    expect(isPathInVault('/vault', 'note.md')).toBe(true);
+    expect(isPathInVault('/vault', 'sub/note.md')).toBe(true);
+    expect(isPathInVault('/vault', '../etc/passwd')).toBe(false);
   });
 });
