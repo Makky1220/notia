@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Check,
-  GripVertical,
-  Inbox,
-  Search,
-  Tag as TagIcon,
-  X,
-} from 'lucide-react';
+import { Check, GripVertical, Search, Tag as TagIcon, X } from 'lucide-react';
 import {
   TAG_COLOR_PRESETS,
   tagColorHex,
@@ -29,8 +22,6 @@ interface Props {
   selectedTagIds: string[];
   sortMode: TagSortMode;
   filterMode: TagFilterMode;
-  untaggedCount: number;
-  isUntaggedView: boolean;
   onToggleTag: (id: string) => void;
   onRenameTag: (id: string, name: string) => void;
   onDeleteTag: (id: string) => void;
@@ -38,7 +29,6 @@ interface Props {
   onReorderTags: (ordered: { id: string; name: string }[]) => void;
   onSortModeChange: (mode: TagSortMode) => void;
   onFilterModeChange: (mode: TagFilterMode) => void;
-  onShowUntagged: () => void;
   onClearSelection?: () => void;
 }
 
@@ -267,8 +257,6 @@ export const TagList = ({
   selectedTagIds,
   sortMode,
   filterMode,
-  untaggedCount,
-  isUntaggedView,
   onToggleTag,
   onRenameTag,
   onDeleteTag,
@@ -276,7 +264,6 @@ export const TagList = ({
   onReorderTags,
   onSortModeChange,
   onFilterModeChange,
-  onShowUntagged,
   onClearSelection,
 }: Props) => {
   const [tagQuery, setTagQuery] = useState('');
@@ -409,27 +396,6 @@ export const TagList = ({
       </div>
 
       <div className="px-2 py-1">
-        <button
-          type="button"
-          aria-pressed={isUntaggedView}
-          onClick={onShowUntagged}
-          className={`mb-1 flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors ${
-            isUntaggedView
-              ? 'bg-app-hover text-app-accent'
-              : 'text-app-text-muted hover:bg-app-hover hover:text-app-text-secondary'
-          }`}
-        >
-          <span className="flex min-w-0 items-center gap-1.5">
-            <Inbox size={12} className="shrink-0" />
-            <span className="truncate">Untagged</span>
-          </span>
-          <span className="shrink-0 rounded-full bg-app-bg px-1.5 text-[10px] text-app-text-muted">
-            {untaggedCount}
-          </span>
-        </button>
-
-        <div className="mb-1 border-t border-app-border" />
-
         {tags.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-app-text-muted">
             <TagIcon size={28} />

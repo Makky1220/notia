@@ -200,8 +200,6 @@ function App() {
   const [tagFilterMode, setTagFilterMode] = useState<TagFilterMode>('any');
   const [tagSortMode, setTagSortMode] = useState<TagSortMode>('manual');
   const [tagFilteredNotes, setTagFilteredNotes] = useState<NoteMeta[]>([]);
-  const [untaggedNotes, setUntaggedNotes] = useState<NoteMeta[]>([]);
-  const [isUntaggedView, setIsUntaggedView] = useState(false);
   const [noteTags, setNoteTags] = useState<Tag[]>([]);
   const [trashedNotes, setTrashedNotes] = useState<TrashedNote[]>([]);
   const [vaultPath, setVaultPath] = useState<string | null>(null);
@@ -272,24 +270,16 @@ function App() {
 
   const dailyNotes = useMemo(() => collectDailyNotes(tree), [tree]);
 
-  const isTagFiltering = !isUntaggedView && selectedTagIds.length > 0;
+  const isTagFiltering = selectedTagIds.length > 0;
   /**
-   * Sidebar list for the tag / untagged views. When a note search is active it
-   * is intersected by id, so tag filtering and full-text search work together.
+   * Sidebar list for the tag view. When a note search is active it is
+   * intersected by id, so tag filtering and full-text search work together.
    */
   const tagViewNotes = useMemo<TagViewNote[]>(() => {
-    const base = isUntaggedView ? untaggedNotes : tagFilteredNotes;
-    if (!isTagFiltering && !isUntaggedView) return [];
-    if (searchQuery.trim() === '') return base;
-    return intersectTagNotes(base, searchResults);
-  }, [
-    isTagFiltering,
-    isUntaggedView,
-    searchQuery,
-    searchResults,
-    tagFilteredNotes,
-    untaggedNotes,
-  ]);
+    if (!isTagFiltering) return [];
+    if (searchQuery.trim() === '') return tagFilteredNotes;
+    return intersectTagNotes(tagFilteredNotes, searchResults);
+  }, [isTagFiltering, searchQuery, searchResults, tagFilteredNotes]);
 
   const refreshTree = useCallback(async () => {
     const next = await window.api.getTree();
@@ -339,15 +329,6 @@ function App() {
     },
     [],
   );
-
-  /** タグが 1 つも付いていないノートを取り直す。 */
-  const refreshUntaggedNotes = useCallback(async () => {
-    try {
-      setUntaggedNotes(await window.api.listUntaggedNotes());
-    } catch {
-      setUntaggedNotes([]);
-    }
-  }, []);
 
   /** グラフデータを取り直す。失敗時は直前のスナップショットを保持する。 */
   const refreshGraph = useCallback(async () => {
@@ -403,11 +384,10 @@ function App() {
     await refreshTags().catch(() => {
       // no-op; the tags tab simply stays empty
     });
-    await refreshUntaggedNotes();
     await refreshTrashedNotes().catch(() => {
       // no-op; the trash tab simply stays empty
     });
-  }, [refreshTree, refreshTags, refreshTrashedNotes, refreshUntaggedNotes]);
+  }, [refreshTree, refreshTags, refreshTrashedNotes]);
 
   /** vault フォルダを選択する。選択後はツリー/タグ/ゴミ箱を取り直す。 */
   const handleChooseVault = useCallback(async () => {
@@ -416,9 +396,8 @@ function App() {
     setVaultPath(res.path);
     await refreshTree();
     await refreshTags().catch(() => {});
-    await refreshUntaggedNotes();
     await refreshTrashedNotes().catch(() => {});
-  }, [refreshTree, refreshTags, refreshTrashedNotes, refreshUntaggedNotes]);
+  }, [refreshTree, refreshTags, refreshTrashedNotes]);
 
   useEffect(() => {
     let cancelled = false;
@@ -736,7 +715,6 @@ function App() {
         prev.filter((id) => nextTags.some((t) => t.id === id)),
       );
       await refreshTagFilteredNotes(selectedTagIds, tagFilterMode);
-      await refreshUntaggedNotes();
       await refreshNoteTags(activeNoteId);
       // 開いているノートは、未保存の編集がないときだけディスク内容を反映する。
       // アプリ自身の保存も監視イベントとして返ってくるため、保存エコーは
@@ -766,7 +744,6 @@ function App() {
       refreshTags,
       refreshTrashedNotes,
       refreshTree,
-      refreshUntaggedNotes,
       selectedTagIds,
       setActiveContent,
       tagFilterMode,
@@ -787,7 +764,6 @@ function App() {
   }, [mainView, refreshGraph]);
 
   const handleToggleTag = useCallback((id: string) => {
-    setIsUntaggedView(false);
     setSelectedTagIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
@@ -795,12 +771,6 @@ function App() {
 
   const handleClearTagSelection = useCallback(() => {
     setSelectedTagIds([]);
-    setIsUntaggedView(false);
-  }, []);
-
-  const handleShowUntagged = useCallback(() => {
-    setSelectedTagIds([]);
-    setIsUntaggedView((prev) => !prev);
   }, []);
 
   const handleSortModeChange = useCallback((mode: TagSortMode) => {
@@ -837,7 +807,6 @@ function App() {
         setSelectedTagIds(nextSelected);
       }
       await refreshTagFilteredNotes(nextSelected, tagFilterMode);
-      await refreshUntaggedNotes();
       // 開いているノートのチップにも新しい名前を出す
       await refreshNoteTags(selectedNote?.id ?? null);
     },
@@ -846,7 +815,6 @@ function App() {
       refreshNoteTags,
       refreshTagFilteredNotes,
       refreshTags,
-      refreshUntaggedNotes,
       selectedNote?.id,
       selectedTagIds,
       tagFilterMode,
@@ -867,7 +835,6 @@ function App() {
         selectedTagIds.filter((tagId) => tagId !== id),
         tagFilterMode,
       );
-      await refreshUntaggedNotes();
       await refreshNoteTags(selectedNote?.id ?? null);
     },
     [
@@ -875,7 +842,6 @@ function App() {
       refreshNoteTags,
       refreshTagFilteredNotes,
       refreshTags,
-      refreshUntaggedNotes,
       selectedNote?.id,
       selectedTagIds,
       tagFilterMode,
@@ -969,16 +935,14 @@ function App() {
         flashStatus('Failed to update tags');
         return;
       }
-      // 関連付けが変わると件数・タグフィルタ・未タグ一覧のすべてが変わる
+      // 関連付けが変わると件数・タグフィルタの結果が変わる
       await refreshTags();
       await refreshTagFilteredNotes(selectedTagIds, tagFilterMode);
-      await refreshUntaggedNotes();
     },
     [
       flashStatus,
       refreshTagFilteredNotes,
       refreshTags,
-      refreshUntaggedNotes,
       selectedNote?.id,
       selectedTagIds,
       tagFilterMode,
@@ -1271,9 +1235,6 @@ function App() {
         onTagSortModeChange={handleSortModeChange}
         tagFilterMode={tagFilterMode}
         onTagFilterModeChange={handleFilterModeChange}
-        untaggedCount={untaggedNotes.length}
-        isUntaggedView={isUntaggedView}
-        onShowUntagged={handleShowUntagged}
         onToggleTag={handleToggleTag}
         onRenameTag={handleRenameTag}
         onDeleteTag={handleDeleteTag}

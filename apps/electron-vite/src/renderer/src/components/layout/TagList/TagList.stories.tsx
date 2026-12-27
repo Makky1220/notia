@@ -29,8 +29,6 @@ const baseArgs = {
   selectedTagIds: [],
   sortMode: 'manual' as const,
   filterMode: 'any' as const,
-  untaggedCount: 2,
-  isUntaggedView: false,
   onToggleTag: fn(),
   onRenameTag: fn(),
   onDeleteTag: fn(),
@@ -38,13 +36,15 @@ const baseArgs = {
   onReorderTags: fn(),
   onSortModeChange: fn(),
   onFilterModeChange: fn(),
-  onShowUntagged: fn(),
   onClearSelection: fn(),
 };
 
 export const Default: Story = {
   args: {
     ...baseArgs,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText('Untagged')).toBeNull();
   },
 };
 
@@ -185,15 +185,5 @@ export const SetTagColor: Story = {
       'recipe',
       'teal',
     );
-  },
-};
-
-export const ShowUntagged: Story = {
-  args: {
-    ...baseArgs,
-  },
-  play: async ({ canvas, args }) => {
-    await userEvent.click(canvas.getByText('Untagged'));
-    await expect(args.onShowUntagged).toHaveBeenCalled();
   },
 };

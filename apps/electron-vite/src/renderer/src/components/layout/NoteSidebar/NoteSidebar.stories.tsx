@@ -75,9 +75,6 @@ const baseArgs = {
   onTagSortModeChange: fn(),
   tagFilterMode: 'any' as const,
   onTagFilterModeChange: fn(),
-  untaggedCount: 0,
-  isUntaggedView: false,
-  onShowUntagged: fn(),
   onToggleTag: fn(),
   onRenameTag: fn(),
   onDeleteTag: fn(),
@@ -345,22 +342,6 @@ export const TagFilterAllModeBadge: Story = {
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('2 tagged notes · All')).toBeTruthy();
-  },
-};
-
-export const UntaggedFilterResults: Story = {
-  args: {
-    ...baseArgs,
-    sidebarTab: 'file',
-    onSidebarTabChange: fn(),
-    isUntaggedView: true,
-    tagFilteredNotes: [
-      { id: 'note-loose', title: 'loose', folderId: null, updatedAt: 0 },
-    ],
-  },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText('1 untagged notes')).toBeTruthy();
-    await expect(canvas.getByText('loose')).toBeTruthy();
   },
 };
 

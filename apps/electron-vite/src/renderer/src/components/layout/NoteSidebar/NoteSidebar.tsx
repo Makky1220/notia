@@ -83,9 +83,6 @@ interface Props {
   onTagSortModeChange: (mode: TagSortMode) => void;
   tagFilterMode: TagFilterMode;
   onTagFilterModeChange: (mode: TagFilterMode) => void;
-  untaggedCount: number;
-  isUntaggedView: boolean;
-  onShowUntagged: () => void;
   onToggleTag: (id: string) => void;
   onRenameTag: (id: string, name: string) => void;
   onDeleteTag: (id: string) => void;
@@ -139,9 +136,6 @@ export const NoteSidebar = ({
   onTagSortModeChange,
   tagFilterMode,
   onTagFilterModeChange,
-  untaggedCount,
-  isUntaggedView,
-  onShowUntagged,
   onToggleTag,
   onRenameTag,
   onDeleteTag,
@@ -185,7 +179,6 @@ export const NoteSidebar = ({
     };
   }, [tree]);
   const isSearching = searchQuery.trim().length > 0;
-  const isTagView = isTagFiltering || isUntaggedView;
   const tagsPanelId = useId();
 
   const resizeStartRef = useRef<{ x: number; width: number } | null>(null);
@@ -336,15 +329,13 @@ export const NoteSidebar = ({
             </div>
 
             <div className="min-h-0 min-w-[var(--sidebar-width)] flex-1 overflow-y-auto px-2 py-1">
-              {isTagView ? (
+              {isTagFiltering ? (
                 <>
                   <div className="sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 rounded-md bg-app-sidebar px-2 py-1.5 text-[10px] text-app-text-muted">
                     <span className="truncate">
-                      {isUntaggedView
-                        ? `${tagFilteredNotes.length} untagged notes`
-                        : `${tagFilteredNotes.length} tagged notes${
-                            tagFilterMode === 'all' ? ' · All' : ''
-                          }`}
+                      {`${tagFilteredNotes.length} tagged notes${
+                        tagFilterMode === 'all' ? ' · All' : ''
+                      }`}
                     </span>
                     <button
                       type="button"
@@ -383,9 +374,7 @@ export const NoteSidebar = ({
                       <p className="text-xs">
                         {isSearching
                           ? 'No matching notes'
-                          : isUntaggedView
-                            ? 'No untagged notes'
-                            : 'No notes with these tags'}
+                          : 'No notes with these tags'}
                       </p>
                     </div>
                   )}
@@ -486,8 +475,6 @@ export const NoteSidebar = ({
                     selectedTagIds={selectedTagIds}
                     sortMode={tagSortMode}
                     filterMode={tagFilterMode}
-                    untaggedCount={untaggedCount}
-                    isUntaggedView={isUntaggedView}
                     onToggleTag={onToggleTag}
                     onRenameTag={onRenameTag}
                     onDeleteTag={onDeleteTag}
@@ -495,7 +482,6 @@ export const NoteSidebar = ({
                     onReorderTags={onReorderTags}
                     onSortModeChange={onTagSortModeChange}
                     onFilterModeChange={onTagFilterModeChange}
-                    onShowUntagged={onShowUntagged}
                     onClearSelection={onClearSelection}
                   />
                 </div>
