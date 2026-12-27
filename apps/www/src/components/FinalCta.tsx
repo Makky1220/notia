@@ -2,8 +2,13 @@ import { Download } from 'lucide-react';
 import { GITHUB_URL } from '../lib/links';
 import { CtaButton } from './CtaButton';
 import { GitHubIcon } from './GitHubIcon';
+import type { FinalCtaTranslation } from '../i18n';
 
-export function FinalCta() {
+interface Props {
+  t: FinalCtaTranslation;
+}
+
+export function FinalCta({ t }: Props) {
   return (
     <section className="px-4 py-20 sm:px-6 md:py-28 lg:px-8">
       <div className="relative mx-auto max-w-6xl overflow-hidden rounded-2xl border border-app-border bg-app-surface/40 px-6 py-14 text-center md:px-12 md:py-20">
@@ -19,17 +24,16 @@ export function FinalCta() {
         <div className="relative">
           <img src="/favicon.png" alt="" className="mx-auto h-12 w-12" />
           <h2 className="mt-6 text-3xl font-semibold tracking-tight text-balance text-app-text-primary md:text-4xl">
-            Ready to own your notes?
+            {t.title}
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-app-text-secondary">
-            Start with a folder of Markdown files. Notia keeps everything
-            readable, searchable, and yours.
+            {t.description}
           </p>
 
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <CtaButton href="#download" size="lg">
               <Download className="h-4.5 w-4.5" />
-              Download Notia
+              {t.ctaDownload}
             </CtaButton>
             <CtaButton
               href={GITHUB_URL}
@@ -39,7 +43,7 @@ export function FinalCta() {
               size="lg"
             >
               <GitHubIcon className="h-[18px] w-[18px]" />
-              Star on GitHub
+              {t.ctaGitHub}
             </CtaButton>
           </div>
         </div>

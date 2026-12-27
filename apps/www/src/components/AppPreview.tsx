@@ -1,3 +1,5 @@
+import type { Lang } from '../i18n';
+import { getDictionary } from '../i18n';
 import {
   Bold,
   Calendar,
@@ -34,7 +36,12 @@ const TOOLBAR_ICONS = [
   Image,
 ];
 
-export function AppPreview() {
+interface Props {
+  lang: Lang;
+}
+
+export function AppPreview({ lang }: Props) {
+  const t = getDictionary(lang).appPreview;
   return (
     <div
       className="relative mx-auto w-full max-w-5xl select-none"
@@ -112,7 +119,7 @@ export function AppPreview() {
 
             <div className="mb-2 flex items-center gap-1.5 rounded-md border border-app-border bg-app-bg px-2 py-1 text-[10px] text-app-text-muted">
               <Search className="h-3 w-3" />
-              Search notes
+              {t.searchPlaceholder}
             </div>
 
             <div className="space-y-0.5 text-[11px]">
@@ -134,7 +141,7 @@ export function AppPreview() {
               </div>
               <div className="flex items-center gap-1 rounded-md bg-app-accent/15 px-1.5 py-1 pl-5 text-app-text-primary ring-1 ring-app-accent/30 ring-inset">
                 <FileText className="h-3 w-3 shrink-0 text-app-accent" />
-                <span className="truncate">Building a second brain.md</span>
+                <span className="truncate">{t.noteTitle}</span>
               </div>
               <div className="flex items-center gap-1 px-1.5 py-1 pl-5 text-app-text-muted">
                 <FileText className="h-3 w-3 shrink-0" />
@@ -152,9 +159,9 @@ export function AppPreview() {
 
             <div className="mt-auto flex items-center gap-2 border-t border-app-border pt-2 text-[10px] text-app-text-muted">
               <Settings className="h-3 w-3" />
-              Settings
+              {t.settings}
               <span className="ml-auto rounded bg-app-hover px-1 py-0.5 text-[9px]">
-                ⌘P
+                {t.shortcut}
               </span>
             </div>
           </div>
@@ -165,15 +172,15 @@ export function AppPreview() {
             <div className="flex shrink-0 items-center border-b border-app-border bg-app-bg px-4 py-2">
               <input
                 type="text"
-                defaultValue="Building a second brain.md"
+                defaultValue={t.noteTitleInput}
                 className="flex-1 bg-transparent text-lg font-semibold text-app-text-primary outline-none placeholder:text-app-text-muted focus:ring-0"
-                placeholder="Note title"
+                placeholder={t.noteTitlePlaceholder}
               />
             </div>
 
             {/* Tags */}
             <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-app-border bg-app-bg px-4 py-1.5">
-              {['pkm', 'writing', 'ideas'].map((tag) => (
+              {t.tags.map((tag) => (
                 <span
                   key={tag}
                   className="rounded-full bg-app-accent/10 px-2 py-0.5 text-[9px] text-app-accent"
@@ -194,7 +201,7 @@ export function AppPreview() {
             <div className="flex-1 overflow-hidden p-4 md:p-6">
               <div className="mx-auto max-w-xl font-mono text-[10px] leading-relaxed md:text-[11px]">
                 <div className="mb-3 flex flex-wrap gap-1.5">
-                  {['pkm', 'writing', 'ideas'].map((tag) => (
+                  {t.tags.map((tag) => (
                     <span
                       key={tag}
                       className="rounded-full bg-app-accent/10 px-2 py-0.5 text-[9px] text-app-accent"

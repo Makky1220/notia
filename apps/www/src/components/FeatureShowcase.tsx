@@ -1,3 +1,4 @@
+import type { Lang, FeatureShowcaseTranslation } from '../i18n';
 import {
   Check,
   CheckCircle2,
@@ -8,7 +9,8 @@ import {
 } from 'lucide-react';
 import { SectionHeading } from './SectionHeading';
 
-function EditorVisual() {
+function EditorVisual({ lang }: { lang: Lang }) {
+  const labels = lang === 'ja' ? JA_EDITOR : EN_EDITOR;
   return (
     <div className="relative rounded-xl border border-app-border bg-app-surface/50 p-3 shadow-2xl shadow-black/30">
       <div className="overflow-hidden rounded-lg border border-app-border bg-app-bg">
@@ -18,27 +20,30 @@ function EditorVisual() {
           <span className="h-2 w-2 rounded-full bg-[#28c840]/70" />
           <span className="ml-2 font-mono">daily/2026-12-07.md</span>
           <span className="ml-auto rounded bg-app-hover px-1.5 py-0.5 text-[9px]">
-            Split
+            {labels.split}
           </span>
         </div>
 
         <div className="grid grid-cols-2">
           <div className="space-y-1 border-r border-app-border p-3 font-mono text-[9px] leading-relaxed text-app-text-secondary sm:text-[10px]">
             <div>
-              <span className="text-[#c678dd]">#</span> Daily note
+              <span className="text-[#c678dd]">#</span> {labels.dailyNote}
             </div>
             <div className="text-app-text-muted">tags: [pkm, writing]</div>
             <div className="pt-1">
-              <span className="text-[#c678dd]">##</span> Today
+              <span className="text-[#c678dd]">##</span> {labels.today}
             </div>
-            <div>- [x] Ship the redesign</div>
+            <div>- [x] {labels.shipRedesign}</div>
             <div>
-              - [ ] Link <span className="text-app-accent">[[ideas]]</span>
+              - [ ] Link{' '}
+              <span className="text-app-accent">{labels.linkIdeas}</span>
             </div>
             <div>
-              <span className="text-[#98c379]">**Small steps.**</span>
+              <span className="text-[#98c379]">**{labels.smallSteps}.**</span>
             </div>
-            <div className="text-app-text-muted">&gt; Keep it simple.</div>
+            <div className="text-app-text-muted">
+              &gt; {labels.keepItSimple}.
+            </div>
             <div className="pt-1 text-[#c678dd]">
               ```ts
               <br />
@@ -53,7 +58,7 @@ function EditorVisual() {
 
           <div className="p-3">
             <div className="text-[10px] font-semibold text-app-text-primary sm:text-xs">
-              Daily note
+              {labels.dailyNote}
             </div>
             <div className="mt-1 flex gap-1">
               {['pkm', 'writing'].map((tag) => (
@@ -66,43 +71,80 @@ function EditorVisual() {
               ))}
             </div>
             <div className="mt-2 text-[10px] font-semibold text-app-text-primary">
-              Today
+              {labels.today}
             </div>
             <div className="mt-1.5 space-y-1 text-[9px] text-app-text-secondary">
               <div className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-2.5 w-2.5 text-app-success" />
                 <span className="line-through opacity-60">
-                  Ship the redesign
+                  {labels.shipRedesign}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-[2px] border border-app-border-strong" />
-                Link <span className="text-app-accent">ideas</span>
+                Link <span className="text-app-accent">{labels.linkIdeas}</span>
               </div>
             </div>
             <div className="mt-2 text-[10px] font-semibold text-app-text-primary">
-              Small steps.
+              {labels.smallSteps}
             </div>
             <div className="mt-2 rounded border border-app-border bg-app-surface/60 p-1.5 font-mono text-[8px] text-app-text-muted">
               const idea = &apos;seed&apos;;
             </div>
           </div>
         </div>
-      </div>
 
-      <div className="absolute -bottom-3 right-5 rounded-md border border-app-accent/30 bg-app-accent px-2 py-1 text-[9px] font-medium text-app-accent-fg shadow-lg">
-        Live preview on
+        <div className="absolute -bottom-3 right-5 rounded-md border border-app-accent/30 bg-app-accent px-2 py-1 text-[9px] font-medium text-app-accent-fg shadow-lg">
+          {labels.livePreviewOn}
+        </div>
       </div>
     </div>
   );
 }
 
-const GRAPH_NODES = [
+const EN_EDITOR = {
+  split: 'Split',
+  dailyNote: 'Daily note',
+  today: 'Today',
+  shipRedesign: 'Ship the redesign',
+  linkIdeas: '[[ideas]]',
+  smallSteps: 'Small steps',
+  keepItSimple: 'Keep it simple',
+  livePreviewOn: 'Live preview on',
+};
+
+const JA_EDITOR = {
+  split: '分割',
+  dailyNote: 'デイリーノート',
+  today: '今日',
+  shipRedesign: 'リデザインを完了',
+  linkIdeas: '[[ideas]]',
+  smallSteps: '小さな一歩',
+  keepItSimple: 'シンプルに保つ',
+  livePreviewOn: 'ライブプレビュー有効',
+};
+
+const GRAPH_NODES_EN = [
   { x: 180, y: 104, r: 11, fill: 'var(--app-accent)', label: 'Ideas' },
   { x: 92, y: 58, r: 7, fill: '#863bff', label: 'Daily' },
   { x: 82, y: 158, r: 6, fill: 'var(--app-text-muted)', label: 'Reading' },
   { x: 272, y: 52, r: 6.5, fill: 'var(--app-text-muted)', label: 'Projects' },
   { x: 286, y: 160, r: 5.5, fill: '#863bff', label: 'Archive' },
+  { x: 196, y: 184, r: 4.5, fill: 'var(--app-text-muted)', label: null },
+] as const;
+
+const GRAPH_NODES_JA = [
+  { x: 180, y: 104, r: 11, fill: 'var(--app-accent)', label: 'アイデア' },
+  { x: 92, y: 58, r: 7, fill: '#863bff', label: 'デイリー' },
+  { x: 82, y: 158, r: 6, fill: 'var(--app-text-muted)', label: '読書' },
+  {
+    x: 272,
+    y: 52,
+    r: 6.5,
+    fill: 'var(--app-text-muted)',
+    label: 'プロジェクト',
+  },
+  { x: 286, y: 160, r: 5.5, fill: '#863bff', label: 'アーカイブ' },
   { x: 196, y: 184, r: 4.5, fill: 'var(--app-text-muted)', label: null },
 ] as const;
 
@@ -117,7 +159,8 @@ const GRAPH_EDGES = [
   [3, 4],
 ] as const;
 
-function GraphVisual() {
+function GraphVisual({ lang }: { lang: Lang }) {
+  const nodes = lang === 'ja' ? GRAPH_NODES_JA : GRAPH_NODES_EN;
   return (
     <div className="rounded-xl border border-app-border bg-app-surface/50 p-3 shadow-2xl shadow-black/30">
       <div className="overflow-hidden rounded-lg border border-app-border bg-app-bg">
@@ -146,8 +189,8 @@ function GraphVisual() {
           <circle cx="180" cy="110" r="110" fill="url(#graph-glow)" />
           <g stroke="var(--app-border-strong)" strokeWidth="1.2">
             {GRAPH_EDGES.map(([from, to]) => {
-              const a = GRAPH_NODES[from];
-              const b = GRAPH_NODES[to];
+              const a = nodes[from];
+              const b = nodes[to];
               return (
                 <line
                   key={`${from}-${to}`}
@@ -159,7 +202,7 @@ function GraphVisual() {
               );
             })}
           </g>
-          {GRAPH_NODES.map((node) => (
+          {nodes.map((node) => (
             <g key={node.label ?? `${node.x}-${node.y}`}>
               <circle
                 cx={node.x}
@@ -173,7 +216,11 @@ function GraphVisual() {
                 cy={node.y}
                 r={node.r}
                 fill={node.fill}
-                className={node.label === 'Ideas' ? 'animate-pulse-soft' : ''}
+                className={
+                  node.label === 'アイデア' || node.label === 'Ideas'
+                    ? 'animate-pulse-soft'
+                    : ''
+                }
               />
               {node.label ? (
                 <text
@@ -204,7 +251,7 @@ function GraphVisual() {
   );
 }
 
-const SEARCH_RESULTS = [
+const SEARCH_RESULTS_EN = [
   {
     title: 'Building a second brain',
     before: 'Treat ',
@@ -228,7 +275,32 @@ const SEARCH_RESULTS = [
   },
 ] as const;
 
-function SearchVisual() {
+const SEARCH_RESULTS_JA = [
+  {
+    title: 'Building a second brain',
+    before: 'Treat ',
+    match: 'zettelkasten',
+    after: ' as a conversation, not a filing cabinet.',
+    tags: ['pkm', 'ideas'],
+  },
+  {
+    title: 'How I take notes',
+    before: 'My ',
+    match: 'zettelkasten',
+    after: ' has three rules: atomic, linked, and written for future me.',
+    tags: ['writing'],
+  },
+  {
+    title: 'Reading list',
+    before: 'Books on ',
+    match: 'zettelkasten',
+    after: ', spaced repetition, and knowledge work.',
+    tags: ['reading'],
+  },
+] as const;
+
+function SearchVisual({ lang }: { lang: Lang }) {
+  const results = lang === 'ja' ? SEARCH_RESULTS_JA : SEARCH_RESULTS_EN;
   return (
     <div className="rounded-xl border border-app-border bg-app-surface/50 shadow-2xl shadow-black/30">
       <div className="flex items-center gap-2 border-b border-app-border bg-app-surface/60 px-3 py-2.5">
@@ -240,7 +312,7 @@ function SearchVisual() {
       </div>
 
       <div className="divide-y divide-app-border/60">
-        {SEARCH_RESULTS.map((result) => (
+        {results.map((result) => (
           <div
             key={result.title}
             className="px-3 py-2.5 transition-colors hover:bg-app-surface/40"
@@ -278,7 +350,7 @@ function SearchVisual() {
   );
 }
 
-const COMMITS = [
+const COMMITS_EN = [
   {
     message: 'chore: autosave 2026-12-07 09:41:08',
     meta: '3 files changed · just now',
@@ -296,7 +368,26 @@ const COMMITS = [
   },
 ] as const;
 
-function GitVisual() {
+const COMMITS_JA = [
+  {
+    message: 'chore: autosave 2026-12-07 09:41:08',
+    meta: '3 ファイル変更 · ついさっき',
+    active: true,
+  },
+  {
+    message: 'chore: autosave 2026-12-07 09:38:52',
+    meta: '1 ファイル変更 · 2 分前',
+    active: false,
+  },
+  {
+    message: 'chore: autosave 2026-12-07 09:36:19',
+    meta: '2 ファイル変更 · 5 分前',
+    active: false,
+  },
+] as const;
+
+function GitVisual({ lang }: { lang: Lang }) {
+  const commits = lang === 'ja' ? COMMITS_JA : COMMITS_EN;
   return (
     <div className="rounded-xl border border-app-border bg-app-surface/50 shadow-2xl shadow-black/30">
       <div className="flex items-center gap-2 border-b border-app-border px-3 py-2.5 text-[10px]">
@@ -312,7 +403,7 @@ function GitVisual() {
       </div>
 
       <ol className="relative m-4 space-y-4 border-l border-app-border pl-4">
-        {COMMITS.map((commit) => (
+        {commits.map((commit) => (
           <li key={commit.message} className="relative">
             <span
               className={`absolute top-1 -left-[21px] h-2.5 w-2.5 rounded-full border-2 border-app-surface ${
@@ -343,7 +434,7 @@ function GitVisual() {
   );
 }
 
-const FEATURES = [
+const FEATURES_EN = [
   {
     id: 'editor',
     eyebrow: 'Markdown editor',
@@ -398,18 +489,81 @@ const FEATURES = [
   },
 ] as const;
 
-export function FeatureShowcase() {
+const FEATURES_JA = [
+  {
+    id: 'editor',
+    eyebrow: 'Markdown エディタ',
+    title: '邪魔をしない Markdown',
+    description:
+      'プレーンな Markdown で構文ハイライト、スラッシュコマンド、タスクチェックボックスを使って書きます。ページが形になるのを眺めたいときはライブプレビューをオンにしてください。',
+    bullets: [
+      '言語対応の補完付き CodeMirror 6',
+      'カーソル行をそのまま残すライブプレビュー',
+      'ドラッグ、ドロップ、ペーストで画像を挿入',
+    ],
+    Visual: EditorVisual,
+  },
+  {
+    id: 'graph',
+    eyebrow: 'ウィキリンクグラフ',
+    title: 'ノート間の点をつなぐ',
+    description:
+      '[[ウィキリンク]] を書き、ノートを地図に変えましょう。力学モデルグラフを探索し、ズーム、パン、ノードの背後にあるノートにすぐ飛べます。',
+    bullets: [
+      'リンクはノートから導出され、重複はありません',
+      '隣接するノートをドラッグ、ズーム、フォーカス',
+      'ノードの背後にあるノートをワンクリックで開く',
+    ],
+    Visual: GraphVisual,
+  },
+  {
+    id: 'search',
+    eyebrow: 'ローカル検索',
+    title: 'ラウンドトリップなしで何でも探す',
+    description:
+      'すべてのノートは SQLite FTS5 でローカルにインデックスされます。タイトルと全文を瞬時に検索し、タグで絞り込めます。オフラインでも動作します。',
+    bullets: [
+      'ヴォルト全体の全文検索',
+      'フォーカスブラウジングのためのタグフィルタ',
+      '完全オフラインで動作',
+    ],
+    Visual: SearchVisual,
+  },
+  {
+    id: 'history',
+    eyebrow: 'Git 自動保存',
+    title: 'すべての変更の安全ネット',
+    description:
+      'ヴォルトはローカル Git リポジトリです。Notia が数秒おきに変更を自動コミットするので、どこにもプッシュせずにいつでも過去を振り返れます。',
+    bullets: [
+      '編集が落ち着いた後の自動コミット',
+      'あなたがすでに知っている標準的な Git 履歴',
+      '既存のリポジトリを初期化するか、最初から始める',
+    ],
+    Visual: GitVisual,
+  },
+] as const;
+
+export function FeatureShowcase({
+  lang,
+  t,
+}: {
+  lang: Lang;
+  t: FeatureShowcaseTranslation;
+}) {
+  const features = lang === 'ja' ? FEATURES_JA : FEATURES_EN;
+
   return (
     <section id="features" className="px-4 py-20 sm:px-6 md:py-28 lg:px-8">
       <div className="mx-auto max-w-6xl">
         <SectionHeading
-          eyebrow="What you get"
-          title="Everything in one quiet workspace"
-          description="No dashboards, no notifications, no feed. Just the tools you need to write, connect, and find your notes."
+          eyebrow={t.eyebrow}
+          title={t.title}
+          description={t.description}
         />
 
         <div className="mt-16 space-y-20 md:space-y-28">
-          {FEATURES.map((feature, index) => (
+          {features.map((feature, index) => (
             <div
               key={feature.id}
               className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16"
@@ -438,7 +592,7 @@ export function FeatureShowcase() {
               </div>
 
               <div className={index % 2 === 1 ? 'lg:order-1' : ''}>
-                <feature.Visual />
+                <feature.Visual lang={lang} />
               </div>
             </div>
           ))}

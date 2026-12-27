@@ -1,7 +1,13 @@
+import type { Lang, ValuePropsTranslation } from '../i18n';
 import { CloudOff, FolderOpen, Zap } from 'lucide-react';
 import { SectionHeading } from './SectionHeading';
 
-const VALUE_PROPS = [
+interface Props {
+  lang: Lang;
+  t: ValuePropsTranslation;
+}
+
+const VALUE_PROPS_EN = [
   {
     icon: FolderOpen,
     title: 'Your vault, your files',
@@ -22,7 +28,30 @@ const VALUE_PROPS = [
   },
 ] as const;
 
-export function ValueProps() {
+const VALUE_PROPS_JA = [
+  {
+    icon: FolderOpen,
+    title: 'あなたのヴォルト、あなたのファイル',
+    description:
+      'ノートはフロントマター付きのプレーン Markdown ファイルで、選択したフォルダーに保存されます。どのエディタで開いても、好きな方法でバックアップを取り、永遠に保持できます。',
+  },
+  {
+    icon: CloudOff,
+    title: 'アカウント不要。クラウド不要。',
+    description:
+      'サインアップも同期サーバーもテレメトリもありません。ネットワークを抜いても Notia はまったく同じように動作します。',
+  },
+  {
+    icon: Zap,
+    title: '重要なところで高速',
+    description:
+      'ローカル SQLite インデックスにより検索が瞬時に行われ、Markdown ファイルは常に真実のソースです。いつでもインデックスを削除してヴォルトから再構築できます。',
+  },
+] as const;
+
+export function ValueProps({ lang, t }: Props) {
+  const items = lang === 'ja' ? VALUE_PROPS_JA : VALUE_PROPS_EN;
+
   return (
     <section
       id="why"
@@ -30,13 +59,13 @@ export function ValueProps() {
     >
       <div className="mx-auto max-w-6xl">
         <SectionHeading
-          eyebrow="Why local-first"
-          title="Own your notes, literally."
-          description="Most note apps keep your writing in a database you cannot see. Notia keeps it in files you can read, move, and version with the tools you already trust."
+          eyebrow={t.eyebrow}
+          title={t.title}
+          description={t.description}
         />
 
         <div className="mt-14 grid gap-5 md:grid-cols-3">
-          {VALUE_PROPS.map((prop) => (
+          {items.map((prop) => (
             <div
               key={prop.title}
               className="group rounded-xl border border-app-border bg-app-bg/60 p-6 transition-colors hover:border-app-accent/40"

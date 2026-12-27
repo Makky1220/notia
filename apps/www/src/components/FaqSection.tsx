@@ -1,9 +1,10 @@
+import type { Lang, FaqTranslation } from '../i18n';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { GITHUB_URL } from '../lib/links';
 import { SectionHeading } from './SectionHeading';
 
-const FAQS = [
+const FAQS_EN = [
   {
     question: 'Is Notia really offline?',
     answer:
@@ -36,8 +37,47 @@ const FAQS = [
   },
 ] as const;
 
-export function FaqSection() {
+const FAQS_JA = [
+  {
+    question: 'Notia は本当にオフラインですか？',
+    answer:
+      'はい。Notia はマシン上で完全に動作するデスクトップアプリケーションです。ノート、検索インデックス、設定、履歴はすべてローカルにあります。通信先のサーバーはありません。',
+  },
+  {
+    question: 'ノートはどこに保存されますか？',
+    answer:
+      'コンピューター上のヴォルトフォルダーを選択します。ノートはタグ、タイムスタンプ、ID のメタデータ付きのプレーン .md ファイルとして保存されます。フォルダーを任意のエディタで開けば、ファイルはすべてそこにあります。',
+  },
+  {
+    question: 'デバイス間で同期できますか？',
+    answer:
+      '標準では組み込まれていません。バージョン履歴はどこにもプッシュしないローカル Git リポジトリを使用します。デバイス間でアクセスしたい場合は、iCloud Drive、Dropbox、Syncthing などの独自ツールでヴォルトフォルダーを同期できます。',
+  },
+  {
+    question: 'サポートされているプラットフォームは？',
+    answer:
+      'macOS、Windows、Linux。最初の公開インストーラーはまだリリースされていません。GitHub のリリースページをウォッチするか、その間はソースからビルドしてください。',
+  },
+  {
+    question: 'オープンソースですか？',
+    answer:
+      'はい。デスクトップアプリはオープンソースで GitHub にホストされています。コードを読み、ローカルで実行し、貢献できます。',
+  },
+  {
+    question: 'プラグインは利用可能ですか？',
+    answer:
+      'まだです。バンドルテーマパックはすでにプラグインシステムで動作しますが、公開プラグインマーケットプレイスやサードパーティプラグイン API はまだリリースされていません。',
+  },
+] as const;
+
+interface Props {
+  lang: Lang;
+  t: FaqTranslation;
+}
+
+export function FaqSection({ lang, t }: Props) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const faqs = lang === 'ja' ? FAQS_JA : FAQS_EN;
 
   return (
     <section
@@ -46,13 +86,13 @@ export function FaqSection() {
     >
       <div className="mx-auto max-w-3xl">
         <SectionHeading
-          eyebrow="FAQ"
-          title="Questions, answered"
-          description="The short version: your files stay yours, and nothing leaves your machine."
+          eyebrow={t.eyebrow}
+          title={t.title}
+          description={t.description}
         />
 
         <div className="mt-12 divide-y divide-app-border overflow-hidden rounded-xl border border-app-border bg-app-bg/60">
-          {FAQS.map((faq, index) => {
+          {faqs.map((faq, index) => {
             const isOpen = openIndex === index;
 
             return (
@@ -96,16 +136,16 @@ export function FaqSection() {
         </div>
 
         <p className="mt-6 text-center text-sm text-app-text-muted">
-          Still curious?{' '}
+          {t.stillCurious}{' '}
           <a
             href={GITHUB_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="text-app-accent underline decoration-app-accent/30 underline-offset-2 transition-colors hover:text-app-accent-hover"
           >
-            Open an issue on GitHub
+            {t.openIssue}
           </a>
-          .
+          。
         </p>
       </div>
     </section>

@@ -1,17 +1,37 @@
+import type { Lang, HeaderTranslation } from '../i18n';
 import { useState } from 'react';
-import { Download, Menu, X } from 'lucide-react';
+import { Download, Globe, Menu, X } from 'lucide-react';
 import { GITHUB_URL } from '../lib/links';
 import { GitHubIcon } from './GitHubIcon';
 
-const NAV_LINKS = [
+const LANG_LABELS: Record<Lang, string> = {
+  en: 'English',
+  ja: '日本語',
+};
+
+interface Props {
+  lang: Lang;
+  t: HeaderTranslation;
+  onLangChange: (lang: Lang) => void;
+}
+
+const NAV_LINKS_EN = [
   { label: 'Features', href: '#features' },
   { label: 'Why local-first', href: '#why' },
   { label: 'Download', href: '#download' },
   { label: 'FAQ', href: '#faq' },
 ] as const;
 
-export function SiteHeader() {
+const NAV_LINKS_JA = [
+  { label: '機能', href: '#features' },
+  { label: 'ローカルファーストとは', href: '#why' },
+  { label: 'ダウンロード', href: '#download' },
+  { label: 'よくある質問', href: '#faq' },
+] as const;
+
+export function SiteHeader({ lang, t, onLangChange }: Props) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const navLinks = lang === 'ja' ? NAV_LINKS_JA : NAV_LINKS_EN;
 
   const closeMenu = () => {
     setIsMenuOpen(false);
@@ -33,7 +53,7 @@ export function SiteHeader() {
           aria-label="Main"
           className="ml-6 hidden items-center gap-1 md:flex"
         >
-          {NAV_LINKS.map((link) => (
+          {navLinks.map((link) => (
             <a
               key={link.href}
               href={link.href}
@@ -59,8 +79,18 @@ export function SiteHeader() {
             className="hidden h-9 items-center gap-2 rounded-lg bg-app-accent px-3.5 text-sm font-medium text-app-accent-fg transition-colors hover:bg-app-accent-hover sm:inline-flex"
           >
             <Download className="h-4 w-4" />
-            Download
+            {t.download}
           </a>
+          <button
+            type="button"
+            onClick={() => {
+              onLangChange(lang === 'en' ? 'ja' : 'en');
+            }}
+            aria-label={LANG_LABELS[lang === 'en' ? 'ja' : 'en']}
+            className="h-9 w-9 items-center justify-center rounded-md text-app-text-muted transition-colors hover:bg-app-surface hover:text-app-text-primary"
+          >
+            <Globe className="h-5 w-5" />
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -68,7 +98,7 @@ export function SiteHeader() {
             }}
             aria-expanded={isMenuOpen}
             aria-controls="mobile-menu"
-            aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-label={isMenuOpen ? t.closeMenu : t.openMenu}
             className="inline-flex h-9 w-9 items-center justify-center rounded-md text-app-text-secondary transition-colors hover:bg-app-surface hover:text-app-text-primary focus-visible:ring-2 focus-visible:ring-app-accent md:hidden"
           >
             {isMenuOpen ? (
@@ -86,7 +116,7 @@ export function SiteHeader() {
         className="border-t border-app-border/60 bg-app-bg/95 px-4 py-3 backdrop-blur-xl md:hidden"
       >
         <nav aria-label="Mobile" className="flex flex-col gap-1">
-          {NAV_LINKS.map((link) => (
+          {navLinks.map((link) => (
             <a
               key={link.href}
               href={link.href}
@@ -104,7 +134,7 @@ export function SiteHeader() {
             className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-app-text-secondary transition-colors hover:bg-app-surface hover:text-app-text-primary"
           >
             <GitHubIcon className="h-4 w-4" />
-            GitHub
+            {t.github}
           </a>
           <a
             href="#download"
@@ -112,7 +142,7 @@ export function SiteHeader() {
             className="mt-2 inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-app-accent px-4 text-sm font-medium text-app-accent-fg transition-colors hover:bg-app-accent-hover"
           >
             <Download className="h-4 w-4" />
-            Download
+            {t.downloadNotia}
           </a>
         </nav>
       </div>

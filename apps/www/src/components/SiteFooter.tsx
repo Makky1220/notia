@@ -1,22 +1,44 @@
+import type { Lang, FooterTranslation } from '../i18n';
 import { DOCS_URL, GITHUB_URL, RELEASES_URL } from '../lib/links';
 import { GitHubIcon } from './GitHubIcon';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-const PRODUCT_LINKS = [
+const PRODUCT_LINKS_EN = [
   { label: 'Features', href: '#features' },
   { label: 'Why local-first', href: '#why' },
   { label: 'Download', href: '#download' },
   { label: 'FAQ', href: '#faq' },
 ] as const;
 
-const RESOURCE_LINKS = [
+const PRODUCT_LINKS_JA = [
+  { label: '機能', href: '#features' },
+  { label: 'ローカルファーストとは', href: '#why' },
+  { label: 'ダウンロード', href: '#download' },
+  { label: 'よくある質問', href: '#faq' },
+] as const;
+
+const RESOURCE_LINKS_EN = [
   { label: 'GitHub', href: GITHUB_URL },
   { label: 'Documentation', href: DOCS_URL },
   { label: 'Releases', href: RELEASES_URL },
 ] as const;
 
-export function SiteFooter() {
+const RESOURCE_LINKS_JA = [
+  { label: 'GitHub', href: GITHUB_URL },
+  { label: 'ドキュメント', href: DOCS_URL },
+  { label: 'リリース', href: RELEASES_URL },
+] as const;
+
+interface Props {
+  lang: Lang;
+  t: FooterTranslation;
+}
+
+export function SiteFooter({ lang, t }: Props) {
+  const productLinks = lang === 'ja' ? PRODUCT_LINKS_JA : PRODUCT_LINKS_EN;
+  const resourceLinks = lang === 'ja' ? RESOURCE_LINKS_JA : RESOURCE_LINKS_EN;
+
   return (
     <footer className="border-t border-app-border/40 px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-6xl flex-col gap-10 md:flex-row md:justify-between">
@@ -29,20 +51,18 @@ export function SiteFooter() {
             <span className="text-sm font-semibold tracking-tight">Notia</span>
           </a>
           <p className="mt-3 text-sm leading-relaxed text-app-text-muted">
-            A local-first Markdown workspace. Your notes stay on your machine.
+            {t.tagline}
           </p>
-          <p className="mt-4 text-xs text-app-text-muted">
-            Built with Electron, React, and SQLite.
-          </p>
+          <p className="mt-4 text-xs text-app-text-muted">{t.builtWith}</p>
         </div>
 
         <div className="grid grid-cols-2 gap-10 sm:gap-16">
           <div>
             <h2 className="text-xs font-semibold tracking-[0.15em] text-app-text-muted uppercase">
-              Product
+              {t.product}
             </h2>
             <ul className="mt-3 space-y-2">
-              {PRODUCT_LINKS.map((link) => (
+              {productLinks.map((link) => (
                 <li key={link.href}>
                   <a
                     href={link.href}
@@ -57,10 +77,10 @@ export function SiteFooter() {
 
           <div>
             <h2 className="text-xs font-semibold tracking-[0.15em] text-app-text-muted uppercase">
-              Resources
+              {t.resources}
             </h2>
             <ul className="mt-3 space-y-2">
-              {RESOURCE_LINKS.map((link) => (
+              {resourceLinks.map((link) => (
                 <li key={link.href}>
                   <a
                     href={link.href}
@@ -80,7 +100,7 @@ export function SiteFooter() {
                   href="#privacy"
                   className="text-sm text-app-text-secondary transition-colors hover:text-app-text-primary"
                 >
-                  Privacy approach
+                  {t.privacyApproach}
                 </a>
               </li>
             </ul>
@@ -89,8 +109,10 @@ export function SiteFooter() {
       </div>
 
       <div className="mx-auto mt-10 flex max-w-6xl flex-col gap-2 border-t border-app-border/40 pt-6 text-xs text-app-text-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>© {CURRENT_YEAR} Notia contributors.</p>
-        <p>Local-first, by design.</p>
+        <p>
+          © {CURRENT_YEAR} {t.copyright}.
+        </p>
+        <p>{t.localFirst}</p>
       </div>
     </footer>
   );
