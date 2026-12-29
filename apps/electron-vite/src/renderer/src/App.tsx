@@ -48,6 +48,7 @@ import {
 import { type EditorView } from '@codemirror/view';
 
 import { useKeymapDispatcher } from './hooks/useKeymapDispatcher';
+import { useWindowMaximized } from './hooks/useWindowMaximized';
 import {
   blockquote,
   bold,
@@ -168,6 +169,7 @@ function App() {
   }, [isTagsCollapsed]);
   const [viewMode, setViewMode] = useState<ViewMode>('editor');
   const [mainView, setMainView] = useState<MainView>('note');
+  const isMaximized = useWindowMaximized();
   const [graphData, setGraphData] = useState<GraphData>({
     nodes: [],
     edges: [],
@@ -1463,6 +1465,17 @@ function App() {
           locale={locale}
           onCheckForUpdates={handleCheckForUpdates}
           onInstallUpdate={handleInstallUpdate}
+          platform={window.api.platform}
+          isMaximized={isMaximized}
+          onMinimize={() => {
+            void window.api.windowControls.minimize();
+          }}
+          onToggleMaximize={() => {
+            void window.api.windowControls.toggleMaximize();
+          }}
+          onClose={() => {
+            void window.api.windowControls.close();
+          }}
         />
         <div className="min-h-0 flex-1">
           {mainView === 'graph' ? (

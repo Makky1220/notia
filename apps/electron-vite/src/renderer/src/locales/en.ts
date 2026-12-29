@@ -47,6 +47,12 @@ export const en = {
       confirmDeleteNote: 'Delete this note permanently?',
       confirmDeleteAllTrash: 'Permanently delete all trashed notes?',
     },
+    window: {
+      minimize: 'Minimize',
+      maximize: 'Maximize',
+      restore: 'Restore',
+      close: 'Close',
+    },
     update: {
       available: 'Version {{version}} is available',
       checkError: 'Update check failed: {{error}}',

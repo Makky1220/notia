@@ -125,3 +125,70 @@ export const GraphToggleActive: Story = {
     await expect(args.onToggleMainView).toHaveBeenCalledTimes(1);
   },
 };
+
+export const MacOsHasNoWindowControls: Story = {
+  args: {
+    isOpen: true,
+    onMenuClick: fn(),
+    mainView: 'note',
+    onToggleMainView: fn(),
+    platform: 'darwin',
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('button', { name: 'Minimize' })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Maximize' })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Close' })).toBeNull();
+  },
+};
+
+export const WindowsWindowControls: Story = {
+  args: {
+    isOpen: true,
+    onMenuClick: fn(),
+    mainView: 'note',
+    onToggleMainView: fn(),
+    platform: 'win32',
+    isMaximized: false,
+    onMinimize: fn(),
+    onToggleMaximize: fn(),
+    onClose: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    const minimize = canvas.getByRole('button', { name: 'Minimize' });
+    const maximize = canvas.getByRole('button', { name: 'Maximize' });
+    const close = canvas.getByRole('button', { name: 'Close' });
+
+    // ウィンドウ操作ボタンは no-drag の内側にあり、クリックで通知される
+    for (const button of [minimize, maximize, close]) {
+      await expect(closestNoDrag(button)).not.toBeNull();
+    }
+    await userEvent.click(minimize);
+    await expect(args.onMinimize).toHaveBeenCalledTimes(1);
+    await userEvent.click(maximize);
+    await expect(args.onToggleMaximize).toHaveBeenCalledTimes(1);
+    await userEvent.click(close);
+    await expect(args.onClose).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const LinuxWindowControlsRestore: Story = {
+  args: {
+    isOpen: true,
+    onMenuClick: fn(),
+    mainView: 'note',
+    onToggleMainView: fn(),
+    platform: 'linux',
+    isMaximized: true,
+    onMinimize: fn(),
+    onToggleMaximize: fn(),
+    onClose: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    const restore = canvas.getByRole('button', { name: 'Restore' });
+    await expect(canvas.queryByRole('button', { name: 'Maximize' })).toBeNull();
+    await expect(closestNoDrag(restore)).not.toBeNull();
+
+    await userEvent.click(restore);
+    await expect(args.onToggleMaximize).toHaveBeenCalledTimes(1);
+  },
+};

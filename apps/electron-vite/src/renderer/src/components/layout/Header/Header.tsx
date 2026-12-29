@@ -6,6 +6,7 @@ import { createTranslator } from '#renderer/lib/i18n';
 import { getDictionary } from '#renderer/locales';
 import type { Locale } from '#shared/locale';
 import type { UpdateState } from '#shared/update-status';
+import { WindowControls } from '../WindowControls';
 
 interface Props {
   isOpen: boolean;
@@ -17,6 +18,13 @@ interface Props {
   onCheckForUpdates?: () => void;
   onInstallUpdate?: () => void;
   locale: Locale;
+  /** 実行中のプラットフォーム。未指定時は userAgent から推定する。 */
+  platform?: NodeJS.Platform;
+  /** Windows / Linux のカスタムウィンドウコントロール用。 */
+  isMaximized?: boolean;
+  onMinimize?: () => void;
+  onToggleMaximize?: () => void;
+  onClose?: () => void;
 }
 
 export const Header = ({
@@ -28,10 +36,17 @@ export const Header = ({
   onCheckForUpdates = () => {},
   onInstallUpdate = () => {},
   locale,
+  platform,
+  isMaximized = false,
+  onMinimize = () => {},
+  onToggleMaximize = () => {},
+  onClose = () => {},
 }: Props) => {
   // プラットフォーム判定はレンダー時に確定する静的値なので state にしない。
   const isMac =
-    typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
+    platform !== undefined
+      ? platform === 'darwin'
+      : typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
 
   const { t } = useMemo(
     () => createTranslator(locale, getDictionary(locale)),
@@ -43,7 +58,9 @@ export const Header = ({
   return (
     <header
       style={{ WebkitAppRegion: 'drag' } as any}
-      className="flex h-9 shrink-0 items-center gap-1 border-b border-app-border bg-app-base pr-2 select-none"
+      className={`flex h-9 shrink-0 items-center gap-1 border-b border-app-border bg-app-base select-none ${
+        isMac ? 'pr-2' : 'pr-0'
+      }`}
     >
       <div
         style={{ WebkitAppRegion: 'no-drag' } as any}
@@ -91,6 +108,15 @@ export const Header = ({
           </Button>
         ) : null}
       </div>
+      {!isMac ? (
+        <WindowControls
+          isMaximized={isMaximized}
+          onMinimize={onMinimize}
+          onToggleMaximize={onToggleMaximize}
+          onClose={onClose}
+          locale={locale}
+        />
+      ) : null}
     </header>
   );
 };

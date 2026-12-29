@@ -93,6 +93,7 @@ Electron 製の Markdown ノートアプリ。ノートはユーザーが選ん�
 ## UI / Theme
 
 - レイアウトは macOS ネイティブ風（角丸・ハイラインの区切り線・システムフォント準拠）。ウィンドウ上部のタブバーとサイドバー上部は連続したドラッグ領域で、macOS のトラフィックライトと整合します。起動直後の白フラッシュを避けるため、透過オフ時のみ `BrowserWindow` に `backgroundColor`（既定ダーク色）を設定します（透過オン時は Electron が WebContents 背景を透明化するため指定しません）
+- Windows / Linux では非表示のタイトルバーを置き換えるカスタムウィンドウコントロール（最小化 / 最大化 / 復元 / 閉じる）をヘッダー右端に表示します。main プロセスの IPC（`window:*`）で操作し、最大化・復元イベントに追従します。設定ウィンドウはネイティブフレームのままです
 - サイドバーは右端のハンドルをドラッグしてリサイズできます（200–420px にクランプ、ハンドルをダブルクリックで既定 256px に戻る）。幅はセッション内の React state のみで、設定には永続化しません
 - テーマは `plugins/theme-defaults/` の `default-dark` / `default-light` が macOS のシステム配色（systemBlue など）を持ちます。他の同梱テーマ（nord / kanagawa×3 / solarized / one-dark）の配色は変更していません
 - テーマトークンは `--app-*` CSS 変数として定義し、`apps/electron-vite/src/renderer/src/index.css` の `@theme` ブロックで Tailwind の `bg-app-*` / `text-app-*` / `border-app-*` / `ring-app-*` ユーティリティに対応付けています（`@theme` を外すとこれらのユーティリティが生成されません）。新トークンは `:root` で既存トークンを `var()` 参照するため、未対応テーマでも自動的にフォールバックします

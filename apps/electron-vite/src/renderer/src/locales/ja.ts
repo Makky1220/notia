@@ -48,6 +48,12 @@ export const ja = {
       confirmDeleteNote: 'このノートを完全に削除しますか？',
       confirmDeleteAllTrash: 'ゴミ箱内のすべてのノートを完全に削除しますか？',
     },
+    window: {
+      minimize: '最小化',
+      maximize: '最大化',
+      restore: '元に戻す',
+      close: '閉じる',
+    },
     update: {
       available: 'バージョン {{version}} が利用可能です',
       checkError: 'アップデートチェックに失敗しました: {{error}}',
