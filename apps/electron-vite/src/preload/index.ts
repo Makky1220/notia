@@ -6,6 +6,10 @@ import type {
   PickImagesResult,
 } from '#shared/image';
 import type { UpdateStatus } from '#shared/update-status';
+import {
+  WINDOW_CONTROLS_CHANNELS,
+  type WindowControlsApi,
+} from '#shared/window-controls';
 
 // Custom APIs for renderer
 const api = {
@@ -72,6 +76,26 @@ const api = {
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   resizeWindow: (width: number, height: number) =>
     ipcRenderer.invoke('resize-window', width, height),
+
+  // ---- window controls (custom title bar on Windows/Linux) ----
+  windowControls: {
+    minimize: () => ipcRenderer.invoke(WINDOW_CONTROLS_CHANNELS.minimize),
+    toggleMaximize: () =>
+      ipcRenderer.invoke(WINDOW_CONTROLS_CHANNELS.toggleMaximize),
+    close: () => ipcRenderer.invoke(WINDOW_CONTROLS_CHANNELS.close),
+    isMaximized: () => ipcRenderer.invoke(WINDOW_CONTROLS_CHANNELS.isMaximized),
+    onMaximizedChange: (callback: (maximized: boolean) => void) => {
+      const listener = (_event: unknown, maximized: boolean): void => {
+        callback(maximized);
+      };
+      ipcRenderer.on(WINDOW_CONTROLS_CHANNELS.maximizedChanged, listener);
+      return () =>
+        ipcRenderer.removeListener(
+          WINDOW_CONTROLS_CHANNELS.maximizedChanged,
+          listener,
+        );
+    },
+  } satisfies WindowControlsApi,
 
   openSettingsWindow: () => ipcRenderer.invoke('open-settings-window'),
 

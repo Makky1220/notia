@@ -1,4 +1,11 @@
-import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron';
+import {
+  app,
+  shell,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  type IpcMainInvokeEvent,
+} from 'electron';
 import { basename, join } from 'path';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import {
@@ -7,6 +14,7 @@ import {
   type PickImagesResult,
 } from '#shared/image';
 import { isTagColor, isTagFilterMode, normalizeTagId } from '#shared/tag-meta';
+import { WINDOW_CONTROLS_CHANNELS } from '#shared/window-controls';
 import icon from '../../resources/icon.png?asset';
 import { configureAppIdentity } from './app-identity';
 import { installAssetProtocol, registerAssetScheme } from './asset-protocol';
@@ -31,6 +39,7 @@ import {
   backdropForPlatform,
   FALLBACK_BACKGROUND,
 } from './window-backdrop';
+import { toggleMaximize, wireMaximizeEvents } from './window-controls';
 import { normalizeWindowSize } from './window-size';
 import { configureUpdater } from './updater';
 
@@ -492,6 +501,24 @@ function registerIpcHandlers(): void {
   });
 
   // ---- window ----
+  ipcMain.handle(WINDOW_CONTROLS_CHANNELS.minimize, async (event) => {
+    windowFromEvent(event)?.minimize();
+  });
+
+  ipcMain.handle(WINDOW_CONTROLS_CHANNELS.toggleMaximize, async (event) => {
+    const win = windowFromEvent(event);
+    if (!win) return false;
+    return toggleMaximize(win);
+  });
+
+  ipcMain.handle(WINDOW_CONTROLS_CHANNELS.close, async (event) => {
+    windowFromEvent(event)?.close();
+  });
+
+  ipcMain.handle(WINDOW_CONTROLS_CHANNELS.isMaximized, async (event) => {
+    return windowFromEvent(event)?.isMaximized() ?? false;
+  });
+
   ipcMain.handle('resize-window', async (_, width: number, height: number) => {
     const size = normalizeWindowSize(width, height);
     if (!size) return;
@@ -514,6 +541,11 @@ function registerIpcHandlers(): void {
     }
     createSettingsWindow();
   });
+}
+
+/** IPC を送ってきた renderer を所有するウィンドウを返す。 */
+function windowFromEvent(event: IpcMainInvokeEvent): BrowserWindow | null {
+  return BrowserWindow.fromWebContents(event.sender);
 }
 
 function createWindow(): void {
@@ -556,6 +588,16 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.mjs'),
       sandbox: false,
     },
+  });
+
+  // Windows/Linux のカスタムウィンドウコントロールへ最大化状態を通知する。
+  wireMaximizeEvents(mainWindow, (maximized) => {
+    if (!mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(
+        WINDOW_CONTROLS_CHANNELS.maximizedChanged,
+        maximized,
+      );
+    }
   });
 
   mainWindow.on('ready-to-show', () => {
