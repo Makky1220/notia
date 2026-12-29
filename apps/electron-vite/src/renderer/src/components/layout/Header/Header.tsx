@@ -44,6 +44,8 @@ export const Header = ({
   onClose = () => {},
 }: Props) => {
   // プラットフォーム判定はレンダー時に確定する静的値なので state にしない。
+  // 未指定かつ UA が Mac 以外のときは 'linux' とする。これはウィンドウ
+  // コントロールの表示判定専用の近似値で、他の用途に使うと誤判定になる。
   const resolvedPlatform: NodeJS.Platform =
     platform ??
     (typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac')

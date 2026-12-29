@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
 
+import type { WindowControlsApi } from '#shared/window-controls';
+
 /**
  * メインウィンドウの最大化状態を購読する。
  * 初期値を main から取得し、以後の maximize / unmaximize イベントに追従する。
+ * `controls` はテスト用の差し替え口で、通常は `window.api.windowControls` を使う。
  */
-export function useWindowMaximized(): boolean {
+export function useWindowMaximized(
+  controls: WindowControlsApi | undefined = window.api?.windowControls,
+): boolean {
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
-    const controls = window.api?.windowControls;
     if (!controls) return;
     let cancelled = false;
     let receivedEvent = false;
@@ -25,7 +29,7 @@ export function useWindowMaximized(): boolean {
       cancelled = true;
       unsubscribe();
     };
-  }, []);
+  }, [controls]);
 
   return isMaximized;
 }
