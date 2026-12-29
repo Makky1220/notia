@@ -6,13 +6,6 @@
  * 依存しない形で対象ウィンドウの操作と最大化状態の通知を扱う。
  */
 
-/** カスタムウィンドウコントロールを表示するプラットフォームか。 */
-export function supportsCustomWindowControls(
-  platform: NodeJS.Platform,
-): boolean {
-  return platform !== 'darwin';
-}
-
 /** ウィンドウ操作に必要な最小サーフェス。 */
 export interface WindowControlTarget {
   minimize(): void;
@@ -22,10 +15,30 @@ export interface WindowControlTarget {
   close(): void;
 }
 
+/** 最大化状態が変わり得るウィンドウイベント。 */
+export type WindowStateEvent =
+  | 'maximize'
+  | 'unmaximize'
+  | 'enter-full-screen'
+  | 'leave-full-screen'
+  | 'resize';
+
 /** 最大化状態の変化を購読するための最小サーフェス。 */
 export interface MaximizeEventSource {
-  on(event: 'maximize' | 'unmaximize', listener: () => void): unknown;
+  on(event: WindowStateEvent, listener: () => void): unknown;
 }
+
+/**
+ * Linux のウィンドウマネージャーは maximize / unmaximize を確実に発火しない
+ * ことがあるため、フルスクリーン遷移と resize も監視して状態を同期する。
+ */
+const WINDOW_STATE_EVENTS: readonly WindowStateEvent[] = [
+  'maximize',
+  'unmaximize',
+  'enter-full-screen',
+  'leave-full-screen',
+  'resize',
+];
 
 /** 最大化/復元を切り替え、切り替え後の状態を返す。 */
 export function toggleMaximize(target: WindowControlTarget): boolean {
@@ -35,12 +48,17 @@ export function toggleMaximize(target: WindowControlTarget): boolean {
   return next;
 }
 
-/** 最大化/復元イベントを renderer への通知へ橋渡しする。 */
+/** ウィンドウ状態イベントを renderer への最大化状態通知へ橋渡しする。 */
 export function wireMaximizeEvents(
   win: MaximizeEventSource & Pick<WindowControlTarget, 'isMaximized'>,
   notify: (maximized: boolean) => void,
 ): void {
-  const emit = () => notify(win.isMaximized());
-  win.on('maximize', emit);
-  win.on('unmaximize', emit);
+  let lastReported = win.isMaximized();
+  const emit = () => {
+    const maximized = win.isMaximized();
+    if (maximized === lastReported) return;
+    lastReported = maximized;
+    notify(maximized);
+  };
+  for (const event of WINDOW_STATE_EVENTS) win.on(event, emit);
 }

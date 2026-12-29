@@ -6,6 +6,7 @@ import { createTranslator } from '#renderer/lib/i18n';
 import { getDictionary } from '#renderer/locales';
 import type { Locale } from '#shared/locale';
 import type { UpdateState } from '#shared/update-status';
+import { supportsCustomWindowControls } from '#shared/window-controls';
 import { WindowControls } from '../WindowControls';
 
 interface Props {
@@ -43,10 +44,13 @@ export const Header = ({
   onClose = () => {},
 }: Props) => {
   // プラットフォーム判定はレンダー時に確定する静的値なので state にしない。
-  const isMac =
-    platform !== undefined
-      ? platform === 'darwin'
-      : typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac');
+  const resolvedPlatform: NodeJS.Platform =
+    platform ??
+    (typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac')
+      ? 'darwin'
+      : 'linux');
+  const isMac = resolvedPlatform === 'darwin';
+  const showWindowControls = supportsCustomWindowControls(resolvedPlatform);
 
   const { t } = useMemo(
     () => createTranslator(locale, getDictionary(locale)),
@@ -59,7 +63,7 @@ export const Header = ({
     <header
       style={{ WebkitAppRegion: 'drag' } as any}
       className={`flex h-9 shrink-0 items-center gap-1 border-b border-app-border bg-app-base select-none ${
-        isMac ? 'pr-2' : 'pr-0'
+        showWindowControls ? 'pr-0' : 'pr-2'
       }`}
     >
       <div
@@ -108,7 +112,7 @@ export const Header = ({
           </Button>
         ) : null}
       </div>
-      {!isMac ? (
+      {showWindowControls ? (
         <WindowControls
           isMaximized={isMaximized}
           onMinimize={onMinimize}

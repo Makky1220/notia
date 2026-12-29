@@ -93,7 +93,7 @@ The sync/auth server layer has been **removed entirely**. Instead, vault changes
 ## UI / Theme
 
 - The layout is macOS-native in style (rounded corners, hairline dividers, system fonts). The window's top tab bar and sidebar top form a continuous drag region aligned with the macOS traffic lights. To avoid a white flash on launch, `backgroundColor` (default dark) is set on `BrowserWindow` only when transparency is off (with transparency on, Electron makes the WebContents background transparent, so it isn't set)
-- On Windows/Linux the hidden title bar is replaced by custom React window controls (minimize / maximize / restore / close) at the right edge of the header. They call main-process IPC (`window:*`) and follow maximize/unmaximize events; the settings window keeps its native frame
+- On Windows/Linux the hidden title bar is replaced by custom React window controls (minimize / maximize / restore / close) at the right edge of the header. They call main-process IPC (`window:*`) and follow maximize/unmaximize events (with full-screen/resize fallback for Linux window managers); the settings window keeps its native frame
 - The sidebar can be resized by dragging its right-edge handle (clamped to 200–420px; double-click resets to 256px). Width is session-only React state and not persisted
 - The `default-dark` / `default-light` themes in `plugins/theme-defaults/` use macOS system colors (systemBlue, etc.). Other bundled themes (nord / kanagawa ×3 / solarized / one-dark) are unchanged
 - Theme tokens are defined as `--app-*` CSS variables and mapped to Tailwind `bg-app-*` / `text-app-*` / `border-app-*` / `ring-app-*` utilities in the `@theme` block of `apps/electron-vite/src/renderer/src/index.css` (removing `@theme` stops these utilities from being generated). New tokens reference existing ones via `var()` in `:root`, so unsupported themes fall back automatically
@@ -151,3 +151,4 @@ A pnpm workspace monorepo (`pnpm@12.21.0`). The root is a toolchain-only package
 - `apps/www/` — marketing / download site (React + Vite + Tailwind CSS v4, served on Cloudflare Pages)
 
 Root `<task>:desktop` scripts delegate to `vp -C apps/electron-vite run <task>`, and `<task>:www` to `vp -C apps/www run <task>`. Individual tasks can also be run with `vp -C apps/<app> <command>` (e.g. `vp -C apps/www dev`).
+

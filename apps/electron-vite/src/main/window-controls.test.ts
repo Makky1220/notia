@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import {
-  supportsCustomWindowControls,
   toggleMaximize,
   wireMaximizeEvents,
   type MaximizeEventSource,
@@ -36,14 +35,6 @@ function createFakeWindow(initiallyMaximized = false) {
   return { target, emit, spies };
 }
 
-describe('supportsCustomWindowControls', () => {
-  it('is enabled on Windows and Linux only', () => {
-    expect(supportsCustomWindowControls('win32')).toBe(true);
-    expect(supportsCustomWindowControls('linux')).toBe(true);
-    expect(supportsCustomWindowControls('darwin')).toBe(false);
-  });
-});
-
 describe('toggleMaximize', () => {
   it('maximizes an unmaximized window and reports the new state', () => {
     const { target, spies } = createFakeWindow(false);
@@ -74,5 +65,29 @@ describe('wireMaximizeEvents', () => {
     emit('unmaximize');
     expect(notify).toHaveBeenLastCalledWith(false);
     expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it('follows full-screen and resize events as fallbacks for the real maximize state', () => {
+    const { target, emit, spies } = createFakeWindow(false);
+    const notify = vi.fn();
+    wireMaximizeEvents(target, notify);
+
+    // maximize イベントが来なくても resize で同期する
+    spies.maximize();
+    emit('resize');
+    expect(notify).toHaveBeenLastCalledWith(true);
+
+    // 同じ状態の重複イベントは通知しない
+    emit('resize');
+    expect(notify).toHaveBeenCalledTimes(1);
+
+    spies.unmaximize();
+    emit('enter-full-screen');
+    expect(notify).toHaveBeenLastCalledWith(false);
+
+    spies.maximize();
+    emit('leave-full-screen');
+    expect(notify).toHaveBeenLastCalledWith(true);
+    expect(notify).toHaveBeenCalledTimes(3);
   });
 });

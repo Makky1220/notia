@@ -1,3 +1,10 @@
+/** カスタムウィンドウコントロールを表示するプラットフォームか。 */
+export function supportsCustomWindowControls(
+  platform: NodeJS.Platform,
+): boolean {
+  return platform !== 'darwin';
+}
+
 /** main / preload 間で共有するウィンドウコントロールの IPC チャンネル。 */
 export const WINDOW_CONTROLS_CHANNELS = {
   minimize: 'window:minimize',
