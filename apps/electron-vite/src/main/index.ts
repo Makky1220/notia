@@ -82,7 +82,7 @@ function registerIpcHandlers(): void {
     return repo.getStoredSettings(db);
   });
 
-  ipcMain.handle('settings:set', async (_, partial: unknown) => {
+  ipcMain.handle('settings:set', async (event, partial: unknown) => {
     const stored = repo.storeSettings(
       db,
       (partial ?? {}) as Record<string, unknown>,
@@ -102,7 +102,10 @@ function registerIpcHandlers(): void {
       }
     }
     // 設定変更を他ウィンドウへ通知（別ウィンドウの設定画面も即時反映するため）。
+    // 送信元には返さない。送信元は自分で optimistic に state を更新しており、
+    // 正規化済みの古い値で入力中フィールドを上書きしないようにする。
     for (const win of BrowserWindow.getAllWindows()) {
+      if (win.webContents.id === event.sender.id) continue;
       win.webContents.send('settings:changed', stored);
     }
     return stored;
