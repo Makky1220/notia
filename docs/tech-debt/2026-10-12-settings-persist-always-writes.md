@@ -23,6 +23,14 @@ bootstrap 直後に同一値の `settings:set` を 1 回ずつ送信する。
 は送信されない。`syncedSettingsRef` は他ウィンドウ（設定ウィンドウ）からの
 `settings:changed` エコーバック抑止として引き続き使う。
 
+## 更新（2027-01-01 / 解消）
+
+フォント入力の巻き戻り・レイアウトシフト修正に伴い、メインウィンドウ `App.tsx`
+の設定書き戻し effect と `syncedSettingsRef` / `persistEnabledRef` /
+`settingsLoaded` を削除した。設定の永続化は設定ウィンドウに一本化し、
+`settings:set` の `settings:changed` 配信は送信元ウィンドウを除く。
+詳細は `fix/text-box` ブランチの変更を参照。
+
 ## Impact
 
 - 起動ごとに同期対象フィールド数ぶん（現在 4 件）の冗長な `settings:set` IPC。

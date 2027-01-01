@@ -244,16 +244,10 @@ function App() {
   const [trashedNotes, setTrashedNotes] = useState<TrashedNote[]>([]);
   const [vaultPath, setVaultPath] = useState<string | null>(null);
   const [vaultReady, setVaultReady] = useState(false);
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
-  /** 初回ロード値の反映が終わるまで persist effect を止める。 */
-  const persistEnabledRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
   // タグフィルタの取得順が入れ替わっても古い結果を捨てるためのリクエスト番号
   const tagFilterRequestRef = useRef(0);
-  // 他ウィンドウ（設定ウィンドウ等）から settings:changed で適用した直後の
-  // エコーバック（同一内容の再 push）を抑止するフラグ
-  const syncedSettingsRef = useRef(false);
   const [keymapOverrides, setKeymapOverrides] = useState<
     Record<string, string>
   >({});
@@ -518,9 +512,7 @@ function App() {
         ? current
         : loaded.graph,
     );
-    // ロード値の反映と同時に「読み込み完了」を立てる。persist effect はこの
-    // コミットではまだ無効で、直後に走る有効化 effect から書き込みを許可する。
-    setSettingsLoaded(true);
+    // ロード値の反映を終えたら、以降は受信専用。永続化は設定ウィンドウが行う。
     await refreshTree();
     // タグ取得が失敗しても例外を投げない（投げると下の catch がツリーを消してしまう）
     await refreshTags().catch(() => {
@@ -590,8 +582,6 @@ function App() {
     const unsub = window.api.onSettingsChanged?.((next: unknown) => {
       const settings = next as AppSettings | null;
       if (!settings) return;
-      // ウォッチャーからの settings:set 再送信を抑止する。
-      syncedSettingsRef.current = true;
       setThemeId(settings.themeId);
       setFontSettings(settings.fontSettings);
       setTransparentBackground(settings.appearance.transparentBackground);
@@ -608,10 +598,6 @@ function App() {
       if (settings.vault.path !== null) {
         setVaultPath(settings.vault.path);
       }
-      // ウォッチャーを再開する。
-      setTimeout(() => {
-        syncedSettingsRef.current = false;
-      }, 0);
     });
     return () => unsub?.();
   }, []);
@@ -1190,68 +1176,12 @@ function App() {
   }, [effectiveThemeId]);
 
   useEffect(() => {
-    if (persistEnabledRef.current && !syncedSettingsRef.current) {
-      void window.api.updateSettings({ themeId });
-    }
-  }, [themeId]);
-
-  useEffect(() => {
     applyFontSettings(fontSettings);
-    if (persistEnabledRef.current && !syncedSettingsRef.current) {
-      void window.api.updateSettings({ fontSettings });
-    }
   }, [fontSettings]);
 
   useEffect(() => {
-    if (persistEnabledRef.current && !syncedSettingsRef.current) {
-      void window.api.updateSettings({ keymap: keymapOverrides });
-    }
-  }, [keymapOverrides]);
-
-  useEffect(() => {
     applyTransparentBackground(transparentBackground);
-    if (persistEnabledRef.current && !syncedSettingsRef.current) {
-      void window.api.updateSettings({
-        appearance: { transparentBackground },
-      });
-    }
   }, [transparentBackground]);
-
-  useEffect(() => {
-    if (persistEnabledRef.current && !syncedSettingsRef.current) {
-      void window.api.updateSettings({ editor: { livePreview } });
-    }
-  }, [livePreview]);
-
-  useEffect(() => {
-    if (persistEnabledRef.current && !syncedSettingsRef.current) {
-      void window.api.updateSettings({ editor: { vimMode } });
-    }
-  }, [vimMode]);
-
-  useEffect(() => {
-    // スライダーの連続操作で DB へ毎回書き込まないようデバウンスする
-    if (!persistEnabledRef.current) return;
-    const timer = setTimeout(() => {
-      void window.api.updateSettings({ graph: graphSettings });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [graphSettings]);
-
-  // bootstrap で読み込んだ値を反映し終えたコミットの後に永続化を許可する。
-  // 永続化 effect より後に置くことで、同じコミット内の書き戻しを確実に防ぐ。
-  useEffect(() => {
-    if (settingsLoaded) persistEnabledRef.current = true;
-  }, [settingsLoaded]);
-
-  useEffect(() => {
-    if (!syncedSettingsRef.current) return;
-    // 上の永続化 effect が今回のコミットで走った後にフラグを解除する
-    const timer = setTimeout(() => {
-      syncedSettingsRef.current = false;
-    }, 0);
-    return () => clearTimeout(timer);
-  });
 
   useEffect(() => {
     return () => {

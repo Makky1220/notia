@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@source '../../../../../packages/ui/src';
 
 /*
  * Static fallback for the default theme.

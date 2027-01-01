@@ -55,10 +55,61 @@ interface SettingsState {
 export function SettingsWindow() {
   const [state, setState] = useState<SettingsState | null>(null);
   const settingsRef = useRef<SettingsState | null>(null);
+  const fontSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingFontSettingsRef = useRef<FontSettings | null>(null);
   const [osThemeId, setOsThemeId] = useState<OsThemeId>(getOsThemeId());
   const [currentVersion, setCurrentVersion] = useState<string>('');
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const [isCheckingForUpdates, setIsCheckingForUpdates] = useState(false);
+
+  // ローカル変更を state と ref の両方へ反映する。ref を古いままにすると
+  // settings:changed マージ時に古いフィールドが復活する。
+  const updateLocalState = useCallback(
+    (updater: (current: SettingsState) => SettingsState) => {
+      const current = settingsRef.current;
+      if (!current) return;
+      const next = updater(current);
+      settingsRef.current = next;
+      setState(next);
+    },
+    [],
+  );
+
+  // フォント入力は毎キーストロークで永続化せず、入力が落ち着いてから保存する。
+  const flushFontSettings = useCallback(() => {
+    if (fontSaveTimerRef.current !== null) {
+      clearTimeout(fontSaveTimerRef.current);
+      fontSaveTimerRef.current = null;
+    }
+    const pending = pendingFontSettingsRef.current;
+    if (!pending) return;
+    pendingFontSettingsRef.current = null;
+    void window.api.updateSettings({ fontSettings: pending });
+  }, []);
+
+  const scheduleFontSettingsSave = useCallback((next: FontSettings) => {
+    pendingFontSettingsRef.current = next;
+    if (fontSaveTimerRef.current !== null) {
+      clearTimeout(fontSaveTimerRef.current);
+    }
+    fontSaveTimerRef.current = setTimeout(() => {
+      fontSaveTimerRef.current = null;
+      const pending = pendingFontSettingsRef.current;
+      pendingFontSettingsRef.current = null;
+      if (pending) {
+        void window.api.updateSettings({ fontSettings: pending });
+      }
+    }, 300);
+  }, []);
+
+  // ウィンドウのフォーカスが外れたとき・アンマウント時に未保存の入力を書き出す。
+  useEffect(() => {
+    window.addEventListener('blur', flushFontSettings);
+    return () => {
+      window.removeEventListener('blur', flushFontSettings);
+      flushFontSettings();
+    };
+  }, [flushFontSettings]);
 
   // OSの外観モード変更を追跡し、実効テーマを再計算する。
   useEffect(() => {
@@ -110,13 +161,53 @@ export function SettingsWindow() {
     applyTheme(effectiveThemeId);
   }, [state, effectiveThemeId]);
 
+  // フォント設定変更をプレビュー（Aa あア亜）へ反映する。
+  const fontSettings = state?.fontSettings;
+  useEffect(() => {
+    if (!fontSettings) return;
+    applyFontSettings(fontSettings);
+  }, [fontSettings]);
+
   // 他ウィンドウ（メインウィンドウ等）からの設定変更を即座に反映する。
   useEffect(() => {
     const unsub = window.api.onSettingsChanged?.((next: unknown) => {
-      const settings = next as Partial<SettingsState>;
-      const merged = { ...(settingsRef.current ?? {}), ...settings };
-      settingsRef.current = merged as SettingsState;
-      setState(merged as SettingsState);
+      const settings = next as {
+        locale?: Locale;
+        themeId?: string;
+        fontSettings?: FontSettings;
+        appearance?: { transparentBackground?: boolean };
+        editor?: { livePreview?: boolean; vimMode?: boolean };
+        graph?: GraphSettings;
+        keymap?: Record<string, string>;
+        vault?: { path?: string | null };
+      };
+      const current = settingsRef.current;
+      if (!current) return;
+      // メインウィンドウ等へは AppSettings（ネスト構造）が配信されるため、
+      // このウィンドウのフラットな SettingsState へ明示的に写す。
+      const merged: SettingsState = {
+        locale: settings.locale ?? current.locale,
+        themeId: settings.themeId ?? current.themeId,
+        // 保存待ちのフォント入力を古い値で上書きしない。
+        fontSettings:
+          pendingFontSettingsRef.current ??
+          settings.fontSettings ??
+          current.fontSettings,
+        transparentBackground:
+          settings.appearance?.transparentBackground ??
+          current.transparentBackground,
+        livePreview: settings.editor?.livePreview ?? current.livePreview,
+        vimMode: settings.editor?.vimMode ?? current.vimMode,
+        graphSettings: settings.graph ?? current.graphSettings,
+        keymapOverrides: settings.keymap ?? current.keymapOverrides,
+        vaultPath:
+          settings.vault?.path !== undefined
+            ? settings.vault.path
+            : current.vaultPath,
+        gitEnabled: current.gitEnabled,
+      };
+      settingsRef.current = merged;
+      setState(merged);
     });
     return () => unsub?.();
   }, []);
@@ -161,46 +252,46 @@ export function SettingsWindow() {
       locale={state.locale}
       onChangeLocale={(next) => {
         void window.api.updateSettings({ locale: next });
-        setState((s) => (s ? { ...s, locale: next } : s));
+        updateLocalState((s) => ({ ...s, locale: next }));
       }}
       themeId={effectiveThemeId}
       onSelectTheme={(id) => {
         void window.api.updateSettings({ themeId: id });
-        setState((s) => (s ? { ...s, themeId: id } : s));
+        updateLocalState((s) => ({ ...s, themeId: id }));
         applyTheme(resolveEffectiveThemeId(id, osThemeId));
       }}
       fontSettings={state.fontSettings}
       onChangeFontSettings={(s) => {
-        void window.api.updateSettings({ fontSettings: s });
-        setState((st) => (st ? { ...st, fontSettings: s } : st));
+        updateLocalState((st) => ({ ...st, fontSettings: s }));
+        scheduleFontSettingsSave(s);
       }}
       transparentBackground={state.transparentBackground}
       onChangeTransparentBackground={(enabled) => {
         void window.api.updateSettings({
           appearance: { transparentBackground: enabled },
         });
-        setState((st) => (st ? { ...st, transparentBackground: enabled } : st));
+        updateLocalState((st) => ({ ...st, transparentBackground: enabled }));
       }}
       livePreview={state.livePreview}
       onChangeLivePreview={(enabled) => {
         void window.api.updateSettings({ editor: { livePreview: enabled } });
-        setState((st) => (st ? { ...st, livePreview: enabled } : st));
+        updateLocalState((st) => ({ ...st, livePreview: enabled }));
       }}
       vimMode={state.vimMode}
       onChangeVimMode={(enabled) => {
         void window.api.updateSettings({ editor: { vimMode: enabled } });
-        setState((st) => (st ? { ...st, vimMode: enabled } : st));
+        updateLocalState((st) => ({ ...st, vimMode: enabled }));
       }}
       platform={window.api.platform}
       keymapOverrides={state.keymapOverrides}
       onChangeKeymap={(next) => {
         void window.api.updateSettings({ keymap: next });
-        setState((st) => (st ? { ...st, keymapOverrides: next } : st));
+        updateLocalState((st) => ({ ...st, keymapOverrides: next }));
       }}
       graphSettings={state.graphSettings}
       onChangeGraphSettings={(next) => {
         void window.api.updateSettings({ graph: next });
-        setState((st) => (st ? { ...st, graphSettings: next } : st));
+        updateLocalState((st) => ({ ...st, graphSettings: next }));
       }}
       vaultPath={state.vaultPath}
       gitEnabled={state.gitEnabled}
@@ -208,11 +299,11 @@ export function SettingsWindow() {
         const res = await window.api.chooseVault();
         if (res) {
           void window.api.updateSettings({ vault: { path: res.path } });
-          setState((st) =>
-            st
-              ? { ...st, vaultPath: res.path, gitEnabled: res.gitEnabled }
-              : st,
-          );
+          updateLocalState((st) => ({
+            ...st,
+            vaultPath: res.path,
+            gitEnabled: res.gitEnabled,
+          }));
         }
       }}
       currentVersion={currentVersion}
